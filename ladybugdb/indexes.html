@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en" data-db="ladybugdb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Indexes - LadybugDB internals</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header>
+  <h1><span>LadybugDB</span> internals</h1>
+  <p class="mute">An embedded property graph database queried with Cypher. Diagrams are simplified; the linked source is the reference.</p>
+</header>
+<nav aria-label="Tour sections"><div id="tabs"></div></nav>
+<main>
+  <h2>Hash index: the default primary key index</h2>
+  <p>It grows with <b>linear hashing</b>: one slot is split at a time, so there is never a full rehash. In this toy model the key is its own hash, a slot holds 2 keys, and a split happens when the table is more than 70% full.</p>
+  <div class="card">
+    <div class="row"><button id="hashAdd">Insert next key</button><button id="hashReset">Reset</button></div>
+    <div id="slots"></div>
+    <p id="hashText"></p>
+  </div>
+  <p>The real index is 256 sub-indexes picked by the top bits of the hash. Slots are 256 bytes, store a one-byte fingerprint per entry to skip most key comparisons, and chain to overflow slots when full.</p>
+
+  <h3>Hash index on disk</h3>
+  <p>Its pages are in the same data file as the table. The metadata records the first header page and, for string keys, the overflow page.</p>
+  <div class="card">
+    <div class="tree"><b>2 header pages</b>: one small header for each of the 256 sub-indexes (level, next slot to split, number of entries)</div>
+    <div class="tree"><b>directory</b>: says which pages hold each slot array</div>
+    <div class="tree"><b>512 slot arrays</b>: two per sub-index
+      <div class="tree"><b>primary slots</b>: a key&rsquo;s hash picks one</div>
+      <div class="tree"><b>overflow slots</b>: used when a slot is full, linked from it</div></div>
+    <div class="tree"><b>one 256-byte slot</b>
+      <div class="tree">fingerprints, which entries are in use, next overflow slot</div>
+      <div class="tree">entries: key and the node&rsquo;s row number</div></div>
+    <div class="tree"><b>overflow pages</b>: long string keys; short ones sit in the slot</div>
+    <p class="mute">Source: <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/index/hash_index.cpp">hash_index.cpp</a> and <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/include/storage/index/hash_index_slot.h">hash_index_slot.h</a>.</p>
+  </div>
+
+  <h2>ART index: ordered lookups</h2>
+  <p>An adaptive radix tree walks the key one byte at a time, so it also answers range predicates. Node layouts grow with their number of children (4, 16, 48, 256). Add keys and watch shared prefixes.</p>
+  <div class="card">
+    <div class="row"><input type="text" id="artKey" placeholder="type a word" aria-label="Key to add" maxlength="10" style="width:200px;margin:0"><button id="artAdd">Add key</button><button id="artReset">Reset</button></div>
+    <pre id="art"></pre>
+    <p class="mute">Children are listed in byte order, which is why range scans work. <code>$</code> marks a complete key.</p>
+  </div>
+  <p>A table gets a hash index on its primary key by default, and it cannot have a second primary key index. To use ART for the primary key, turn the default off <b>before</b> creating the table:</p>
+  <pre>CALL enable_default_hash_index=false;
+CREATE NODE TABLE Person(ID INT64, PRIMARY KEY(ID));
+CREATE ART INDEX person_pk FOR (p:Person) ON (p.ID);</pre>
+  <p>ART can also index a property that is not the primary key; hash cannot. Details: <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/docs/art_index.md">ART index</a> (its storage section is out of date).</p>
+  <h3>ART on disk</h3>
+  <p>The whole tree is written into one continuous run of pages. The metadata records the start page, page count and size in bytes.</p>
+  <div class="card">
+    <div class="tree"><b>node</b>: shared prefix, then the row numbers of keys that end here
+      <div class="tree">number of children, then for each: its byte, the size of its subtree, then the subtree itself (the same layout)</div></div>
+    <p>The stored size lets a lookup jump over the subtrees it does not need, reading straight from the pages.</p>
+    <p class="mute">Source: <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/index/art_index_disk.cpp">art_index_disk.cpp</a>.</p>
+  </div>
+
+  <h2>How an index is kept up to date</h2>
+  <div class="card">
+    <table><tr><th>When</th><th>Hash index</th><th>ART index</th></tr>
+      <tr><td><b>Insert, before commit</b></td><td colspan="2">the new row and its key stay in the transaction&rsquo;s own memory (<code>COPY</code> differs, see below)</td></tr>
+      <tr><td><b>Commit</b></td><td>keys are added to an in-memory part of the index, checked before the slots</td><td>the first change loads the whole tree into memory, then keys are added</td></tr>
+      <tr><td><b>Rollback</b></td><td colspan="2">the uncommitted rows and their keys are dropped (updates: see the row below)</td></tr>
+      <tr><td><b>Update of an indexed property</b></td><td>none: a primary key cannot be changed</td><td>non-primary index on a committed row: the new key goes in before commit, the old one stays. Rollback does not remove it; lookups check the row and skip it</td></tr>
+      <tr><td><b>Delete</b></td><td colspan="2">the entry is not removed yet; row versions hide the deleted row</td></tr>
+      <tr><td><b>Checkpoint</b></td><td>entries of deleted rows are removed and new keys merged into slots, through shadow pages</td><td>entries of deleted rows and outdated values are removed, and a changed tree is written whole to new pages; the old pages are freed</td></tr>
+    </table>
+    <p>A checkpoint keeps entries an open reader still needs. <code>COPY</code> adds keys to a hash index while loading, before commit.</p>
+    <p class="mute">Creating an ART index also logs the tree in the write-ahead log, or forces a checkpoint if the tree is large. Source: <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/table/node_table.cpp">node_table.cpp</a>.</p>
+  </div>
+
+  <h2>How a query finds an index</h2>
+  <p>Index details are recorded in two places.</p>
+  <div class="card">
+    <table><tr><th></th><th>Catalog</th><th>Metadata</th></tr>
+      <tr><td><b>Holds</b></td><td>type, table, name, indexed property</td><td>the same basics, key type, whether it is the primary key, and where its pages are</td></tr>
+      <tr><td><b>Default hash index (<code>_PK</code>)</b></td><td>no entry</td><td>yes</td></tr>
+      <tr><td><b>Made with <code>CREATE INDEX</code></b></td><td>yes</td><td>yes, when a new index is built</td></tr>
+    </table>
+    <p><code>CREATE INDEX</code> (hash) on a primary key that already has <code>_PK</code> builds nothing: it only adds a catalog entry, a name for the index that exists.</p>
+  </div>
+  <p>Opening the database reads both, and each table keeps its index objects. The optimizer then decides:</p>
+  <div class="card">
+    <table><tr><th>Query filter</th><th>What happens</th></tr>
+      <tr><td><code>p.ID = 7</code></td><td>if the pattern matches a single node table, asks it for its primary key index and does a primary key scan</td></tr>
+      <tr><td><code>p.ID IN [1, 2]</code></td><td>index lookups or a table scan, whichever is estimated cheaper</td></tr>
+      <tr><td><code>p.ID &gt; 10</code></td><td>only an ART index can do this, and only if estimated cheaper</td></tr>
+      <tr><td>another property <code>=</code> a value</td><td>looks in the catalog for an ART index on it, and uses it if estimated cheaper</td></tr>
+      <tr><td><code>=</code> or <code>IN</code> on a primary key with no stored index</td><td>can use a hash index built in memory when needed (<code>enable_in_memory_hash_index</code>, on by default)</td></tr>
+      <tr><td>no suitable index</td><td>scans the table and filters</td></tr>
+    </table>
+    <p class="mute">Source: <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/optimizer/filter_push_down_optimizer.cpp">filter_push_down_optimizer.cpp</a>.</p>
+  </div>
+</main>
+<script src="../assets/databases.js"></script>
+<script src="../assets/site.js"></script>
+<script src="data.js"></script>
+<script>
+/* linear hashing */
+const keys = [5, 12, 7, 20, 9, 3, 16, 31, 14, 2, 27, 8];
+let level, split, table, count;
+function drawHash(text) {
+  $('slots').innerHTML = '';
+  table.forEach((slot, i) => {
+    const lane = el('div', {className: 'lane'}, $('slots'));
+    el('b', {textContent: 'slot ' + i}, lane);
+    slot.forEach((k, j) => el('span', {className: 'cell' + (j >= 2 ? ' hi' : ''), innerHTML: k + (j >= 2 ? '<small>overflow</small>' : '')}, lane));
+    if (i === split) el('span', {className: 'mute', textContent: '← next to split'}, lane);
+  });
+  $('hashText').textContent = text;
+  $('hashAdd').disabled = count >= keys.length;
+}
+const slotOf = k => { let s = k % (2 ** level); return s < split ? k % (2 ** (level + 1)) : s; };
+function resetHash() { level = 1; split = 0; table = [[], []]; count = 0; drawHash('Two empty slots.'); }
+$('hashAdd').onclick = () => {
+  const k = keys[count++];
+  const target = slotOf(k);
+  table[target].push(k);
+  let text = `Key ${k} goes to slot ${target}.`;
+  if (count > table.length * 2 * 0.7) {
+    const old = table[split];
+    const moved = split;
+    table[moved] = [];
+    table.push([]);
+    old.forEach(x => table[x % (2 ** (level + 1))].push(x));
+    split++;
+    if (split === 2 ** level) { level++; split = 0; }
+    text += ` Over 70% full, so slot ${moved} was split into slots ${moved} and ${table.length - 1}.`;
+  }
+  drawHash(text);
+};
+$('hashReset').onclick = resetHash;
+resetHash();
+
+/* radix tree */
+let words;
+function drawArt() {
+  const root = {kids: new Map()};
+  words.forEach(w => {
+    let n = root;
+    for (const c of w) {
+      if (!n.kids.has(c)) n.kids.set(c, {kids: new Map()});
+      n = n.kids.get(c);
+    }
+    n.end = true;
+  });
+  const lines = [];
+  const kind = n => n <= 4 ? 'Node4' : n <= 16 ? 'Node16' : n <= 48 ? 'Node48' : 'Node256';
+  const walk = (n, depth, label) => {
+    lines.push('  '.repeat(depth) + label + (n.end ? ' $' : '') + (n.kids.size ? `   [${kind(n.kids.size)}: ${n.kids.size}]` : ''));
+    [...n.kids.keys()].sort().forEach(c => walk(n.kids.get(c), depth + 1, c));
+  };
+  walk(root, 0, 'root');
+  $('art').textContent = lines.join('\n');
+}
+function resetArt() { words = ['car', 'cat', 'cow', 'dog']; drawArt(); }
+$('artAdd').onclick = () => {
+  const w = $('artKey').value.trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+  if (w && !words.includes(w)) words.push(w);
+  $('artKey').value = '';
+  drawArt();
+};
+$('artKey').onkeydown = e => { if (e.key === 'Enter') $('artAdd').click(); };
+$('artReset').onclick = resetArt;
+resetArt();
+</script>
+</body>
+</html>

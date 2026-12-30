@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en" data-db="ladybugdb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contribute - LadybugDB internals</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header>
+  <h1><span>LadybugDB</span> internals</h1>
+  <p class="mute">An embedded property graph database queried with Cypher. Diagrams are simplified; the linked source is the reference.</p>
+</header>
+<nav aria-label="Tour sections"><div id="tabs"></div></nav>
+<main>
+  <h2>What do you want to change?</h2>
+  <p>Pick a task to get a checklist.</p>
+  <div class="row" id="tasks"></div>
+  <div class="card" id="checklist"></div>
+
+  <h2>Build and test</h2>
+  <div class="row" id="osPick"></div>
+  <pre id="commands"></pre>
+  <p class="mute">Test data is a git submodule. More options: <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/docs/build_tips.md">build tips</a>.</p>
+
+  <h2>Read a .test file</h2>
+  <p>Most engine behavior is tested this way. Click a line.</p>
+  <div class="card"><div id="testLines"></div><p id="testText" class="mute"></p></div>
+  <p>Full format: <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/docs/testing.md">testing guide</a>.</p>
+
+  <h2>Open a pull request</h2>
+  <div class="card">
+    <label class="chk"><input type="checkbox"><span>Discussed the change with the core team (GitHub or Discord)</span></label>
+    <label class="chk"><input type="checkbox"><span>Working on a branch in your fork, kept up to date with the default branch</span></label>
+    <label class="chk"><input type="checkbox"><span>Kept the pull request small</span></label>
+    <label class="chk"><input type="checkbox"><span>Added tests for the fix or feature</span></label>
+    <label class="chk"><input type="checkbox"><span>Ran clang-format (version 18)</span></label>
+    <label class="chk"><input type="checkbox"><span>Changed the storage version if the on-disk format changed</span></label>
+    <label class="chk"><input type="checkbox"><span>Updated documentation and requested a review</span></label>
+    <p class="mute">From <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/CONTRIBUTING.md">CONTRIBUTING.md</a> and the pull request template.</p>
+  </div>
+</main>
+<script src="../assets/databases.js"></script>
+<script src="../assets/site.js"></script>
+<script src="data.js"></script>
+<script>
+/* contribute */
+const tasks = [
+  ['Add a function', ['Find a similar function under src/function/', 'Declare it under src/include/function/', 'Register it in src/function/function_collection.cpp', 'Add a .test case under test/test_files/function/']],
+  ['Change Cypher syntax', ['Edit src/antlr4/Cypher.g4 (see docs/grammar.md)', 'Transform the new syntax in src/parser/transform/', 'Bind it in src/binder/bind/', 'Plan and execute it if it introduces new behavior', 'Add .test cases, including error messages']],
+  ['Add an operator', ['Logical operator in src/planner/operator/', 'A case in PlanMapper::mapOperator (src/processor/map/plan_mapper.cpp)', 'Physical operator in src/processor/operator/', 'Implement copy() and reset state for reuse: plans are cached', 'Keep the factorization schema valid']],
+  ['Optimize a query', ['Set LBUG_DUMP_LOGICAL to see the plan before and after', 'Add a pass in src/optimizer/', 'Call it from Optimizer::optimize; read the ordering comments', 'Add .test cases comparing results']],
+  ['Fix a storage bug', ['Read docs/checkpoint_recovery.md first', 'Look in src/storage/ and src/transaction/', 'Reproduce in test/transaction/ or a .test file with -RELOADDB', 'Change the storage version if the on-disk format changes']],
+  ['Add a setting', ['Declare it in src/include/main/settings.h', 'Implement it in src/main/settings.cpp', 'Register it in options[] in src/main/db_config.cpp', 'Add a .test case that sets and reads it']]
+];
+choices($('tasks'), tasks.map(t => t[0]), i => {
+  $('checklist').innerHTML = '';
+  tasks[i][1].forEach(step => {
+    const l = el('label', {className: 'chk'}, $('checklist'));
+    el('input', {type: 'checkbox'}, l);
+    el('span', {textContent: step}, l);
+  });
+});
+const commands = [
+  `git submodule update --init dataset
+make release                  # build
+make test                     # build (RelWithDebInfo) and run all tests
+
+# one test case, after make test-build-release
+E2E_TEST_FILES_DIRECTORY=test/test_files build/release/test/runner/e2e_test \\
+    --gtest_filter="ddl~partitioned.PartitionedCreateHash"`,
+  `git submodule update --init dataset
+cmake -B build/release -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTS=TRUE .
+cmake --build build/release --config Release
+
+# one test case
+$env:E2E_TEST_FILES_DIRECTORY = "test/test_files"
+build\\release\\test\\runner\\e2e_test.exe --gtest_filter="ddl~partitioned.PartitionedCreateHash"`
+];
+choices($('osPick'), ['Linux / macOS', 'Windows PowerShell'], i => { $('commands').textContent = commands[i]; });
+
+const testFile = [
+  ['-DATASET CSV empty', 'Which data to load. "empty" means none.'],
+  ['--', 'Ends the header.'],
+  ['-CASE CreateAndRead', 'One test, with a fresh database.'],
+  ['-STATEMENT CREATE NODE TABLE T (id INT64 PRIMARY KEY);', 'A Cypher statement to run.'],
+  ['---- ok', 'It must succeed.'],
+  ['-STATEMENT CREATE (:T {id: 1});', 'Another statement.'],
+  ['---- ok', 'It must succeed.'],
+  ['-STATEMENT MATCH (t:T) RETURN t.id;', 'A query whose rows are checked.'],
+  ['---- 1', 'Exactly one row follows. Row order is ignored unless -CHECK_ORDER is set.'],
+  ['1', 'The expected row. Multiple columns are separated by |.']
+];
+choices($('testLines'), testFile.map(l => l[0]), i => { $('testText').textContent = testFile[i][1]; });
+[...$('testLines').children].forEach(b => { b.style.cssText = 'display:block;width:100%;text-align:left;margin:2px 0;font-family:ui-monospace,Consolas,monospace;font-size:13px'; });
+</script>
+</body>
+</html>

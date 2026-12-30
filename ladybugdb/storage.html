@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en" data-db="ladybugdb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Storage - LadybugDB internals</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header>
+  <h1><span>LadybugDB</span> internals</h1>
+  <p class="mute">An embedded property graph database queried with Cypher. Diagrams are simplified; the linked source is the reference.</p>
+</header>
+<nav aria-label="Tour sections"><div id="tabs"></div></nav>
+<main>
+  <h2>1. The files on disk</h2>
+  <p>A database is <b>not one file</b>. For a database opened as <code>social.lbdb</code>:</p>
+  <div class="card disk">
+    <div class="file main"><b>social.lbdb</b><span>Tables, indexes and catalog. Layout in part 2.</span></div>
+    <div class="file"><b>social.lbdb.wal</b><span>Write-ahead log (WAL): committed changes a checkpoint has not yet copied into the data file. COPY loads skip it.</span></div>
+    <div class="file temp"><b>social.lbdb.wal.checkpoint</b><span>The log set aside while a checkpoint runs.</span></div>
+    <div class="file temp"><b>social.lbdb.shadow</b><span>Pages a checkpoint rewrote. Copied into the data file after it commits, then removed.</span></div>
+    <div class="file temp"><b>social.lbdb.tmp</b><span>Spill space for large COPY loads. Without a primary key index, COPY may also create .pk_validator.N.tmp files to check keys.</span></div>
+    <div class="file extra"><b>social.Orders_p0.lbdb</b><span>Only with partitions: one data file per partition, with its own .shadow file during a checkpoint.</span></div>
+    <div class="file extra"><b>social.work.lbdb</b><span>Only if you use CREATE GRAPH: one data file per named graph, with its own .shadow file during a checkpoint.</span></div>
+  </div>
+  <p class="mute">Dashed: temporary. Dotted: only if you use that feature. Small lock and marker files can also appear during checkpoints. An in-memory database has no files.</p>
+
+  <h2>2. Inside the data file</h2>
+  <p>A sequence of 4 KB pages. Only <b>page 0</b> has a fixed place, so the order below is an example. A <b>node group</b> is 131,072 nodes; a <b>CSR</b> (compressed sparse row) node group holds their edges as lists.</p>
+  <div class="card disk">
+    <div class="file main"><b>page 0: database header</b><span>Where the catalog and metadata are, the number of pages, the database ID and the storage version.</span></div>
+    <div class="file"><b>Person: node group 0</b><div class="parts"><span class="box">name column</span><span class="box">age column</span></div></div>
+    <div class="file fwd"><b>Follows FORWARD: CSR node group 0</b><div class="parts"><span class="box">end</span><span class="box">length</span><span class="box">neighbor</span><span class="box">edge ID</span><span class="box">properties</span></div></div>
+    <div class="file bwd"><b>Follows BACKWARD: CSR node group 0</b><div class="parts"><span class="box">end</span><span class="box">length</span><span class="box">neighbor</span><span class="box">edge ID</span><span class="box">properties</span></div></div>
+    <p><b>Edges and their properties are stored twice</b>, once per direction.</p>
+    <div class="file"><b>Primary key index</b></div>
+    <div class="file"><b>Catalog</b><span>Table and column definitions.</span></div>
+    <div class="file"><b>Metadata</b><span>For every node group and column: which pages hold it. This is how data is found.</span></div>
+    <div class="file temp"><b>free pages</b></div>
+  </div>
+
+  <h2>3. Groups, regions and directions</h2>
+  <div class="card">
+    <div class="tree"><b>Node table</b> (Person)
+      <div class="tree">node group: 131,072 nodes
+        <div class="tree">column chunk: one per property &rarr; segments &rarr; pages</div></div></div>
+    <div class="tree"><b>Relationship table</b> (Follows)
+      <div class="tree fwd">FORWARD, grouped by source node
+        <div class="tree">CSR node group: 131,072 source nodes
+          <div class="tree">column chunks: end, length, neighbor, edge ID and one per property &rarr; segments &rarr; pages</div>
+          <div class="tree">128 leaf regions: ranges of 1,024 nodes inside the group, used when making room for new edges</div></div></div>
+      <div class="tree bwd">BACKWARD, grouped by destination node
+        <div class="tree">CSR node group: 131,072 destination nodes
+          <div class="tree">column chunks: the same set, stored again &rarr; segments &rarr; pages</div>
+          <div class="tree">128 leaf regions of 1,024 nodes each</div></div></div></div>
+    <p class="mute">Regions exist only in relationship tables. Both directions are stored by default.</p>
+  </div>
+
+  <h2>4. Where one person is stored</h2>
+  <p>Pick a person. Their own entries are in three places: the node group, the forward CSR and the backward CSR. Their number also appears in others&rsquo; neighbor lists (dashed outline). <b>end</b> is where a list stops; <b>length</b> is its edge count. Regions here hold 2 nodes, not 1,024. Free slots (–) come only from a bulk load into an empty group outside a manual transaction.</p>
+  <div class="row" id="whoPick"></div>
+  <div class="card"><h3>Person: node group 0</h3><div class="cells" id="whoNode"></div></div>
+  <div class="two">
+    <div class="card fwdCard"><h3>Follows FORWARD (who they follow)</h3><div id="whoFwd"></div></div>
+    <div class="card bwdCard"><h3>Follows BACKWARD (who follows them)</h3><div id="whoBwd"></div></div>
+  </div>
+
+  <h2>5. From table to page</h2>
+  <p>Table &rarr; node groups &rarr; column chunks &rarr; compressed segments &rarr; pages. Choose a table type, then click each level.</p>
+  <div class="card">
+    <div class="row" id="kinds" style="margin-bottom:8px"></div>
+    <div class="row" id="levels"></div>
+    <div class="cells" id="levelCells"></div>
+    <p id="levelText"></p>
+  </div>
+  <h3>Inside one page</h3>
+  <div class="card">
+    <p>A data page holds only values, from one part of one segment, and has no header. Every page holds the same number, so a value&rsquo;s position is calculated. Example: uncompressed INT64, 512 values per page, starting at page 40.</p>
+    <div class="run"><b>page 40</b><div class="cells"><div class="cell">value 0</div><div class="cell">value 1</div><div class="cell dim">&hellip;</div><div class="cell">value 511</div></div></div>
+    <div class="run"><b>page 41</b><div class="cells"><div class="cell">value 512</div><div class="cell dim">&hellip;</div><div class="cell hi">value 1000<small>slot 488</small></div><div class="cell dim">&hellip;</div></div></div>
+    <p>Value 1000: 1000 &divide; 512 = 1 page after the start, slot 488. Compressed pages hold more. ALP (for decimals) adds pages at the end for values it could not convert. Page 0, catalog, metadata and index pages have their own formats.</p>
+  </div>
+  <h3>Page 0: the database header</h3>
+  <div class="card">
+    <p>There is one page 0 per data file, not one per table. Tables have no header page of their own.</p>
+    <table><tr><th>Bytes</th><th>Field</th><th>Meaning</th></tr><tr><td><code>0&ndash;3</code></td><td><b>magic bytes</b></td><td>the letters LBUG, which identify the file type</td></tr><tr><td><code>4&ndash;11</code></td><td><b>storage version</b></td><td>which file format this is</td></tr><tr><td><code>12&ndash;15</code></td><td><b>catalog start page</b></td><td>where the catalog begins</td></tr><tr><td><code>16&ndash;19</code></td><td><b>catalog page count</b></td><td>how many pages it fills</td></tr><tr><td><code>20&ndash;23</code></td><td><b>metadata start page</b></td><td>where the metadata begins</td></tr><tr><td><code>24&ndash;27</code></td><td><b>metadata page count</b></td><td>how many pages it fills</td></tr><tr><td><code>28&ndash;43</code></td><td><b>database ID</b></td><td>matches the WAL and shadow files to this database</td></tr><tr><td><code>44</code></td><td><b>header format</b></td><td>which layout this header uses</td></tr><tr><td><code>45&ndash;48</code></td><td><b>pages in data file</b></td><td>the size of the file, in pages</td></tr><tr><td><code>49&ndash;4095</code></td><td><b>not used by the header</b></td><td></td></tr></table>
+    <p class="mute">These byte positions are for normal builds; a special debugging build adds extra text. Source: <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/database_header.cpp">database_header.cpp</a>.</p>
+  </div>
+  <h3>Catalog structure: what the tables are</h3>
+  <div class="card">
+    <p>The catalog has its own pages. It is written as 11 lists, one after another:</p>
+    <div class="row"><span class="box hi">tables</span><span class="box">sequences</span><span class="box">functions</span><span class="box">types</span><span class="box">indexes</span><span class="box">constraints</span><span class="box">macros</span><span class="box">internal tables</span><span class="box">internal sequences</span><span class="box">internal functions</span><span class="box">graphs</span></div>
+    <div class="tree"><b>each list</b>: next object ID, number of entries, then the entries
+      <div class="tree"><b>each entry</b>: type, name, object ID, whether it belongs to another entry
+        <div class="tree">table entries add: comment, properties (name, type, default)
+          <div class="tree">node table adds: primary key name, sort and storage settings, partitioning</div>
+          <div class="tree">relationship table adds: multiplicities, storage direction, the node table pairs it connects</div></div></div></div>
+    <p class="mute">Source: <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/catalog/catalog.cpp">catalog.cpp</a> and <a href="https://github.com/LadybugDB/ladybug/tree/6dacef83c43dff8629d173f2462b7735c863b729/src/catalog/catalog_entry">catalog_entry</a>.</p>
+  </div>
+  <h3>Metadata structure: where the data is</h3>
+  <div class="card">
+    <p>The main data file has <b>one metadata area</b> for all its tables, organized by table, then node group. It also covers partitions; a partition file&rsquo;s own area lists only its free pages. Page 0 points to the area, which is read when the database opens.</p>
+    <p>It is written in this order:</p>
+    <div class="tree"><b>1. Node tables</b>: how many, then for each
+      <div class="tree">table ID
+        <div class="tree">node groups: how many, then each group
+          <div class="tree">group number, format, its column chunks (for example age), then records of inserted and deleted rows, if any
+            <div class="tree">each chunk: number of segments, then each segment
+              <div class="tree">segment: data type, start page, page count, value count, min, max, method; then NULL flags</div></div></div></div>
+        <div class="tree">table statistics, then index information</div></div></div>
+    <div class="tree"><b>2. Relationship tables</b>: how many, then for each
+      <div class="tree">table ID, then each node table pair it connects and its next edge ID
+        <div class="tree fwd">FORWARD CSR node groups: end chunk, length chunk, then neighbor, edge ID and property chunks, then records of inserted and deleted rows</div>
+        <div class="tree bwd">BACKWARD CSR node groups: the same set again</div></div></div>
+    <div class="tree"><b>3. Unique constraint indexes</b></div>
+    <div class="tree"><b>4. Free page list</b>: which pages can be reused</div>
+    <p class="mute">Source: <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/storage_manager.cpp">storage_manager.cpp</a> writes every table into it.</p>
+  </div>
+  <h3 id="row-versions">Inserted and deleted rows on disk</h3>
+  <div class="card">
+    <p>Insert and delete status is in the <b>metadata area</b>, per node group, in blocks of 2,048 rows. There is no separate &ldquo;committed&rdquo; flag.</p>
+    <div class="tree"><b>node group</b> &rarr; records of inserted and deleted rows (only if there are any)
+      <div class="tree"><b>block of 2,048 rows</b>
+        <div class="tree">insert status: inserted or not. Commit timestamps of inserts are not saved.</div>
+        <div class="tree">delete status: either no row is deleted, or a list of delete values follows
+          <div class="tree">one value for each of the 2,048 rows. <code>0</code> means deleted for everyone; the largest possible number means not deleted.</div></div></div></div>
+    <p><b>Nodes:</b> a deleted node keeps its slot and stays marked, because its position is its internal number. <b>Edges:</b> a checkpoint that rewrites a CSR region leaves deleted edges out of the lists, though their space may remain as free slots.</p>
+    <p class="mute">How these work in memory: <a href="transactions.html#row-versions">Transactions</a>. Source: <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/table/version_info.cpp">version_info.cpp</a>.</p>
+  </div>
+  <h3>Compression methods and data types</h3>
+  <p>Each segment picks its method from its data type and values. Pick a method to see what it does and which types can use it.</p>
+  <div class="card">
+    <div class="row" id="methods"></div>
+    <div class="cells" id="methodBefore"></div>
+    <p class="mute">&darr; stored as</p>
+    <div class="cells" id="methodAfter"></div>
+    <p id="methodText"></p>
+    <table class="matrix" id="matrix"></table>
+    <p class="mute">Strings, lists and structs are split into parts, and each part follows its own type. NULL flags are stored like BOOL. Character bytes are never bit-packed, but if every byte is the same they are stored as constant. Source: <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/table/column_chunk_metadata.cpp">column_chunk_metadata.cpp</a> and <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/table/column_chunk_data.cpp">column_chunk_data.cpp</a>.</p>
+  </div>
+  <p>Try bit-packing:</p>
+  <div class="card">
+    <label>Largest value in the segment <input type="range" id="bits" min="1" max="20" value="7"></label>
+    <p id="bitsText"></p>
+  </div>
+
+  <h2>6. Buffer manager</h2>
+  <p>Keeps recently used pages in memory. A page is <b>EVICTED</b> (only on disk), <b>LOCKED</b> (held by a thread), <b>UNLOCKED</b> (in memory, free) or <b>MARKED</b> (evicted on the next pass unless used again). Move one page between states.</p>
+  <div class="card">
+    <div class="row" id="pageStates"></div>
+    <div class="row" id="pageActions" style="margin-top:12px"></div>
+    <p id="pageText"></p>
+    <p class="mute">Source: <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/buffer_manager/buffer_manager.cpp">buffer_manager.cpp</a>. A comment in <code>buffer_manager.h</code> says unpin leaves a page MARKED; the code leaves it UNLOCKED.</p>
+  </div>
+</main>
+<script src="../assets/databases.js"></script>
+<script src="../assets/site.js"></script>
+<script src="data.js"></script>
+<script>
+/* where one person lives: node group, forward CSR, backward CSR */
+function buildCsr(lists) { // bulk-load layout, with free slots after each region of 2 nodes
+  const ends = [], nbrs = [];
+  [0, 2].forEach(first => {
+    const rows = lists[first].length + lists[first + 1].length;
+    nbrs.push(...lists[first]);
+    ends.push(nbrs.length);
+    nbrs.push(...lists[first + 1]);
+    for (let i = Math.ceil(rows / 0.8) - rows; i > 0; i--) nbrs.push(null);
+    ends.push(nbrs.length);
+  });
+  return {ends, lengths: lists.map(l => l.length), nbrs};
+}
+const directions = [
+  ['whoFwd', buildCsr(people.map((_, n) => follows.filter(e => e[0] === n).map(e => e[1])))],
+  ['whoBwd', buildCsr(people.map((_, n) => follows.filter(e => e[1] === n).map(e => e[0])))]
+];
+choices($('whoPick'), people.map((p, i) => `${i}: ${p[0]}`), n => {
+  const cell = (box, v, i, hi, ref) => el('div', {className: 'cell' + (hi ? ' hi' : v === null ? ' dim' : '') + (ref ? ' chg' : ''), innerHTML: `${v === null ? '–' : v}<small>[${i}]</small>`}, box);
+  $('whoNode').innerHTML = '';
+  people.forEach((p, i) => cell($('whoNode'), p[0], i, i === n));
+  directions.forEach(([id, {ends, lengths, nbrs}]) => {
+    const box = $(id), start = n ? ends[n - 1] : 0, stop = start + lengths[n];
+    box.innerHTML = '';
+    [['end', ends, i => i === n - 1], ['length', lengths, i => i === n], ['neighbor', nbrs, i => i >= start && i < stop]].forEach(([label, values, hi]) => {
+      el('p', {className: 'mute', textContent: label}, box);
+      const row = el('div', {className: 'cells'}, box);
+      values.forEach((v, i) => cell(row, v, i, hi(i), label === 'neighbor' && v === n));
+    });
+    el('p', {textContent: `${people[n][0]}'s list: ${nbrs.slice(start, stop).map(i => people[i][0]).join(', ') || 'none'}`}, box);
+    const at = nbrs.flatMap((v, i) => v === n ? [i] : []);
+    el('p', {className: 'mute', textContent: `Number ${n} also appears in other lists at position ${at.join(', ') || 'none'}.`}, box);
+  });
+});
+
+/* storage levels */
+const levels = [
+  ['Node table', ['group 0', 'group 1', 'group 2'], 'Rows are split into node groups of 2^17 = 131,072 rows by default.'],
+  ['Node group', ['name chunk', 'age chunk'], 'One column chunk per column: storage is columnar.'],
+  ['Column chunk', ['segment 0', 'segment 1'], 'A chunk is made of segments, each with its own compression metadata.'],
+  ['Segment', [], 'A segment holds values from one column chunk. It can have several parts: the values, their NULL flags and, for strings, indexes, offsets and character bytes. Each part gets its own contiguous run of pages (4 KB by default), recorded as a start page and a page count. So a segment is not one page, and rewriting it can cost many pages.']
+];
+const segmentRuns = [
+  ['Large part: starts at page 40, 4 pages', ['page 40', 'page 41', 'page 42', 'page 43'], 'A segment is split once all its parts together pass 256 KB by default (64 pages). Some complex types have a larger minimum size and can exceed that.'],
+  ['Small part: starts at page 44, 1 page', ['page 44'], 'Little data may need only one page. It need not follow the large part.'],
+  ['Constant part: 0 pages', ['no page'], 'Every value is the same, so it is kept in the metadata.']
+];
+const relLevels = [
+  ['Relationship table', ['FORWARD', 'BACKWARD'], 'Edges are stored once per direction: FORWARD is grouped by source node, BACKWARD by destination node.'],
+  ['CSR node group', ['end chunk', 'length chunk', 'neighbor chunk', 'edge ID chunk', 'property chunk'], 'One group holds the edges of 131,072 nodes (source nodes for FORWARD, destination nodes for BACKWARD): end and length have one entry per node, the other chunks one per edge plus free slots.'],
+  levels[2],
+  levels[3]
+];
+const showLevels = tables => choices($('levels'), tables.map(l => l[0]), i => {
+  $('levelCells').innerHTML = '';
+  tables[i][1].forEach(c => el('div', {className: 'cell', textContent: c}, $('levelCells')));
+  if (tables[i][0] === 'Segment') segmentRuns.forEach(([title, pages, note]) => {
+    const run = el('div', {className: 'run'}, $('levelCells'));
+    el('b', {textContent: title}, run);
+    const row = el('div', {className: 'cells'}, run);
+    pages.forEach(t => el('div', {className: t === 'no page' ? 'cell dim' : 'cell', textContent: t}, row));
+    el('span', {className: 'mute', textContent: note}, run);
+  });
+  $('levelText').textContent = tables[i][2];
+});
+choices($('kinds'), ['Node table', 'Relationship table'], k => { $('levels').innerHTML = ''; showLevels(k ? relLevels : levels); });
+/* compression methods against data types */
+const methods = [
+  ['Constant', 'Constant', ['7', '7', '7', '7'], ['metadata: CONSTANT', 'value 7', '4 values', '0 pages'], 'All values are identical, so no value is written to any page. The segment\'s metadata, stored with the other metadata in the data file, records the method, the value and the count. A reader checks the method first: for CONSTANT it skips the page read and fills its result with 7.'],
+  ['Integer bit-packing', 'Int', ['1000', '1003', '1001', '1007'], ['base 1000', '0', '3', '1', '7'], 'Stores a base value once, then each difference in as few bits as possible (3 here). Falls back to uncompressed if it would save no bits.'],
+  ['Boolean bit-packing', 'Bool', ['true', 'false', 'true', 'true'], ['1', '0', '1', '1'], 'One bit per value.'],
+  ['ALP', 'ALP', ['1.5', '2.25', '3.75'], ['×100', '150', '225', '375'], 'Turns decimals into integers, then bit-packs them. Values that do not convert exactly are kept aside as exceptions; with too many, the segment stays uncompressed.'],
+  ['Dictionary', 'Dict', ['NY', 'LA', 'NY', 'NY'], ['dictionary: NY, LA', '0', '1', '0', '0'], 'For strings. When a segment is built, each distinct string is stored once and every row holds an index into the dictionary. Updating strings in place appends each new one without looking for a copy, so duplicates can build up.'],
+  ['Uncompressed', 'None', ['a', 'b', 'c'], ['a', 'b', 'c'], 'Values are written as they are.']
+];
+const typeRows = [ // [type, indexes of the methods it can use]
+  ['BOOL', [0, 2]],
+  ['INT8–INT128, UINT8–UINT64', [0, 1, 5]],
+  ['SERIAL, DATE, TIMESTAMP, DECIMAL, UUID, internal ID', [0, 1, 5]],
+  ['FLOAT, DOUBLE', [0, 3, 5]],
+  ['INTERVAL, UINT128', [5]],
+  ['STRING, BLOB, JSON: values', [4]],
+  ['STRING, BLOB, JSON: dictionary index and offsets', [0, 1, 5]],
+  ['STRING, BLOB, JSON: character bytes', [0, 5]]
+];
+choices($('methods'), methods.map(m => m[0]), i => {
+  const [, , before, after, text] = methods[i];
+  [['methodBefore', before], ['methodAfter', after]].forEach(([id, values]) => {
+    $(id).innerHTML = '';
+    values.forEach(v => el('div', {className: 'cell', textContent: v}, $(id)));
+  });
+  $('methodText').textContent = text;
+  $('matrix').innerHTML = `<tr><th>Data type</th>${methods.map((m, j) => `<th class="${j === i ? 'hi' : ''}">${m[1]}</th>`).join('')}</tr>` +
+    typeRows.map(([type, ok]) => `<tr><td>${type}</td>${methods.map((m, j) => `<td class="${j === i ? 'hi' : ''}" aria-label="${ok.includes(j) ? 'yes' : 'no'}">${ok.includes(j) ? '●' : ''}</td>`).join('')}</tr>`).join('');
+});
+function pack() {
+  const max = 2 ** $('bits').value - 1, width = +$('bits').value;
+  $('bitsText').textContent = `Values 0 to ${max.toLocaleString()} need ${width} bits each instead of 64 for INT64, about ${(64 / width).toFixed(1)}x smaller (ignoring metadata).`;
+}
+$('bits').oninput = pack;
+pack();
+
+/* page states */
+const states = ['EVICTED', 'LOCKED', 'UNLOCKED', 'MARKED'];
+const moves = {
+  'pin': {EVICTED: ['LOCKED', 'Read from disk into a frame and locked.'], UNLOCKED: ['LOCKED', 'Already in memory: just lock it.'], MARKED: ['LOCKED', 'Still in memory: just lock it.']},
+  'unpin': {LOCKED: ['UNLOCKED', 'Released. It stays cached.']},
+  'optimistic read': {UNLOCKED: ['UNLOCKED', 'Read without locking, then check the version did not change.'], MARKED: ['UNLOCKED', 'The mark is cleared: the page was used again.']},
+  'eviction pass': {UNLOCKED: ['MARKED', 'Second chance: marked, not yet removed.'], MARKED: ['EVICTED', 'Flushed if dirty, then removed from memory.']}
+};
+let page = 'EVICTED';
+function drawPage(text) {
+  $('pageStates').innerHTML = states.map(n => `<span class="box${n === page ? ' hi' : ''}">${n}</span>`).join('');
+  $('pageText').textContent = text;
+  [...$('pageActions').children].forEach(b => { b.disabled = !moves[b.textContent][page]; b.style.opacity = b.disabled ? .4 : 1; });
+}
+Object.keys(moves).forEach(name => {
+  el('button', {textContent: name}, $('pageActions')).onclick = () => {
+    const [to, why] = moves[name][page];
+    page = to;
+    drawPage(why);
+  };
+});
+drawPage('The page is only on disk. Pin it.');
+</script>
+</body>
+</html>

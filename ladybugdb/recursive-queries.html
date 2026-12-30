@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en" data-db="ladybugdb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recursive queries - LadybugDB internals</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header>
+  <h1><span>LadybugDB</span> internals</h1>
+  <p class="mute">An embedded property graph database queried with Cypher. Diagrams are simplified; the linked source is the reference.</p>
+</header>
+<nav aria-label="Tour sections"><div id="tabs"></div></nav>
+<main>
+  <h2>Variable-length paths: frontier by frontier</h2>
+  <pre id="recQuery"></pre>
+  <p>The engine expands level by level: nodes reached in one iteration are the next frontier. In this shortest-path search each node is visited once, and <code>B:1</code> means B was reached in 1 hop.</p>
+  <div class="card">
+    <svg id="bfs" viewBox="0 0 420 200" width="100%" style="max-width:560px" role="img" aria-label="Breadth-first search over a small graph"></svg>
+    <div class="row"><button id="bfsStep">Next iteration</button><button id="bfsReset">Reset</button></div>
+    <p id="bfsText"></p>
+  </div>
+  <div class="card">
+    <h3>Which paths count?</h3>
+    <div class="row" id="semantics"></div>
+    <p id="semText"></p>
+  </div>
+  <p>Frontiers start sparse (a hash map) and can switch to dense (an array) as they grow. An unbounded pattern stops at 30 hops by default (the <code>var_length_extend_max_depth</code> setting). Source: <a href="https://github.com/LadybugDB/ladybug/tree/6dacef83c43dff8629d173f2462b7735c863b729/src/function/gds">src/function/gds/</a>.</p>
+</main>
+<script src="../assets/databases.js"></script>
+<script src="../assets/site.js"></script>
+<script src="data.js"></script>
+<script>
+/* recursive search */
+const at = {A: [40, 100], B: [140, 45], C: [140, 155], D: [260, 45], E: [260, 155], F: [370, 100]};
+const links = ['AB', 'AC', 'BD', 'CD', 'CE', 'DF', 'EF', 'DA'];
+let depth, seen;
+function drawBfs() {
+  const front = Object.keys(seen).filter(n => seen[n] === depth);
+  let svg = '<defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" style="fill:var(--mute)"/></marker></defs>';
+  links.forEach(([a, b]) => {
+    const [x1, y1] = at[a], [x2, y2] = at[b], d = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / d, uy = (y2 - y1) / d;
+    const bend = a + b === 'DA' ? `Q 140 100` : `L`;
+    svg += `<path d="M ${x1 + ux * 21} ${y1 + uy * 21} ${bend} ${x2 - ux * 21} ${y2 - uy * 21}" fill="none" style="stroke:var(--mute);stroke-width:1.5" marker-end="url(#tip)"/>`;
+  });
+  Object.entries(at).forEach(([n, [x, y]]) => {
+    const fill = front.includes(n) ? '--hi' : n in seen ? '--soft' : '--card';
+    svg += `<circle cx="${x}" cy="${y}" r="20" style="fill:var(${fill});stroke:var(--acc)"/><text x="${x}" y="${y + 4}" text-anchor="middle">${n}${n in seen ? ':' + seen[n] : ''}</text>`;
+  });
+  $('bfs').innerHTML = svg;
+}
+function resetBfs() {
+  depth = 0;
+  seen = {A: 0};
+  $('bfsStep').disabled = false;
+  $('bfsText').textContent = 'Start at A. The frontier is {A}.';
+  drawBfs();
+}
+$('bfsStep').onclick = () => {
+  const front = Object.keys(seen).filter(n => seen[n] === depth);
+  depth++;
+  links.forEach(([a, b]) => { if (front.includes(a) && !(b in seen)) seen[b] = depth; });
+  const next = Object.keys(seen).filter(n => seen[n] === depth);
+  $('bfsStep').disabled = !next.length;
+  $('bfsText').textContent = next.length ? `Iteration ${depth}: new frontier {${next.join(', ')}}.` : `Iteration ${depth}: nothing new, so the search stops.`;
+  drawBfs();
+};
+$('bfsReset').onclick = resetBfs;
+$('recQuery').textContent = "MATCH (a {name:'A'})-[r* SHORTEST 1..30]->(b) RETURN b.name, length(r);";
+resetBfs();
+const semantics = [
+  ['WALK', 'The default. Nodes and relationships may repeat. A -> B -> D -> A -> B counts.'],
+  ['TRAIL', 'No relationship repeats. A -> B -> D -> A -> C counts; using A -> B twice does not.'],
+  ['ACYCLIC', 'No node repeats. A -> B -> D -> F counts; returning to A does not.']
+];
+choices($('semantics'), semantics.map(x => x[0]), i => { $('semText').textContent = semantics[i][1]; });
+</script>
+</body>
+</html>

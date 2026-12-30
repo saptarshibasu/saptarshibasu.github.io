@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Disclaimer and licences - Database internals</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header>
+  <h1><span>Database</span> internals</h1>
+  <p><a href="index.html">All databases</a></p>
+</header>
+<main>
+  <h2>Unofficial</h2>
+  <p>These are independent study notes. They are not official documentation, and are not affiliated with, sponsored or endorsed by any database project, company or foundation.</p>
+  <h2>Names and trademarks</h2>
+  <p>Database, product and company names belong to their owners. They are used only to say what is being described.</p>
+  <h2>Licences</h2>
+  <p>Original text and diagrams on this site are &copy; 2026 the site author. Material taken from a database&rsquo;s source or documentation stays under that project&rsquo;s licence:</p>
+  <ul id="notices"></ul>
+  <h2>Accuracy and liability</h2>
+  <p>The pages simplify, may be wrong or out of date, and describe one version of each database. They are provided &ldquo;as is&rdquo;, without warranty of any kind. Check the source and the official documentation before relying on anything here. Use of this information is at your own risk.</p>
+  <p>Linked sites have their own terms.</p>
+  <h2>Privacy</h2>
+  <p>The site sets no cookies and runs no analytics. The front page asks GitHub&rsquo;s API for each repository&rsquo;s description and saves the answer in your browser&rsquo;s local storage. GitHub, which also hosts the site, receives your IP address under its own privacy statement.</p>
+  <h2>Corrections and removal requests</h2>
+  <p>If something is wrong, or you own material that should be credited or removed, <a href="https://github.com/saptarshibasu/saptarshibasu.github.io/issues">open an issue</a>.</p>
+</main>
+<script src="assets/databases.js"></script>
+<script src="assets/site.js"></script>
+<script>
+DATABASES.forEach(d => el('a', {href: `${d.id}/NOTICE.txt`, textContent: `${d.name} licence notice`}, el('li', {}, $('notices'))));
+</script>
+</body>
+</html>

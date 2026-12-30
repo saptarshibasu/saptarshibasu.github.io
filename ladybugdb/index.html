@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en" data-db="ladybugdb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Overview - LadybugDB internals</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header>
+  <h1><span>LadybugDB</span> internals</h1>
+  <p class="mute">An embedded property graph database queried with Cypher. Diagrams are simplified; the linked source is the reference.</p>
+</header>
+<nav aria-label="Tour sections"><div id="tabs"></div></nav>
+<main>
+  <h2>At a glance</h2>
+  <div class="card"><table class="facts">
+    <tr><th>Data model</th><td>Property graph</td></tr>
+    <tr><th>Query language</th><td>Cypher</td></tr>
+    <tr><th>Runs as</th><td>Library embedded in your program</td></tr>
+    <tr><th>Written in</th><td>C++</td></tr>
+    <tr><th>Storage</th><td>Columnar node groups; relationships in CSR; 4 KB pages</td></tr>
+    <tr><th>Transactions</th><td>MVCC</td></tr>
+    <tr><th>Durability</th><td>Write-ahead log and shadow files</td></tr>
+    <tr><th>Execution</th><td>Vectorized, morsel-driven, factorized</td></tr>
+    <tr><th>Indexes</th><td>Hash (default) and ART</td></tr>
+    <tr><th>License</th><td>MIT</td></tr>
+  </table></div>
+  <h2>What is a property graph?</h2>
+  <p>Data is stored as <b>nodes</b> (things) and <b>relationships</b> (connections), both with properties. Click a person to follow their edges.</p>
+  <div class="two">
+    <div class="card"><svg id="graph" viewBox="0 0 340 220" width="100%" role="group" aria-label="Example graph of four people"></svg></div>
+    <div class="card">
+      <h3>The same question in Cypher</h3>
+      <pre id="graphQuery"></pre>
+      <p>Result: <b id="graphResult"></b></p>
+      <p class="mute">The rest of this tour shows how the engine stores this graph and answers this query.</p>
+    </div>
+  </div>
+  <h2>Suggested path</h2>
+  <div class="card"><ol>
+    <li><a href="query-journey.html">Query journey</a>: from query text to rows.</li>
+    <li><a href="source-map.html">Source map</a>: which directory does what.</li>
+    <li><a href="core-ideas.html">Core ideas</a>: CSR, factorization, pipelines, morsels, selection vectors, commits.</li>
+    <li><a href="storage.html">Storage</a>, <a href="transactions.html">Transactions</a>, <a href="recursive-queries.html">Recursive queries</a>: hardest to learn from the code alone.</li>
+    <li><a href="query-planning.html">Query planning</a>, <a href="indexes.html">Indexes</a>: where most performance work happens.</li>
+    <li><a href="contribute.html">Contribute</a>: build, test and change it.</li>
+  </ol></div>
+</main>
+<script src="../assets/databases.js"></script>
+<script src="../assets/site.js"></script>
+<script src="data.js"></script>
+<script>
+/* example graph */
+function drawGraph(sel) {
+  drawPeople($('graph'), sel, drawGraph);
+  const out = follows.filter(e => e[0] === sel).map(e => e[1]);
+  $('graphQuery').textContent = `MATCH (a:Person)-[:Follows]->(b:Person)\nWHERE a.name = '${people[sel][0]}'\nRETURN b.name;`;
+  $('graphResult').textContent = out.map(i => people[i][0]).join(', ') || 'no rows';
+}
+drawGraph(0);
+</script>
+</body>
+</html>
