@@ -66,6 +66,10 @@ part keeps the topic's own file name.
 topic it belongs to. Add a topic with `extra` (`[file, title, group, what it answers]`) only when
 none fits.
 
+**One design.** Every page uses `assets/style.css` and nothing else. `assets/site.js` adds the menus, the
+question of the topic below the title, the links to its parts and the link to the next page. To change the
+look, change these files, not one page.
+
 **Building blocks.** Boxes: `card` (a tinted panel; a card that
 starts with a table is drawn without one), `two` (side by side), `cells` / `cell`, `tree`, `file` (with
 `tag` for a short label), `table`, `list` (choices, one per line). `box` is a label and never

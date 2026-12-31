@@ -15,7 +15,7 @@ guides/             how to add a database, write a topic, run it, review and upd
 tools/              scripts that set up, look for sources and check; Python only
 ```
 
-A long topic is split into parts that share one tab: see `parts` in `assets/databases.js`.
+A long topic is split into parts that share one topic: see `parts` in `assets/databases.js`.
 
 ## Add or change content
 

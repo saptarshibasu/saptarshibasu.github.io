@@ -135,7 +135,7 @@ function cost() {
   $('aVal').textContent = a;
   $('bVal').textContent = b;
   const buildA = b + 2 * a, buildB = a + 2 * b;
-  $('costText').textContent = `Without output rows. Build on A: ${b} + 2x${a} = ${buildA}. Build on B: ${a} + 2x${b} = ${buildB}.` + (buildA === buildB ? 'A tie.' : `Cheaper: build on ${buildA < buildB ? 'A' : 'B'}, the smaller side.`);
+  $('costText').textContent = `Without output rows. Build on A: ${b} + 2x${a} = ${buildA}. Build on B: ${a} + 2x${b} = ${buildB}.` + (buildA === buildB ? ' A tie.' : ` Cheaper: build on ${buildA < buildB ? 'A' : 'B'}, the smaller side.`);
 }
 $('sideA').oninput = cost;
 $('sideB').oninput = cost;

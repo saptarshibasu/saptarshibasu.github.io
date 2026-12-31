@@ -52,7 +52,7 @@ function drawBfs() {
     svg += `<path d="M ${x1 + ux * 21} ${y1 + uy * 21} ${bend} ${x2 - ux * 21} ${y2 - uy * 21}" fill="none" style="stroke:var(--mute);stroke-width:1.5" marker-end="url(#tip)"/>`;
   });
   Object.entries(at).forEach(([n, [x, y]]) => {
-    const fill = front.includes(n) ? '--hi' : n in seen ? '--soft' : '--card';
+    const fill = front.includes(n) ? '--hi' : n in seen ? '--line' : '--card';
     svg += `<circle cx="${x}" cy="${y}" r="20" style="fill:var(${fill});stroke:var(--acc)"/><text x="${x}" y="${y + 4}" text-anchor="middle">${n}${n in seen ? ':' + seen[n] : ''}</text>`;
   });
   $('bfs').innerHTML = svg;

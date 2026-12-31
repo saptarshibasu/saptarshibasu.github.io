@@ -74,7 +74,7 @@ const DATABASES = [
       ['storage-csr.html', 'How does the database find who Alice follows?'],
       ['transactions.html', 'Who sees a change, and when?']
     ],
-    // a long topic can be split into parts, shown as a second row of tabs
+    // a long topic can be split into parts, shown below the topic in the menu and under the title
     parts: {
       'storage.html': [
         ['storage.html', 'Files and layout'],
