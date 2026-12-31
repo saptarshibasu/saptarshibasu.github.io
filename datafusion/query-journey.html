@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en" data-db="datafusion">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Query journey - Apache DataFusion internals</title>
+<meta name="description" content="Query journey in Apache DataFusion: What are the steps of one query?">
+<link rel="icon" href="../assets/icon.svg">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All databases</a></p></noscript>
+<nav aria-label="Topics"><div id="tabs"></div></nav>
+<header>
+  <h1>Query journey</h1>
+</header>
+<main>
+  <h2>The life of a query</h2>
+  <p>Step through the stages, or click one. The plans are real output of this version, with 4
+    partitions and shortened lines. Read a plan from the bottom up: the last line runs first.</p>
+  <pre id="sql"></pre>
+  <div class="stages" id="stages"></div>
+  <div class="card" id="stage"></div>
+  <div class="row"><button id="prev">&larr; Back</button><button id="next">Next
+    &rarr;</button></div>
+  <p>Nothing is read from the table&rsquo;s rows until the last stage. <code>ctx.sql(...)</code>
+    stops after the second one and returns a <b>DataFrame</b>, which is just the logical plan and the
+    state of the session. Optimizing and running start when the program asks for the results.
+    Statements that define things, such as <code>CREATE TABLE</code>, are the exception: they run
+    at once.</p>
+  <h2>See every stage yourself</h2>
+  <div class="card"><table>
+    <tr><th>Statement</th><th>What it shows</th></tr>
+    <tr><td><code>EXPLAIN</code></td><td>the final physical plan, drawn as a tree in the command-line
+      tool</td></tr>
+    <tr><td><code>EXPLAIN VERBOSE</code></td><td>the plan after every rule that changed it, and the
+      statistics</td></tr>
+    <tr><td><code>EXPLAIN ANALYZE</code></td><td>runs the query and adds rows, time and spilled bytes
+      for each operator</td></tr>
+  </table>
+    <p class="mute">Source: <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/core/src/execution/context/mod.rs">context/mod.rs</a>,
+      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/core/src/execution/session_state.rs">session_state.rs</a>,
+      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/core/src/physical_planner.rs">physical_planner.rs</a>.</p></div>
+</main>
+<script src="../assets/databases.js"></script>
+<script src="../assets/site.js"></script>
+<script src="data.js"></script>
+<script>
+/* query journey over orders */
+$('sql').textContent = query;
+const stages = [
+  ['Parse', 'datafusion/sql/src/parser.rs', 'The text becomes a syntax tree. The sqlparser library does this for normal SQL; DataFusion adds a few statements of its own.',
+    'Query\n  body: Select\n    projection: city, sum(amount) AS total\n    from: orders\n    selection: amount > 20\n    group_by: city\n  order_by: total DESC'],
+  ['Bind', 'datafusion/sql/src/planner.rs', 'Tables are looked up in the catalog, names are checked, and the tree becomes a logical plan. The number 20 is a 64-bit integer for now.',
+    'Sort: total DESC NULLS FIRST\n  Projection: orders.city, sum(orders.amount) AS total\n    Aggregate: groupBy=[orders.city], aggr=[sum(orders.amount)]\n      Filter: orders.amount > Int64(20)\n        TableScan: orders'],
+  ['Analyze', 'datafusion/optimizer/src/analyzer/mod.rs', 'Types are made to match. This is needed for a correct plan: amount is a 32-bit integer and the other side is 64-bit.',
+    'Sort: total DESC NULLS FIRST\n  Projection: orders.city, sum(orders.amount) AS total\n    Aggregate: groupBy=[orders.city], aggr=[sum(CAST(orders.amount AS Int64))]\n      Filter: CAST(orders.amount AS Int64) > Int64(20)\n        TableScan: orders'],
+  ['Optimize', 'datafusion/optimizer/src/optimizer.rs', 'Rules make the plan cheaper. Here the cast moves from the column to the constant, the filter is offered to the scan, and the scan reads two columns only.',
+    'Sort: total DESC NULLS FIRST\n  Projection: orders.city, sum(orders.amount) AS total\n    Aggregate: groupBy=[orders.city], aggr=[sum(CAST(orders.amount AS Int64))]\n      Filter: orders.amount > Int32(20)\n        TableScan: orders projection=[city, amount],\n                   partial_filters=[orders.amount > Int32(20)]'],
+  ['Plan', 'datafusion/core/src/physical_planner.rs', 'Each logical step gets an operator that can run. The aggregation becomes two, so that partitions can work in parallel.',
+    'SortExec: [total DESC]\n  ProjectionExec: [city, total]\n    AggregateExec: mode=FinalPartitioned\n      AggregateExec: mode=Partial\n        FilterExec: amount > 20\n          DataSourceExec: orders.parquet'],
+  ['Improve', 'datafusion/physical-optimizer/src/optimizer.rs', 'More rules look at partitions and order. They add the steps that move rows, sort each partition by itself, and merge at the end.',
+    'SortPreservingMergeExec: [total DESC]\n  ProjectionExec: [city, total]\n    SortExec: [sum(amount) DESC], preserve_partitioning=true\n      AggregateExec: mode=FinalPartitioned\n        RepartitionExec: Hash([city], 4)\n          AggregateExec: mode=Partial\n            FilterExec: amount > 20\n              RepartitionExec: RoundRobinBatch(4)\n                DataSourceExec: orders.parquet, predicate=amount > 20'],
+  ['Run', 'datafusion/physical-plan/src/execution_plan.rs', 'The program pulls batches from the top operator, which pulls from the one below it. All streams run on a Tokio thread pool.',
+    'city    total\nBerlin  80\nParis   75\nRome    25']
+];
+let stage = 0;
+stages.forEach((s, i) => {
+  if (i) el('span', {textContent: '→', className: 'mute'}, $('stages'));
+  el('button', {textContent: `${i + 1}. ${s[0]}`}, $('stages')).onclick = () => showStage(i);
+});
+function showStage(i) {
+  stage = Math.max(0, Math.min(stages.length - 1, i));
+  const [name, file, text, out] = stages[stage];
+  $('stages').querySelectorAll('button').forEach((b, j) => {
+    b.classList.toggle('on', j === stage);
+    b.setAttribute('aria-pressed', j === stage);
+  });
+  $('stage').innerHTML = '';
+  el('h3', {textContent: name}, $('stage'));
+  el('p', {textContent: text}, $('stage'));
+  el('pre', {textContent: out}, $('stage'));
+  el('a', {textContent: file, href: `${DATABASES.find(d => d.id === 'datafusion').source}/${file}`}, $('stage'));
+  $('prev').disabled = stage === 0;
+  $('next').disabled = stage === stages.length - 1;
+}
+$('prev').onclick = () => showStage(stage - 1);
+$('next').onclick = () => showStage(stage + 1);
+showStage(0);
+</script>
+</body>
+</html>

@@ -29,7 +29,8 @@
       feature on</td></tr>
     <tr><th>Execution</th><td>Columnar, streaming and parallel: one stream of batches per
       partition</td></tr>
-    <tr><th>Transactions, recovery</th><td>None. They are the work of the system built around it</td></tr>
+    <tr><th>Transactions</th><td>None, and no recovery log. They are the work of the system built around
+      it</td></tr>
     <tr><th>Indexes</th><td>None of its own. It uses the statistics and Bloom filters inside
       Parquet files</td></tr>
     <tr><th>License</th><td>Apache License 2.0</td></tr>
@@ -49,7 +50,8 @@
     <div id="batch"></div>
     <p id="stepText"></p>
   </div>
-  <p>Real batches hold up to 8,192 rows by default.</p>
+  <p>Real batches hold up to 8,192 rows by default. The same query, with the plans the engine
+    builds for it, is on <a href="query-journey.html">Query journey</a>.</p>
   <h2>What the application must bring</h2>
   <p>DataFusion plans and runs queries. A complete database needs more, and that part is up to the
     program that embeds it.</p>

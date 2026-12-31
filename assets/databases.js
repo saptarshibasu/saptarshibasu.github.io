@@ -97,9 +97,9 @@ const DATABASES = [
     pages: pagesFor({
       planned: [
         'core-ideas.html', 'clients.html', 'processes.html', 'memory.html',
-        'catalog.html', 'writes.html', 'query-journey.html', 'parsing.html',
+        'catalog.html', 'writes.html', 'parsing.html',
         'query-planning.html', 'query-execution.html', 'functions.html', 'data-sources.html',
-        'extensions.html', 'partitioning.html', 'source-map.html', 'contribute.html'
+        'extensions.html', 'partitioning.html', 'contribute.html'
       ],
       omit: ['storage.html', 'indexes.html', 'transactions.html', 'recovery.html', 'replication.html',
         'distributed-queries.html']

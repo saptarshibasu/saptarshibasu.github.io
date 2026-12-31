@@ -87,11 +87,27 @@ async function test(path, width) {
     const far = [...main.querySelectorAll('*')].reduce((a, e) => right(e) > width + 1 && (!a || right(e) >= right(a)) ? e : a, null);
     note(`${path}: ${d.documentElement.scrollWidth}px wide at ${width}px ${when}` + (far ? `, "${far.textContent.trim().slice(0, 40)}"` : ''));
   };
+  // a label too long for its cell or box runs over its neighbour
+  const spills = when => {
+    const e = [...main.querySelectorAll('th, td, .box, .cell, button')].find(e => {
+      if (e.querySelector('table, pre') || w.getComputedStyle(e).overflowX !== 'visible') return false;
+      const text = d.createRange();
+      text.selectNodeContents(e);
+      const end = text.getBoundingClientRect(), next = e.nextElementSibling && e.nextElementSibling.getBoundingClientRect();
+      // a cell can also grow and cover the next one in its row
+      return end.right > e.getBoundingClientRect().right + 1 ||
+        (next && next.left > end.left && next.top < end.bottom && end.right > next.left + 1);
+    });
+    if (!e || spills.done) return;
+    spills.done = true;
+    note(`${path}: "${e.textContent.trim().slice(0, 40)}" does not fit its box at ${width}px ${when}`);
+  };
   // elements that a script should fill: empty all the time means nothing fills them
   const empty = new Set([...main.querySelectorAll('[id]')].filter(e => !/^(INPUT|SELECT|TEXTAREA|CANVAS)$/.test(e.tagName)));
   const look = when => {
     empty.forEach(e => { if (e.childElementCount || e.textContent.trim()) empty.delete(e); });
     wide(when);
+    spills(when);
   };
   look('at the start');
   for (const b of [...main.querySelectorAll('button')]) {
