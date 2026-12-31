@@ -152,7 +152,8 @@ async function test(path, width, font) {
   page.frame.remove();
 }
 
-// Clicks every tab of a database as a reader does: each must open another page and mark itself.
+// Clicks every tab, or every menu link of a lesson, as a reader does: each must open a page that marks
+// itself. A lesson has no tabs: its menus must mark the page that is open.
 async function clickTabs(path) {
   const frame = document.createElement('iframe');
   frame.style.cssText = 'position:absolute;left:0;top:0;width:1280px;height:900px;border:0;visibility:hidden';
@@ -162,19 +163,20 @@ async function clickTabs(path) {
     act();
   });
   const go = () => loads(() => { frame.src = `../${path}?${Math.random()}`; if (!frame.isConnected) document.body.append(frame); });
-  const tabs = () => [...frame.contentDocument.querySelectorAll('.groups > *, .topics > *, .subtabs > *')]
+  const tabs = () => [...frame.contentDocument.querySelectorAll('.groups > *, .topics > *, .subtabs > *, .menu a:not([aria-current])')]
     .filter(e => !e.matches('small, .planned'));
   await go();
   const count = tabs().length;
   for (let i = 0; i < count; i++) {
     await go();
-    const tab = tabs()[i], label = tab.textContent, row = tab.parentElement.className.split(' ')[0];
+    const tab = tabs()[i], label = tab.textContent;
     const moved = await loads(() => tab.click());
-    const on = moved && frame.contentDocument.querySelector(`.${row} .on`);
+    const d = frame.contentDocument, inMenu = moved && d.querySelector('.menu [aria-current]');
+    const on = inMenu || (moved && [...d.querySelectorAll('.groups .on, .topics .on, .subtabs .on')].find(e => e.textContent === label));
     if (!moved) note(`${path}: the tab "${label}" does not open a page`);
-    else if (!on || on.textContent !== label) note(`${path}: the tab "${label}" opens a page that does not mark it`);
+    else if (!on) note(`${path}: the tab "${label}" opens a page that does not mark it`);
   }
-  if (!count) note(`${path}: no tabs`);
+  if (!count) note(`${path}: no tabs or menus`);
   frame.remove();
 }
 
@@ -207,7 +209,12 @@ async function shot(path) {
   }
   for (const id of new Set(pages.filter(p => p.includes('/')).map(p => p.split('/')[0]))) {
     $out.textContent = `tabs of ${id}`;
-    try { await clickTabs(pages.find(p => p.startsWith(id + '/'))); } catch (e) { note(`${id}: tabs: ${e.message}`); }
+    // one page with tabs and one lesson, if the database has both
+    const kinds = {};
+    try {
+      for (const p of pages.filter(p => p.startsWith(id + '/'))) kinds[(await (await fetch('../' + p)).text()).includes('class="lesson"')] ??= p;
+      for (const p of Object.values(kinds)) await clickTabs(p);
+    } catch (e) { note(`${id}: tabs: ${e.message}`); }
   }
   const result = [`${pages.length} pages at ${WIDTHS.join(', ')} px, ${problems.length} problems`, ...problems].join('\n');
   $out.textContent = result;
