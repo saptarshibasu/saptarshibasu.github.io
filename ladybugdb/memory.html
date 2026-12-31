@@ -65,7 +65,7 @@
 mem_limit,mem_usage
 67108864,4305408</pre>
   <p>Both numbers are bytes. This database had a pool of 64 MB. A count of 5 million different numbers failed
-    in this pool. The next query in the same session gave its result.</p>
+    in this pool. The next query on the same connection gave its result.</p>
 
   <h2>The five things that the engine tries, in order</h2>
   <p>A thread that needs memory frees it itself. It does these steps in order until there is enough
