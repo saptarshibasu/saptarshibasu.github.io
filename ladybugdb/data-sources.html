@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en" data-db="ladybugdb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Data sources and formats - LadybugDB internals</title>
+<meta name="description" content="Data sources and formats in LadybugDB: Which outside files and systems can it read?">
+<link rel="icon" href="../assets/icon.svg">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All databases</a></p></noscript>
+<nav aria-label="Topics"><div id="tabs"></div></nav>
+<header>
+  <h1>Data sources and formats</h1>
+</header>
+<main>
+  <h2>What can be read and written</h2>
+  <div class="card">
+    <table><tr><th>Source</th><th>How you use it</th><th>Read</th><th>Write</th></tr>
+      <tr><td>CSV, also compressed with gzip</td><td rowspan="3"><code>LOAD FROM</code> to query a
+        file, <code>COPY FROM</code> to load it, <code>COPY (query) TO</code> to write
+        one</td><td>yes</td><td>yes, but not compressed</td></tr>
+      <tr><td>Parquet</td><td>yes</td><td>yes</td></tr>
+      <tr><td>NumPy (<code>.npy</code>), one file per column</td><td>yes</td><td>no</td></tr>
+      <tr><td>Tables in the memory of your program (Arrow)</td><td>through the language
+        package</td><td>yes</td><td>as a <a href="clients.html">query result</a></td></tr>
+      <tr><td>Parquet files used as graph tables
+        (<a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/docs/icebug-disk.md">icebug-disk</a>)</td><td><code>CREATE NODE TABLE &hellip; WITH
+        (storage = &hellip;, format = 'icebug-disk')</code></td><td>yes</td><td>no</td></tr>
+      <tr><td>Another LadybugDB file</td><td><code>ATTACH</code></td><td>yes</td><td>no. While it
+        is attached, your own database is read-only too</td></tr>
+      <tr><td>DuckDB, PostgreSQL, SQLite and others</td><td><code>ATTACH</code>, after loading an
+        <a href="extensions.html">extension</a></td><td>yes</td><td>depends on the
+        extension</td></tr>
+    </table>
+    <p class="mute">Source: <a href="https://github.com/LadybugDB/ladybug/tree/6dacef83c43dff8629d173f2462b7735c863b729/src/processor/operator/persistent/reader">reader</a>, <a href="https://github.com/LadybugDB/ladybug/tree/6dacef83c43dff8629d173f2462b7735c863b729/src/function/export">export</a>,
+      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/binder/bind/bind_file_scan.cpp">bind_file_scan.cpp</a>.</p>
+  </div>
+  <p>The file name ending decides the format, unless you name it with <code>file_format</code>. A
+    pattern such as <code>data/*.csv</code> reads all matching files, which must have the same
+    format. For CSV, the first rows are used to guess the separator, the header and the column
+    types.</p>
+  <p>Files are opened through a <b>virtual file system</b>, which passes each path to the part
+    that knows it. The core knows local files. The <code>httpfs</code> extension adds web
+    addresses and object storage such as S3. Source:
+    <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/common/file_system/virtual_file_system.cpp">virtual_file_system.cpp</a>.</p>
+
+  <h2>Splitting a scan</h2>
+  <p>Threads share the work by taking one piece at a time. What a piece is depends on the
+    format.</p>
+  <div class="card">
+    <table><tr><th>Format</th><th>One piece</th></tr>
+      <tr><td>CSV</td><td>8 KB of the file</td></tr>
+      <tr><td>CSV that is compressed, or read with <code>PARALLEL=FALSE</code></td><td>the whole
+        file: one thread reads it from start to end</td></tr>
+      <tr><td>Parquet</td><td>one <b>row group</b>, a block of rows that the file itself
+        marks</td></tr>
+      <tr><td>NumPy</td><td>2,048 rows</td></tr>
+    </table>
+  </div>
+  <p>Cutting a CSV every 8 KB cuts rows in half. A simple rule makes sure that each row is read
+    exactly once. Choose a piece of this small file, cut every 12 characters.</p>
+  <div class="card">
+    <div class="row" id="piece"></div>
+    <div class="cells" id="csv"></div>
+    <p id="csvText"></p>
+    <p class="mute">Source:
+      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/processor/operator/persistent/reader/csv/parallel_csv_reader.cpp">parallel_csv_reader.cpp</a>.</p>
+  </div>
+  <p>A line break inside quotes breaks this rule, because a thread cannot tell it from the end of
+    a row. The scan stops with an error that tells you to use <code>PARALLEL=FALSE</code>. With
+    <code>MULTILINE_PARALLEL=TRUE</code>, the file is first searched for safe places to cut.</p>
+
+  <h2>What the source can skip</h2>
+  <p><b>Push down</b> means giving a part of the query to the source, so that less data has to
+    come out of it.</p>
+  <div class="card">
+    <table><tr><th>Source</th><th>Columns you do not use</th><th>Filters</th></tr>
+      <tr><td>CSV</td><td>read, but not converted</td><td>applied after reading</td></tr>
+      <tr><td>Parquet</td><td>not read</td><td>applied after reading. The smallest and largest
+        values stored in the file are not used</td></tr>
+      <tr><td>Attached SQL database, if its extension supports it</td><td>not asked
+        for</td><td>sent as <code>WHERE</code></td></tr>
+    </table>
+    <p class="mute">Source: <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/optimizer/projection_push_down_optimizer.cpp">projection_push_down_optimizer.cpp</a>,
+      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/optimizer/filter_push_down_optimizer.cpp">filter_push_down_optimizer.cpp</a>,
+      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/processor/operator/persistent/reader/parquet/parquet_reader.cpp">parquet_reader.cpp</a>.</p>
+  </div>
+
+  <h2>A graph in a SQL database</h2>
+  <p>After <code>ATTACH</code>, the tables of the other database can be used in a
+    <code>MATCH</code>. Their names tell which part of the graph they are:</p>
+  <div class="card">
+    <div class="tree"><b>Attached database</b>
+      <div class="tree"><code>node_person</code>: rows are nodes</div>
+      <div class="tree"><code>rel_knows</code>: rows are relationships. Its foreign keys say which
+        node tables it connects</div>
+      <div class="tree">any other name: a plain table</div></div>
+    <p>There are no neighbor lists for these tables, so a <code>MATCH</code> becomes joins. If
+      every table in the pattern is in the same database, the planner can turn the whole pattern
+      into one SQL query and send that.</p>
+    <p class="mute">Source: <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/docs/foreign_rel_table.md">foreign_rel_table.md</a>,
+      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/table/foreign_rel_table.cpp">foreign_rel_table.cpp</a>,
+      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/optimizer/foreign_join_push_down_optimizer.cpp">foreign_join_push_down_optimizer.cpp</a>.</p>
+  </div>
+  <p>Relationships of this kind are read-only.</p>
+</main>
+<script src="../assets/databases.js"></script>
+<script src="../assets/site.js"></script>
+<script>
+/* CSV pieces */
+const csvText = 'ada,36\nbob,41\ncleo,29\ndan,50\neve,33\n', size = 12;
+const csvRows = csvText.split('\n').slice(0, -1);
+const starts = csvRows.map((r, i) => csvRows.slice(0, i).join('\n').length + (i ? 1 : 0));
+choices($('piece'), ['Piece 1', 'Piece 2', 'Piece 3'], i => {
+  // a piece reads the rows that start after its first character, or at the start of the file
+  const mine = starts.map(s => s === 0 ? i === 0 : s > i * size && s <= (i + 1) * size);
+  $('csv').textContent = '';
+  [...csvText].forEach((c, p) => {
+    const row = starts.filter(s => s <= p).length - 1, inside = p >= i * size && p < (i + 1) * size;
+    el('div', { className: 'cell' + (mine[row] ? ' hi' : inside ? '' : ' dim'), textContent: c === '\n' ? '\u21b5' : c }, $('csv'));
+  });
+  const names = csvRows.filter((r, j) => mine[j]).map(r => r.split(',')[0]).join(' and ');
+  $('csvText').textContent = `Piece ${i + 1} is characters ${i * size + 1} to ${Math.min((i + 1) * size, csvText.length)}. ` +
+    (i ? 'It skips to the first line break, because the row before it belongs to the previous piece. ' : '') +
+    `It reads ${names}` + (i < 2 ? ', going past its own end to finish the last row.' : ', up to the end of the file.');
+});
+</script>
+</body>
+</html>

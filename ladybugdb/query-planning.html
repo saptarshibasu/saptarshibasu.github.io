@@ -3,48 +3,119 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Query planning - LadybugDB internals</title>
+<title>Planning and optimization - LadybugDB internals</title>
+<meta name="description" content="Planning and optimization in LadybugDB: How is the cheapest plan chosen?">
+<link rel="icon" href="../assets/icon.svg">
 <link rel="stylesheet" href="../assets/style.css">
 </head>
 <body>
+<noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All databases</a></p></noscript>
+<nav aria-label="Topics"><div id="tabs"></div></nav>
 <header>
-  <h1><span>LadybugDB</span> internals</h1>
-  <p class="mute">An embedded property graph database queried with Cypher. Diagrams are simplified; the linked source is the reference.</p>
+  <h1>Planning and optimization</h1>
 </header>
-<nav aria-label="Tour sections"><div id="tabs"></div></nav>
 <main>
   <h2>Choosing a join order</h2>
-  <p>A <code>MATCH</code> pattern has many execution orders. The planner treats each node and relationship as a piece and builds plans for bigger and bigger groups of pieces (dynamic programming). Step through the levels for <code>(a)-[e]-&gt;(b)</code>.</p>
+  <p>A <code>MATCH</code> pattern has many execution orders. The planner treats each node and
+    relationship as a piece and builds plans for bigger and bigger groups of pieces (dynamic
+    programming). Step through the levels for <code>(a)-[e]-&gt;(b)</code>.</p>
   <div class="card">
     <div class="row" id="dp"></div>
     <div class="cells" id="dpCells"></div>
     <p id="dpText"></p>
   </div>
-  <p>Up to 7 pieces, every split is tried. Beyond that, the planner only adds one piece to an existing group. Several plans are kept per group, because plans with different factorization are not interchangeable. The cheapest one wins.</p>
+  <p>Up to 7 pieces, every split is tried. Beyond that, the planner only adds one piece to an
+    existing group. Several plans are kept per group, because plans with different factorization are
+    not interchangeable. The cheapest one wins.</p>
 
   <h2>Cost: which side should a hash join build?</h2>
-  <p>The hash join cost is <code>input costs + probe rows + output rows + 2 &times; build keys</code>. Here the inputs cost 0 and each row has a distinct key. Output rows are left out because they are about the same whichever side builds.</p>
+  <p>The hash join cost is <code>input costs + probe rows + output rows + 2 &times; build
+    keys</code>. Here the inputs cost 0 and each row has a distinct key. Output rows are left out
+    because they are about the same whichever side builds.</p>
   <div class="card">
-    <label class="chk">Rows on side A <input type="range" id="sideA" min="1" max="100" value="10"><b id="aVal"></b></label>
-    <label class="chk">Rows on side B <input type="range" id="sideB" min="1" max="100" value="80"><b id="bVal"></b></label>
+    <label class="chk">Rows on side A
+      <input type="range" id="sideA" min="1" max="100" value="10"><b id="aVal"></b></label>
+    <label class="chk">Rows on side B
+      <input type="range" id="sideB" min="1" max="100" value="80"><b id="bVal"></b></label>
     <p id="costText"></p>
   </div>
-  <p>Other operators have their own costs. An extend (index nested loop join) costs <code>input cost + input rows + output rows</code>, so a selective start, such as a primary key lookup, favors chains of extends. Row counts are estimates: an ID join is estimated as <code>probe rows &times; build keys / number of nodes</code>.</p>
+  <p>Other operators have their own costs. An extend (index nested loop join) costs <code>input cost
+    + input rows + output rows</code>, so a selective start, such as a primary key lookup, favors
+    chains of extends. Row counts are estimates: an ID join is estimated as <code>probe rows &times;
+    build keys / number of nodes</code>.</p>
 
-  <h2>Multi-way intersect: closing a triangle</h2>
-  <p>For cycles, joining two edges at a time can create many partial paths that are thrown away. Intersecting sorted neighbor lists finds only the matches. Step through two lists.</p>
+  <h2 id="intersect">Worst-case optimal joins: closing a triangle</h2>
+  <p>Take a cycle such as <code>(a)-[e]-&gt;(b)-[e2]-&gt;(c)</code> with
+    <code>(a)-[e3]-&gt;(c)</code>. Joining two
+    relationships at a time first builds every path from a to c, and then throws most of them away.
+    With 10,000 relationships there can be 25 million such paths, but never more than 1 million
+    triangles.</p>
+  <p>A <b>worst-case optimal join</b> (WCOJ) avoids the paths. It adds one node at a time, using all
+    relationships that lead to it at once, so its work stays close to the largest result that is
+    possible. LadybugDB does this with an operator called <b>intersect</b>:</p>
   <div class="card">
+<pre>INTERSECT on c
+  EXTEND a -&gt; b                 every pair (a, b)
+    SCAN a
+  HASH TABLE  a: sorted list of c
+  HASH TABLE  b: sorted list of c</pre>
+    <p>For each pair (a, b), it looks up one list in each hash table and keeps the c that are in
+      both. Step through two lists.</p>
     <p class="mute">neighbors of a</p><div class="cells" id="listA"></div>
     <p class="mute">neighbors of b</p><div class="cells" id="listB"></div>
     <p class="mute">closes a triangle</p><div class="cells" id="listOut"></div>
     <div class="row"><button id="isStep">Step</button><button id="isReset">Reset</button></div>
     <p id="isText"></p>
+    <p class="mute">Simplified: the real code starts from the shortest list, and skips ahead when
+      the other one is much longer. Source: <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/processor/operator/intersect/intersect.cpp">intersect.cpp</a>,
+      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/planner/plan/plan_join_order.cpp">plan_join_order.cpp</a>.</p>
   </div>
-  <p>A query hint fixes the order yourself, for example <code>HINT (a JOIN e) JOIN b</code>. Source: <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/planner/plan/plan_join_order.cpp">plan_join_order.cpp</a>, <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/planner/join_order/cost_model.cpp">cost_model.cpp</a>.</p>
+  <p>With three or more relationships to the same node, it intersects that many lists.</p>
+  <div class="card">
+    <table><tr><th>Question</th><th>Answer</th></tr>
+      <tr><td>When is it tried?</td><td>when two or more relationships lead from nodes that are
+        already matched to the same new node</td></tr>
+      <tr><td>Is it always used then?</td><td>no. The plan with the lowest estimated cost wins, and
+        that can be one with hash joins. The estimate leaves out the work of intersecting; a comment
+        in the code says it needs improving</td></tr>
+      <tr><td>What about large patterns?</td><td>it is tried only for groups of up to 7 pieces. A
+        triangle has 6</td></tr>
+      <tr><td>When is it not possible?</td><td>when the new node is already part of the match, for
+        example with relationships in both directions between a and b</td></tr>
+      <tr><td>How do I see or force it?</td><td><code>EXPLAIN</code> shows <code>INTERSECT</code>. In
+        a hint, write <code>MULTI_JOIN</code>: <code>HINT (((a JOIN e) JOIN b) MULTI_JOIN e2
+        MULTI_JOIN e3) JOIN c</code></td></tr>
+    </table>
+    <p class="mute">Source: <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/planner/join_order/cost_model.cpp">cost_model.cpp</a>,
+      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/test/test_files/hint/hint.test">hint.test</a>.</p>
+  </div>
+  <p>A hint fixes the order of ordinary joins too, for example <code>HINT (a JOIN e) JOIN
+    b</code>.</p>
+
+  <h2 id="rules">Rewrite rules</h2>
+  <p>The planner&rsquo;s result is a tree of steps, the <b>logical plan</b>. The optimizer then
+    changes the tree by fixed rules, always in the same order. Each rule
+    prepares the way for later ones. Most rules do not compare costs. The filter rule sometimes
+    does: for a list of keys, it chooses between an index and a full scan. Choose a rule.</p>
+  <div class="card">
+    <div class="list" id="rule"></div>
+    <div class="two">
+      <div><b>Before</b><pre id="ruleA"></pre></div>
+      <div><b>After</b><pre id="ruleB"></pre></div>
+    </div>
+    <p id="ruleText"></p>
+    <p class="mute">Shortened plans; the top step is the last to run. All rules in order:
+      <a
+      href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/optimizer/optimizer.cpp">optimizer.cpp</a>.</p>
+  </div>
+  <p><code>CALL enable_plan_optimizer=false</code> turns off all but the few rules that a plan needs
+    in order to run. To see a plan, put <code>EXPLAIN</code> in front of the query;
+    <code>PROFILE</code> also runs it and shows the time of each step.</p>
+  <p>LadybugDB has no views and no materialized views (stored query results).</p>
 </main>
 <script src="../assets/databases.js"></script>
 <script src="../assets/site.js"></script>
-<script src="data.js"></script>
+<script src="query-planning.js"></script>
 <script>
 /* join order */
 const dp = [

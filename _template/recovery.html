@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en" data-db="CHANGE-ME">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Logging and recovery - CHANGE-ME internals</title>
+<meta name="description" content="Logging and recovery in CHANGE-ME: What survives a crash, and how?">
+<link rel="icon" href="../assets/icon.svg">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All databases</a></p></noscript>
+<nav aria-label="Topics"><div id="tabs"></div></nav>
+<header>
+  <h1>Logging and recovery</h1>
+</header>
+<main>
+  <h2>What is logged</h2>
+  <p class="todo">Each record type, what is left out, and the commit point.</p>
+  <h2>Checkpoints</h2>
+  <p class="todo">How changed pages reach the data files, and when the log can be cut.</p>
+  <h2>Crash recovery</h2>
+  <p class="todo">What happens for a crash at each step, and how replay works.</p>
+  <h2>Backup and restore</h2>
+  <p class="todo">What a consistent copy needs.</p>
+</main>
+<script src="../assets/databases.js"></script>
+<script src="../assets/site.js"></script>
+</body>
+</html>

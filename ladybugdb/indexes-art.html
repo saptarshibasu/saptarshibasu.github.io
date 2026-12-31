@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en" data-db="ladybugdb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ART index - LadybugDB internals</title>
+<meta name="description" content="ART index in LadybugDB: How the adaptive radix tree index answers ranges, and its layout on disk.">
+<link rel="icon" href="../assets/icon.svg">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All databases</a></p></noscript>
+<nav aria-label="Topics"><div id="tabs"></div></nav>
+<header>
+  <h1>ART index</h1>
+</header>
+<main>
+  <h2>ART index: ordered lookups</h2>
+  <p>An adaptive radix tree walks the key one byte at a time, so it also answers range predicates.
+    Node layouts grow with their number of children (4, 16, 48, 256). Add keys and watch shared
+    prefixes.</p>
+  <div class="card">
+    <div class="row"><input type="text" id="artKey" placeholder="type a word" aria-label="Key to add" maxlength="10" style="width:200px;margin:0"><button id="artAdd">Add
+      key</button><button id="artReset">Reset</button></div>
+    <pre id="art"></pre>
+    <p class="mute">Children are listed in byte order, which is why range scans work. <code>$</code>
+      marks a complete key.</p>
+  </div>
+  <p>A table gets a hash index on its primary key by default, and it cannot have a second primary
+    key index. To use ART for the primary key, turn the default off <b>before</b> creating the
+    table:</p>
+  <pre>CALL enable_default_hash_index=false;
+CREATE NODE TABLE Person(ID INT64, PRIMARY KEY(ID));
+CREATE ART INDEX person_pk FOR (p:Person) ON (p.ID);</pre>
+  <p>ART can also index a property that is not the primary key; hash cannot. Details:
+    <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/docs/art_index.md">ART
+    index</a> (its storage section is out of date).</p>
+  <h3>ART on disk</h3>
+  <p>The whole tree is written into one continuous run of pages. The metadata records the start
+    page, page count and size in bytes.</p>
+  <div class="card">
+    <div class="tree"><b>node</b>: shared prefix, then the row numbers of keys that end here
+      <div class="tree">number of children, then for each: its byte, the size of its subtree, then
+        the subtree itself (the same layout)</div></div>
+    <p>The stored size lets a lookup jump over the subtrees it does not need, reading straight from
+      the pages.</p>
+    <p class="mute">Source:
+      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/index/art_index_disk.cpp">art_index_disk.cpp</a>.</p>
+  </div>
+</main>
+<script src="../assets/databases.js"></script>
+<script src="../assets/site.js"></script>
+<script src="indexes-art.js"></script>
+</body>
+</html>

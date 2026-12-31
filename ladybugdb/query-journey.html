@@ -4,26 +4,30 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Query journey - LadybugDB internals</title>
+<meta name="description" content="Query journey in LadybugDB: What are the steps of one query?">
+<link rel="icon" href="../assets/icon.svg">
 <link rel="stylesheet" href="../assets/style.css">
 </head>
 <body>
+<noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All databases</a></p></noscript>
+<nav aria-label="Topics"><div id="tabs"></div></nav>
 <header>
-  <h1><span>LadybugDB</span> internals</h1>
-  <p class="mute">An embedded property graph database queried with Cypher. Diagrams are simplified; the linked source is the reference.</p>
+  <h1>Query journey</h1>
 </header>
-<nav aria-label="Tour sections"><div id="tabs"></div></nav>
 <main>
   <h2>The life of a query</h2>
-  <p>Step through the stages, or click one. Entry point: <code>ClientContext::queryNoLock</code> in <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/main/client_context.cpp">src/main/client_context.cpp</a>.</p>
+  <p>Step through the stages, or click one. Entry point: <code>ClientContext::queryNoLock</code> in
+    <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/main/client_context.cpp">src/main/client_context.cpp</a>.</p>
   <pre>MATCH (a:Person)-[:Follows]->(b:Person) WHERE a.name = 'Alice' RETURN b.name;</pre>
   <div class="stages" id="stages"></div>
   <div class="card" id="stage"></div>
-  <div class="row"><button id="prev">&larr; Back</button><button id="next">Next &rarr;</button></div>
-  <p class="mute">Prepared statements can reuse a cached physical plan and skip mapping. Set <code>LBUG_DUMP_LOGICAL</code> to print real logical plans.</p>
+  <div class="row"><button id="prev">&larr; Back</button><button id="next">Next
+    &rarr;</button></div>
+  <p class="mute">Prepared statements can reuse a cached physical plan and skip mapping. Set
+    <code>LBUG_DUMP_LOGICAL</code> to print real logical plans.</p>
 </main>
 <script src="../assets/databases.js"></script>
 <script src="../assets/site.js"></script>
-<script src="data.js"></script>
 <script>
 /* query journey */
 const stages = [
@@ -48,7 +52,7 @@ function showStage(i) {
   el('h3', {textContent: name}, $('stage'));
   el('p', {textContent: text}, $('stage'));
   el('pre', {textContent: out}, $('stage'));
-  el('a', {textContent: dir + '/', href: '../../' + dir + '/'}, $('stage'));
+  el('a', {textContent: dir + '/', href: `${DATABASES.find(d => d.id === 'ladybugdb').source}/${dir}`}, $('stage'));
   $('prev').disabled = stage === 0;
   $('next').disabled = stage === stages.length - 1;
 }

@@ -3,15 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Query planning - CHANGE-ME internals</title>
+<title>Planning and optimization - CHANGE-ME internals</title>
+<meta name="description" content="Planning and optimization in CHANGE-ME: How is the cheapest plan chosen?">
+<link rel="icon" href="../assets/icon.svg">
 <link rel="stylesheet" href="../assets/style.css">
 </head>
 <body>
+<noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All databases</a></p></noscript>
+<nav aria-label="Topics"><div id="tabs"></div></nav>
 <header>
-  <h1><span>CHANGE-ME</span> internals</h1>
-  <p class="mute">One sentence on what this database is. Diagrams are simplified; the linked source is the reference.</p>
+  <h1>Planning and optimization</h1>
 </header>
-<nav aria-label="Tour sections"><div id="tabs"></div></nav>
 <main>
   <h2>Choosing a plan</h2>
   <p class="todo">How join orders are searched.</p>
@@ -19,8 +21,8 @@
   <p class="todo">The cost formulas and where estimates come from.</p>
   <h2>Join algorithms</h2>
   <p class="todo">When each one is picked.</p>
-  <h2>Execution model</h2>
-  <p class="todo">Row or vectorized, pipelines, parallelism.</p>
+  <h2>Rewrite rules</h2>
+  <p class="todo">What the optimizer changes in a plan, and in what order.</p>
 </main>
 <script src="../assets/databases.js"></script>
 <script src="../assets/site.js"></script>

@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en" data-db="ladybugdb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clients and sessions - LadybugDB internals</title>
+<meta name="description" content="Clients and sessions in LadybugDB: How do applications connect and get results?">
+<link rel="icon" href="../assets/icon.svg">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All databases</a></p></noscript>
+<nav aria-label="Topics"><div id="tabs"></div></nav>
+<header>
+  <h1>Clients and sessions</h1>
+</header>
+<main>
+  <h2>Connecting</h2>
+  <p>LadybugDB is a library, not a server. The application loads it into its own process and calls
+    it directly, so there is no network protocol, no port and no login.</p>
+  <div class="card">
+    <div class="tree"><b>Your application</b>
+      <div class="tree">Language package: Python, Java, Node.js, Rust or WebAssembly, or the C or
+        C++ API
+        <div class="tree"><b>Connection</b>: one session. A program can open several
+          <div class="tree"><b>Database</b>: one per opened file, shared by its connections
+            <div class="tree">database file on disk, or
+              <code>:memory:</code></div></div></div></div></div>
+    <p class="mute">Source: <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/include/main/connection.h">connection.h</a>, <a href="https://github.com/LadybugDB/ladybug/tree/6dacef83c43dff8629d173f2462b7735c863b729/src/c_api">the C API</a>. The
+      language packages are separate repositories, linked from <a href="https://github.com/LadybugDB/ladybug/tree/6dacef83c43dff8629d173f2462b7735c863b729/tools">tools</a>.</p>
+  </div>
+  <p>One connection runs one call at a time: each <code>query</code> or <code>execute</code> holds
+    the connection&rsquo;s lock until it is done. To run queries side by side, open one connection
+    per thread.</p>
+
+  <h2>What a session holds</h2>
+  <p>A <b>session</b> is the state behind one connection. Some things you might expect to be
+    private to it are shared by every connection to the same database.</p>
+  <div class="card">
+    <table><tr><th>Private to the connection</th><th>Shared by all connections</th></tr>
+      <tr><td>the open transaction, if any</td><td>data, catalog and buffer pool</td></tr>
+      <tr><td>prepared statements</td><td>attached databases</td></tr>
+      <tr><td>query limits: <code>threads</code>, <code>timeout</code>,
+        <code>var_length_extend_max_depth</code></td><td>the default database set by
+        <code>USE</code> and the default graph set by <code>USE GRAPH</code></td></tr>
+      <tr><td>planner switches, such as <code>enable_plan_optimizer</code></td><td>storage
+        settings: <code>checkpoint_threshold</code>, <code>auto_checkpoint</code>,
+        <code>spill_to_disk</code>, <code>enable_multi_writes</code></td></tr>
+    </table>
+    <p class="mute">Set with <code>CALL name=value</code>. Source: <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/main/settings.cpp">settings.cpp</a>,
+      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/include/main/client_config.h">client_config.h</a>, <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/main/database_manager.cpp">database_manager.cpp</a>.</p>
+  </div>
+  <p>Without <code>BEGIN TRANSACTION</code>, every statement runs in a transaction of its own that
+    commits when it succeeds and rolls back when it fails. Closing a connection rolls back its
+    open transaction. See <a href="transactions.html">Transactions</a>.</p>
+
+  <h2>Prepared statements</h2>
+  <p>A <b>prepared statement</b> is parsed and planned once, then run many times with different
+    parameter values. Each run asks whether the kept plan still fits. Choose what happened since
+    the last run.</p>
+  <div class="card">
+    <div class="list" id="prep"></div>
+    <p id="prepText"></p>
+    <p class="mute">Source: <code>executeWithParams</code> in <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/main/client_context.cpp">client_context.cpp</a>.</p>
+  </div>
+  <p>A statement belongs to the connection that prepared it. It must be a single statement; plain
+    <code>query</code> accepts several, separated by semicolons.</p>
+
+  <h2>Results</h2>
+  <p>A result is built completely before <code>query</code> returns. Reading rows afterwards only
+    walks a table in memory; it does not run more of the query.</p>
+  <div class="card">
+    <div class="stages"><span class="box">query()</span><span class="mute">&rarr;</span><span
+      class="box">run every pipeline</span><span class="mute">&rarr;</span><span class="box">full
+      result in memory</span><span class="mute">&rarr;</span><span class="box">getNext(),
+      getNext(), &hellip;</span></div>
+    <table><tr><th>Form</th><th>What you get</th></tr>
+      <tr><td>Rows, the
+        default</td><td><a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/main/query_result/materialized_query_result.cpp">MaterializedQueryResult</a>:
+        a factorized table. <code>getNext</code> reuses one row object, so copy a row you want to
+        keep</td></tr>
+      <tr><td>Arrow, with
+        <code>queryAsArrow</code></td><td><a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/main/query_result/arrow_query_result.cpp">ArrowQueryResult</a>:
+        the standard column format that data tools share, in chunks of the size you ask
+        for</td></tr>
+    </table>
+  </div>
+  <p>A very large result therefore needs memory for all of its rows. <code>LIMIT</code>, or
+    <code>COPY (query) TO</code> a file, avoids that. An error comes back as a result whose
+    <code>isSuccess()</code> is false, with the message inside.</p>
+
+  <h2>Stopping a query</h2>
+  <p><code>interrupt()</code>, or a <code>timeout</code> in milliseconds (off by default), sets a
+    flag. Operators check the flag each time they ask for the next batch of rows, so a query stops
+    at the next batch, not instantly.</p>
+
+  <h2>Access control</h2>
+  <p>The core has no users, passwords or permissions. Whoever can open the file can read all of
+    it, so protection is the job of the file system and of your application. The grammar accepts
+    <code>CREATE USER</code> and <code>CREATE ROLE</code>, but only passes them to an <a
+    href="extensions.html">extension</a>. Opening the database read-only makes it refuse every
+    write.</p>
+</main>
+<script src="../assets/databases.js"></script>
+<script src="../assets/site.js"></script>
+<script>
+/* prepared statements */
+const prep = [
+  ['Nothing changed: same parameter types', 'The kept physical plan is used again. Parsing, binding, planning and mapping are all skipped.'],
+  ['A parameter has a different type', 'The statement is bound and planned again for the new types, and the new plan is kept.'],
+  ['A table was altered', 'Every catalog change raises a version number. The kept plan has an older number, so the statement is planned again.'],
+  ['The statement has a parameter in SKIP or LIMIT', 'The number is built into the plan, so the statement is planned again on every run.'],
+  ['The statement uses an attached database', 'The other database can change without this one knowing, so the statement is planned again on every run.']
+];
+choices($('prep'), prep.map(p => p[0]), i => { $('prepText').textContent = prep[i][1]; });
+</script>
+</body>
+</html>

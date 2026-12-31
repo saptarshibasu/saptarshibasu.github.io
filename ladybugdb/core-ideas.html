@@ -4,232 +4,54 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Core ideas - LadybugDB internals</title>
+<meta name="description" content="Core ideas in LadybugDB: The few ideas that set it apart.">
+<link rel="icon" href="../assets/icon.svg">
 <link rel="stylesheet" href="../assets/style.css">
 </head>
 <body>
+<noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All databases</a></p></noscript>
+<nav aria-label="Topics"><div id="tabs"></div></nav>
 <header>
-  <h1><span>LadybugDB</span> internals</h1>
-  <p class="mute">An embedded property graph database queried with Cypher. Diagrams are simplified; the linked source is the reference.</p>
+  <h1>Core ideas</h1>
 </header>
-<nav aria-label="Tour sections"><div id="tabs"></div></nav>
 <main>
-  <h2>1. CSR: how relationships are stored</h2>
-  <p>CSR (compressed sparse row) keeps all neighbor lists in one array, with a header saying where each node&rsquo;s list is. In the example graph, Alice has three outgoing edges.</p>
-  <p><b>Standard CSR</b> uses one header array, <code>offsets</code>, with one entry more than there are nodes: node <i>i</i> owns <code>neighbors[offsets[i] .. offsets[i+1])</code>.</p>
-  <pre>offsets   = [0, 3, 4, 6, 7]
-neighbors = [1, 2, 3,  2,  0, 3,  0]</pre>
-  <p><b>Ladybug</b> uses two header arrays with one entry per node: <code>end</code> (where the list stops) and <code>length</code> (its edge count: outgoing in the forward CSR, incoming in the backward one). Both reflect the last checkpoint.</p>
-  <p>Gaps (free slots) are allowed only at the <b>end of a region</b>, including the last one. A real leaf region is 1,024 nodes; here it is <b>2 nodes</b>. A bulk load leaves them only when it fills an empty node group outside a manual transaction. Step through two inserts and click a node, in the graph or in the buttons.</p>
-  <div class="card">
-    <div class="row" id="csrState"></div>
-    <div class="row" id="csrPick" style="margin-top:8px"></div>
-    <svg id="csrGraph" viewBox="0 0 340 230" width="100%" style="max-width:400px;display:block" role="group" aria-label="Example graph of four people"></svg>
-    <p class="mute">end (one per node)</p><div class="cells" id="ends"></div>
-    <p class="mute">length (one per node)</p><div class="cells" id="lengths"></div>
-    <p class="mute">neighbors (&ndash; is a free slot; dashed outline = changed in this step)</p><div class="regions" id="neighbors"></div>
-    <p id="csrNote"></p>
-    <p id="csrText"></p>
+  <p>LadybugDB combines a graph with the methods of an analytical database. These six ideas set it
+    apart. Each links to the page that shows it working.</p>
+  <div class="two">
+    <div class="card"><h3>Embedded columnar storage</h3>
+      <p>Each property is stored as a compressed column, so a query reads only the properties it
+        uses. The database is a library in your program, not a server.</p>
+      <a href="storage-pages.html">Columns and pages</a></div>
+    <div class="card"><h3>CSR adjacency lists</h3>
+      <p>Relationships are stored as lists: the neighbors of a node are kept together
+        (compressed sparse row, CSR), once for each direction by default.
+        Following a relationship means reading a short list, not searching a table.</p>
+      <a href="storage-csr.html">Relationships (CSR)</a></div>
+    <div class="card"><h3>Node offsets as addresses</h3>
+      <p>A relationship stores the position (offset) of the node it points to, and the place of that
+        node&rsquo;s row is calculated from it, without an index. The price: when a node is deleted,
+        the others cannot move up.</p>
+      <a href="storage.html#one-node">Where one person is stored</a></div>
+    <div class="card"><h3>Factorization</h3>
+      <p>One person with 100 friends and 100 posts makes 10,000 combinations. Factorization does not multiply until it must: it keeps the two lists apart for as
+        long as the query allows.</p>
+      <a href="query-execution.html#factorization">Factorization</a></div>
+    <div class="card"><h3>Semi-masks (sideways information passing)</h3>
+      <p>One side of a join guides the other. The side that runs first marks the nodes it found,
+        and the other side skips every node that is not marked.</p>
+      <a href="query-planning.html#rules">Rewrite rules, number 6</a></div>
+    <div class="card"><h3>Worst-case optimal joins (WCOJ)</h3>
+      <p>To find friends that two people share, the database can intersect their sorted neighbor
+        lists. That avoids first building every pair of
+        friends.</p>
+      <a href="query-planning.html#intersect">Worst-case optimal joins</a></div>
   </div>
-
-  <h3>How a new edge uses the free space</h3>
-  <table>
-    <thead><tr><th>At checkpoint, the new edges&hellip;</th><th>Which lists can move</th></tr></thead>
-    <tbody>
-      <tr><td>fit in their leaf region (it may fill to 100%)</td><td>those in that region: later lists shift into the free slots</td></tr>
-      <tr><td>don't fit</td><td>a wider region (2, 4, 8&hellip; leaf regions) that is under its fill limit; the limit falls from 100% for a leaf to 80% for the whole group</td></tr>
-      <tr><td>would leave even the whole group over 80% full</td><td>the whole group is laid out again with fresh gaps, and the array grows</td></tr>
-    </tbody>
-  </table>
-
-  <h3>Where it is on disk, and what gets rewritten</h3>
-  <p>There is <b>no file per node group</b>. The node groups of all tables share the database's data file (partitions and named graphs have their own files; see the <a href="storage.html">file layout diagrams</a>). A group that did not change is not rewritten. The highlighted parts are the ones laid out again in the step selected above.</p>
-  <p><b>More than that can be written to disk.</b> Each column is stored in <b>segments</b> of up to 256 KB, and one segment can span many regions. If a segment cannot be updated in place (the new values do not fit its compression or capacity, or an open read still needs the old pages), <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/table/column.cpp">the whole segment is rewritten to new pages</a>.</p>
-  <div class="card">
-    <p class="mute">inside the data file, for one direction of Follows (order is illustrative)</p>
-    <div class="cells" id="file"></div>
-    <p class="mute">Each region stands for its rows in every edge column: neighbor, edge ID and properties. These boxes are not segments. The <code>end</code> and <code>length</code> arrays of a changed group are written whole.</p>
-  </div>
-  <p>Reading one node's list:</p>
-  <pre>start = (i == 0) ? 0 : end[i - 1];
-for (pos = start; pos &lt; start + length[i]; pos++)
-    visit(neighbors[pos]);        // edge properties sit at the same pos in their own columns</pre>
-  <p class="mute">Edges added since the last checkpoint are not in these arrays yet: they are held in memory with a separate per-node row index. Source: <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/table/csr_chunked_node_group.cpp">csr_chunked_node_group.cpp</a>, <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/table/csr_node_group.cpp">csr_node_group.cpp</a>.</p>
-
-  <h2>2. Factorization: don't multiply until you must</h2>
-  <p>A node with 3 followers and 3 followees has 9 (follower, followee) paths through it. Factorized form stores the two lists once.</p>
-  <div class="card">
-    <div class="row"><button id="flatBtn">Flat</button><button id="factBtn">Factorized</button></div>
-    <div id="fact"></div>
-  </div>
-
-  <h2>3. Pipelines: where execution waits</h2>
-  <p>A plan is cut at <b>sinks</b> (operators that must see all their input, such as a hash join build). Press play: the build pipeline finishes before the probe pipeline starts.</p>
-  <div class="card">
-    <div class="lane"><b>Build</b><span class="box" data-p="0">Scan b</span>&rarr;<span class="box" data-p="1">Filter</span>&rarr;<span class="box" data-p="2">Hash build (sink)</span></div>
-    <div class="lane"><b>Probe</b><span class="box" data-p="3">Scan a</span>&rarr;<span class="box" data-p="4">Hash probe</span>&rarr;<span class="box" data-p="5">Result collector (sink)</span></div>
-    <div class="row"><button id="play">&#9654; Play</button><span class="mute" id="pipeText"></span></div>
-  </div>
-
-  <h2>4. Morsels: sharing work between threads</h2>
-  <p>Threads take small pieces of a table from a shared counter. A fast thread simply takes more. By default a node group holds 2<sup>17</sup> rows and a vector 2<sup>11</sup> (2048).</p>
-  <div class="card">
-    <div class="cells" id="morsels"></div>
-    <div id="threads"></div>
-    <button id="run">&#9654; Run 3 threads</button>
-  </div>
-
-  <h2>5. Selection vectors: filter without copying</h2>
-  <p>A filter doesn't move values. It writes the positions of the rows that survive. Drag the slider.</p>
-  <div class="card">
-    <label>WHERE age &gt; <b id="ageVal"></b> <input type="range" id="age" min="10" max="60" value="30"></label>
-    <p class="mute">value vector (unchanged)</p><div class="cells" id="values"></div>
-    <p class="mute">selection vector</p><div class="cells" id="sel"></div>
-  </div>
-
-  <h2>6. Commit: from private changes to durable data</h2>
-  <p>Click through a write transaction.</p>
-  <div class="card">
-    <div class="row" id="txSteps"></div>
-    <p id="txText"></p>
-  </div>
-  <p>Read more: <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/docs/morsel_parallelism.md">morsel parallelism</a>, <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/docs/selection_vectors.md">selection vectors</a>, <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/docs/checkpoint_recovery.md">checkpoint recovery</a>, <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/docs/multi_parent_lifetime.md">packed extend</a>, <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/docs/semi_mask_in_scan.md">semi masks</a>.</p>
+  <p>The rest of the engine uses methods that many modern analytical databases share:
+    <a href="query-execution.html#pipelines">pipelines</a>,
+    <a href="query-execution.html#morsel-sharing">morsels</a> and
+    <a href="query-execution.html#selection-vectors">selection vectors</a>.</p>
 </main>
 <script src="../assets/databases.js"></script>
 <script src="../assets/site.js"></script>
-<script src="data.js"></script>
-<script>
-/* CSR: end + length, with free slots at the end of each region of 2 nodes */
-const csrStates = [
-  {name: '1. Bulk load', ends: [3, 5, 7, 9], lengths: [3, 1, 2, 1], nbrs: [1, 2, 3, 2, null, 0, 3, 0, null],
-    file: [true, true, true, false],
-    note: 'Loaded into an empty group, outside a manual transaction, each region is filled to about 80%: region 0 has 4 edges in 5 slots, region 1 has 3 edges in 4.'},
-  {name: '2. Add Carol → Bob', ends: [3, 5, 8, 9], lengths: [3, 1, 3, 1], nbrs: [1, 2, 3, 2, null, 0, 3, 1, 0],
-    file: [true, false, true, false],
-    note: "It fits in region 1. Carol's list grows into position 7, and Dan's list shifts right into the free slot. Region 0 is untouched."},
-  {name: '3. Add Dan → Carol', ends: [3, 5, 8, 12], lengths: [3, 1, 3, 2], nbrs: [1, 2, 3, 2, null, 0, 3, 1, 0, 2, null, null],
-    file: [true, true, true, false],
-    note: 'Region 1 is full, and the whole group would be over 80%. So the group is laid out again with fresh free slots, and the array grows from 9 to 12.'}
-];
-let csrState = 0, csrNode = 0;
-const owner = (ends, lengths, pos) => lengths.findIndex((len, i) => {
-  const start = i ? ends[i - 1] : 0;
-  return pos >= start && pos < start + len;
-});
-function drawCsr() {
-  const {ends, lengths, nbrs, note, file} = csrStates[csrState], n = csrNode;
-  const prev = csrStates[csrState - 1];
-  const start = n ? ends[n - 1] : 0, stop = start + lengths[n];
-  const cell = (box, v, i, label, hi, changed) => el('div', {
-    className: 'cell' + (hi ? ' hi' : v === null ? ' dim' : '') + (changed ? ' chg' : ''),
-    innerHTML: `${v === null ? '–' : v}<small>[${i}]${label ? ' ' + label : ''}</small>`
-  }, box);
-  [['ends', ends, 'ends', n - 1], ['lengths', lengths, 'lengths', n]].forEach(([id, values, key, hi]) => {
-    $(id).innerHTML = '';
-    values.forEach((v, i) => cell($(id), v, i, people[i][0], i === hi, prev && prev[key][i] !== v));
-  });
-  $('neighbors').innerHTML = '';
-  [[0, 0, ends[1]], [1, ends[1], ends[3]]].forEach(([r, from, to]) => {
-    const region = el('div', {className: 'region'}, $('neighbors'));
-    el('div', {className: 'mute', textContent: `region ${r}: ${lengths[2 * r] + lengths[2 * r + 1]} of ${to - from} slots used`}, region);
-    const cells = el('div', {className: 'cells'}, region);
-    for (let i = from; i < to; i++) {
-      const who = owner(ends, lengths, i);
-      cell(cells, nbrs[i], i, who < 0 ? 'free' : people[who][0], i >= start && i < stop, prev && prev.nbrs[i] !== nbrs[i]);
-    }
-  });
-  $('file').innerHTML = '';
-  ['group 0: end + length', 'group 0: region 0', 'group 0: region 1', 'group 1 (unchanged)'].forEach((name, i) =>
-    el('div', {className: 'cell' + (file[i] ? ' hi' : ' dim'), textContent: name}, $('file')));
-  $('csrNote').textContent = note;
-  const from = n ? `end[${n - 1}] = ${start}` : '0 (first node)';
-  $('csrText').textContent = `Node ${n} (${people[n][0]}): start = ${from}, length = ${lengths[n]}, so it reads positions [${start}, ${stop}): ${nbrs.slice(start, stop).map(i => people[i][0]).join(', ')}.`;
-  drawPeople($('csrGraph'), n, i => $('csrPick').children[i].click(), true, follows.concat([[2, 1], [3, 2]].slice(0, csrState)));
-}
-choices($('csrPick'), people.map((p, i) => `${i}: ${p[0]}`), i => { csrNode = i; drawCsr(); });
-choices($('csrState'), csrStates.map(x => x.name), i => { csrState = i; drawCsr(); });
-
-/* factorization */
-const ins = ['f1', 'f2', 'f3'], outs = ['g1', 'g2', 'g3'];
-const chips = a => a.map(v => `<span class="cell">${v}</span>`).join('');
-function fact(flat) {
-  $('flatBtn').classList.toggle('on', flat);
-  $('flatBtn').setAttribute('aria-pressed', flat);
-  $('factBtn').classList.toggle('on', !flat);
-  $('factBtn').setAttribute('aria-pressed', !flat);
-  $('fact').innerHTML = flat
-    ? `<div class="cells">${chips(ins.flatMap(i => outs.map(o => i + ' · ' + o)))}</div><p>9 rows, 18 values.</p>`
-    : `<div class="cells">${chips(ins)} <b>&times;</b> ${chips(outs)}</div><p>6 values describe the same 9 rows. <code>count(*)</code> is just 3 &times; 3.</p>`;
-}
-$('flatBtn').onclick = () => fact(true);
-$('factBtn').onclick = () => fact(false);
-fact(true);
-
-/* pipelines */
-let timer;
-$('play').onclick = () => {
-  clearInterval(timer);
-  const boxes = [...document.querySelectorAll('[data-p]')];
-  let t = 0;
-  const tick = () => {
-    boxes.forEach((b, i) => { b.className = 'box' + (i < t ? ' done' : i === t ? ' hi' : ''); });
-    $('pipeText').textContent = t < 3 ? 'Building the hash table...' : t < 6 ? 'Probing it...' : 'Done.';
-    if (t++ >= 6) clearInterval(timer);
-  };
-  tick();
-  timer = setInterval(tick, 700);
-};
-
-/* morsels */
-let morselTimer;
-function resetMorsels() {
-  $('morsels').innerHTML = '';
-  for (let i = 0; i < 12; i++) el('div', {className: 'cell', textContent: 'M' + i}, $('morsels'));
-  $('threads').innerHTML = '';
-  for (let t = 1; t <= 3; t++) el('div', {className: 'lane', innerHTML: `<b>Thread ${t}</b><span class="row"></span>`}, $('threads'));
-}
-$('run').onclick = () => {
-  clearInterval(morselTimer);
-  resetMorsels();
-  const cost = [1, 2, 3], busy = [0, 0, 0];
-  let next = 0;
-  morselTimer = setInterval(() => {
-    busy.forEach((b, t) => {
-      if (b > 0) busy[t]--;
-      if (busy[t] === 0 && next < 12) {
-        el('span', {className: 'cell', textContent: 'M' + next}, $('threads').children[t].lastChild);
-        $('morsels').children[next++].classList.add('dim');
-        busy[t] = cost[t];
-      }
-    });
-    if (next >= 12) clearInterval(morselTimer);
-  }, 450);
-};
-resetMorsels();
-
-/* selection vector */
-const ages = [25, 41, 17, 33, 58, 29, 36, 12];
-function select() {
-  const min = +$('age').value;
-  $('ageVal').textContent = min;
-  $('values').innerHTML = '';
-  $('sel').innerHTML = '';
-  ages.forEach((a, i) => {
-    el('div', {className: 'cell' + (a > min ? ' hi' : ' dim'), innerHTML: `${a}<small>pos ${i}</small>`}, $('values'));
-    if (a > min) el('div', {className: 'cell', textContent: i}, $('sel'));
-  });
-  if (!$('sel').children.length) el('span', {className: 'mute', textContent: 'empty'}, $('sel'));
-}
-$('age').oninput = select;
-select();
-
-/* commit */
-const tx = [
-  ['1. Write', 'New rows go to LocalStorage, undo information to the UndoBuffer, log records to a LocalWAL. Other transactions see none of it. Several write transactions can run at once by default (<code>enable_multi_writes</code>).'],
-  ['2. Log', 'On commit, the LocalWAL is written to the shared WAL.'],
-  ['3. Publish', 'LocalStorage and UndoBuffer are committed, in WAL order. The changes become visible to later transactions.'],
-  ['4. Checkpoint', 'Later, the Checkpointer applies changes to the data files. COPY FROM into a native database checkpoints at commit unless auto-checkpoint is off.']
-];
-choices($('txSteps'), tx.map(t => t[0]), i => { $('txText').innerHTML = tx[i][1]; });
-</script>
 </body>
 </html>

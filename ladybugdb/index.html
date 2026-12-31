@@ -4,14 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Overview - LadybugDB internals</title>
+<meta name="description" content="Overview in LadybugDB: Key facts, the data model and a map of the parts.">
+<link rel="icon" href="../assets/icon.svg">
 <link rel="stylesheet" href="../assets/style.css">
 </head>
 <body>
+<noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All databases</a></p></noscript>
+<nav aria-label="Topics"><div id="tabs"></div></nav>
 <header>
-  <h1><span>LadybugDB</span> internals</h1>
-  <p class="mute">An embedded property graph database queried with Cypher. Diagrams are simplified; the linked source is the reference.</p>
+  <h1>Overview</h1>
+  <p>An embedded property graph database queried with Cypher.</p>
 </header>
-<nav aria-label="Tour sections"><div id="tabs"></div></nav>
 <main>
   <h2>At a glance</h2>
   <div class="card"><table class="facts">
@@ -26,26 +29,21 @@
     <tr><th>Indexes</th><td>Hash (default) and ART</td></tr>
     <tr><th>License</th><td>MIT</td></tr>
   </table></div>
+  <h2>How the parts fit together</h2>
+  <div id="map"></div>
   <h2>What is a property graph?</h2>
-  <p>Data is stored as <b>nodes</b> (things) and <b>relationships</b> (connections), both with properties. Click a person to follow their edges.</p>
+  <p>Data is stored as <b>nodes</b> (things) and <b>relationships</b> (connections), both with
+    properties. Click a person to follow their edges.</p>
   <div class="two">
     <div class="card"><svg id="graph" viewBox="0 0 340 220" width="100%" role="group" aria-label="Example graph of four people"></svg></div>
     <div class="card">
       <h3>The same question in Cypher</h3>
       <pre id="graphQuery"></pre>
       <p>Result: <b id="graphResult"></b></p>
-      <p class="mute">The rest of this tour shows how the engine stores this graph and answers this query.</p>
+      <p class="mute">The rest of this tour shows how the engine stores this graph and answers this
+        query.</p>
     </div>
   </div>
-  <h2>Suggested path</h2>
-  <div class="card"><ol>
-    <li><a href="query-journey.html">Query journey</a>: from query text to rows.</li>
-    <li><a href="source-map.html">Source map</a>: which directory does what.</li>
-    <li><a href="core-ideas.html">Core ideas</a>: CSR, factorization, pipelines, morsels, selection vectors, commits.</li>
-    <li><a href="storage.html">Storage</a>, <a href="transactions.html">Transactions</a>, <a href="recursive-queries.html">Recursive queries</a>: hardest to learn from the code alone.</li>
-    <li><a href="query-planning.html">Query planning</a>, <a href="indexes.html">Indexes</a>: where most performance work happens.</li>
-    <li><a href="contribute.html">Contribute</a>: build, test and change it.</li>
-  </ol></div>
 </main>
 <script src="../assets/databases.js"></script>
 <script src="../assets/site.js"></script>

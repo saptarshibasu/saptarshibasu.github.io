@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en" data-db="ladybugdb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Extensions - LadybugDB internals</title>
+<meta name="description" content="Extensions in LadybugDB: What can be added without changing the core?">
+<link rel="icon" href="../assets/icon.svg">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All databases</a></p></noscript>
+<nav aria-label="Topics"><div id="tabs"></div></nav>
+<header>
+  <h1>Extensions</h1>
+</header>
+<main>
+  <h2>What can be extended</h2>
+  <p>An <b>extension</b> is a compiled library that the database loads while it is running. It
+    adds things to the open database through these points:</p>
+  <div class="card">
+    <table><tr><th>It can add</th><th>Example</th></tr>
+      <tr><td>Functions and types</td><td><code>json</code>: <code>to_json</code>,
+        <code>json_extract</code></td></tr>
+      <tr><td>Kinds of index</td><td><code>fts</code>: full text search. <code>vector</code>:
+        nearest neighbors</td></tr>
+      <tr><td>File systems</td><td><code>httpfs</code>: <code>https://</code> and
+        <code>s3://</code> paths</td></tr>
+      <tr><td>Kinds of database for <code>ATTACH</code></td><td><code>duckdb</code>,
+        <code>postgres</code>, <code>sqlite</code></td></tr>
+      <tr><td>Settings</td><td>keys for object storage</td></tr>
+      <tr><td>Statements</td><td>an extension can take part in every step from syntax tree to
+        running operator</td></tr>
+    </table>
+    <p class="mute">Source: <a href="https://github.com/LadybugDB/ladybug/tree/6dacef83c43dff8629d173f2462b7735c863b729/src/include/extension">extension</a>, <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/include/main/database.h">database.h</a>. The
+      extensions themselves are in a separate repository.</p>
+  </div>
+  <p>A new statement passes through four hooks, one per step of the <a
+    href="query-journey.html">query journey</a>:</p>
+  <div class="card">
+    <div class="stages"><span class="box">transformer</span><span class="mute">&rarr;</span><span
+      class="box">binder</span><span class="mute">&rarr;</span><span
+      class="box">planner</span><span class="mute">&rarr;</span><span
+      class="box">mapper</span></div>
+    <p>The core asks each loaded extension in turn whether it knows the statement. The words must
+      already be in the core&rsquo;s grammar.</p>
+  </div>
+
+  <h2>Installing and loading</h2>
+  <p>These are two separate steps. <code>INSTALL</code> puts the file on your disk once.
+    <code>LOAD</code> brings it into the running database, and has to be done each time you open
+    one. Choose a step.</p>
+  <div class="card">
+    <div class="list" id="ext"></div>
+    <p id="extText"></p>
+    <p class="mute">Source: <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/extension/extension_installer.cpp">extension_installer.cpp</a>,
+      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/extension/extension_manager.cpp">extension_manager.cpp</a>.</p>
+  </div>
+  <p>Installed extensions are kept in one folder for each extension version and platform:</p>
+<pre>{home_directory}/.lbdb/extension/{version}/{platform}/{name}/lib{name}.lbug_extension</pre>
+  <p>The <b>extension version</b> is a number of its own. For LadybugDB 0.25.0 it is 0.24.0. It
+    changes only when old extensions would no longer fit. If you call a function of a known
+    extension that is not loaded, the error message names the extension.</p>
+
+  <h2>Trust</h2>
+  <p>An extension is ordinary compiled code inside your process. It can do everything your program
+    can do. Know what is checked and what is not:</p>
+  <div class="card">
+    <table><tr><th>Question</th><th>Answer</th></tr>
+      <tr><td>Where does <code>INSTALL</code> download
+        from?</td><td><code>https://extension.ladybugdb.com</code>, or the address or folder you
+        give with <code>FROM</code></td></tr>
+      <tr><td>Is the file signed or its checksum checked?</td><td>no. The encrypted connection is
+        the only protection</td></tr>
+      <tr><td>Does <code>INSTALL</code> run code?</td><td>yes, if the extension comes with an
+        installer, for example to fetch libraries it needs</td></tr>
+      <tr><td>What does <code>LOAD EXTENSION '/path/file'</code> check?</td><td>nothing. The file
+        must have been built for the same version</td></tr>
+      <tr><td>Is anything loaded without being asked?</td><td>only extensions built into the
+        program. But a <code>LOAD</code> in the <a href="recovery.html">log</a> is repeated when
+        the database recovers after a crash, because later changes in the log may need
+        it</td></tr>
+    </table>
+  </div>
+
+  <h2>A whole storage engine</h2>
+  <p>An extension can also bring a database of its own, with its own catalog, transactions and
+    tables. The core keeps running the queries. One transaction may read from many databases, but
+    may change only one of them, because two databases could not commit as one step.</p>
+  <p>How to write one: <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/docs/writable_storage_extensions.md">writable storage extensions</a>.
+    Building, proxies and offline use: <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/docs/extensions.md">working with extensions</a>.</p>
+</main>
+<script src="../assets/databases.js"></script>
+<script src="../assets/site.js"></script>
+<script>
+/* install and load */
+const ext = [
+  ['INSTALL 1: Look for it', 'If the file is already in the folder, nothing happens. FORCE INSTALL replaces it.'],
+  ['INSTALL 2: Fetch it', 'The library is downloaded, or copied from a local folder, to a temporary file. It is then renamed, so nobody can ever load a half-written file.'],
+  ['INSTALL 3: Fetch what it needs', 'If the extension has an installer, that is fetched and run. It gets shared libraries such as those of DuckDB.'],
+  ['LOAD 1: Open the library', 'A name such as fts is looked up in the folder. A path is opened as it is.'],
+  ['LOAD 2: Ask for its name', 'If an extension with that name is already loaded, the library is closed again.'],
+  ['LOAD 3: Start it', 'Its start function runs and registers functions, types, file systems and so on. All connections to the database can use them.']
+];
+choices($('ext'), ext.map(e => e[0]), i => { $('extText').textContent = ext[i][1]; });
+</script>
+</body>
+</html>

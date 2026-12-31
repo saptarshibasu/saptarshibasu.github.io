@@ -1,0 +1,55 @@
+/* AND / OR with NULL */
+const nullState = { op: 0, lhs: 0, rhs: 0 };
+const values = [true, false, null];
+const show = v => v === null ? 'NULL' : String(v);
+function showNull() {
+  const and = nullState.op === 0, l = values[nullState.lhs], r = values[nullState.rhs];
+  const decides = !and; // the value that settles the answer: false for AND, true for OR
+  const result = l === decides || r === decides ? decides : l === null || r === null ? null : !decides;
+  $('nullText').textContent = 'Result: ' + show(result) + '. ' + (l === decides
+    ? 'The left side settles it, so the right side is not worked out for this row.'
+    : r === decides ? 'The right side settles it.'
+    : result === null ? 'The missing value could change the answer, so the answer is not known.'
+    : 'Neither side is missing.') + (result === true ? ' A filter keeps the row.' : ' A filter drops the row.');
+}
+choices($('op'), ['AND', 'OR'], i => { nullState.op = i; showNull(); });
+choices($('lhs'), values.map(show), i => { nullState.lhs = i; showNull(); });
+choices($('rhs'), values.map(show), i => { nullState.rhs = i; showNull(); });
+
+/* cost of each version */
+const versions = ['INT64', 'DOUBLE', 'STRING'];
+const calls = [
+  ['f(INT64)', [0, 105, 149], 'The types are the same, so nothing has to be converted.'],
+  ['f(INT32)', [101, 105, 149], 'INT64 is the cheapest type that holds every INT32.'],
+  ['f(FLOAT)', [null, 105, 149], 'INT64 is out, because it would lose the fraction.'],
+  ['f(DATE)', [null, null, 149], 'A date is not a number, but almost every type can become text. That is why upper() accepts a date.'],
+  ['f(BLOB)', [null, null, null], 'No version fits, so the binder reports an error. Raw bytes are one of the few types that do not become text on their own.']
+];
+choices($('call'), calls.map(c => c[0]), i => {
+  const costs = calls[i][1], best = Math.min(...costs.filter(c => c !== null));
+  $('cost').textContent = '';
+  const head = el('tr', {}, $('cost'));
+  ['Version', 'Cost', ''].forEach(t => el('th', { textContent: t }, head));
+  versions.forEach((v, j) => {
+    const row = el('tr', {}, $('cost'));
+    el('td', { textContent: 'f(' + v + ')' }, row);
+    el('td', { textContent: costs[j] === null ? 'not allowed' : costs[j] }, row);
+    el('td', { textContent: costs[j] !== null && costs[j] === best ? 'chosen' : '' }, row);
+  });
+  $('costText').textContent = calls[i][2];
+});
+
+/* aggregate states */
+const states = [
+  ['1. Initialize', [[0, 0], [0, 0], ['', '']], 'Every thread starts with an empty state.'],
+  ['2. Update', [[30, 2], [60, 1], ['', '']], 'Each thread adds its rows. The NULL is skipped, so it does not count.'],
+  ['3. Combine', [[30, 2], [60, 1], [90, 3]], 'The states are added together. No thread needs to see the rows of another.'],
+  ['4. Finalize', [[30, 2], [60, 1], [90, 3]], 'The result is worked out from the state: 90 / 3 = 30.']
+];
+choices($('agg'), states.map(s => s[0]), i => {
+  states[i][1].forEach((s, j) => {
+    $('s' + (j + 1)).textContent = s[0];
+    $('c' + (j + 1)).textContent = s[1];
+  });
+  $('aggText').textContent = states[i][2];
+});

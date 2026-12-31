@@ -4,14 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Contribute - LadybugDB internals</title>
+<meta name="description" content="Contribute in LadybugDB: How to build, test and change it.">
+<link rel="icon" href="../assets/icon.svg">
 <link rel="stylesheet" href="../assets/style.css">
 </head>
 <body>
+<noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All databases</a></p></noscript>
+<nav aria-label="Topics"><div id="tabs"></div></nav>
 <header>
-  <h1><span>LadybugDB</span> internals</h1>
-  <p class="mute">An embedded property graph database queried with Cypher. Diagrams are simplified; the linked source is the reference.</p>
+  <h1>Contribute</h1>
 </header>
-<nav aria-label="Tour sections"><div id="tabs"></div></nav>
 <main>
   <h2>What do you want to change?</h2>
   <p>Pick a task to get a checklist.</p>
@@ -21,23 +23,34 @@
   <h2>Build and test</h2>
   <div class="row" id="osPick"></div>
   <pre id="commands"></pre>
-  <p class="mute">Test data is a git submodule. More options: <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/docs/build_tips.md">build tips</a>.</p>
+  <p class="mute">Test data is a git submodule. More options:
+    <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/docs/build_tips.md">build
+    tips</a>.</p>
 
   <h2>Read a .test file</h2>
   <p>Most engine behavior is tested this way. Click a line.</p>
-  <div class="card"><div id="testLines"></div><p id="testText" class="mute"></p></div>
-  <p>Full format: <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/docs/testing.md">testing guide</a>.</p>
+  <div class="card"><div class="list lines" id="testLines"></div><p id="testText" class="mute"></p></div>
+  <p>Full format:
+    <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/docs/testing.md">testing
+    guide</a>.</p>
 
   <h2>Open a pull request</h2>
   <div class="card">
-    <label class="chk"><input type="checkbox"><span>Discussed the change with the core team (GitHub or Discord)</span></label>
-    <label class="chk"><input type="checkbox"><span>Working on a branch in your fork, kept up to date with the default branch</span></label>
+    <label class="chk"><input type="checkbox"><span>Discussed the change with the core team (GitHub
+      or Discord)</span></label>
+    <label class="chk"><input type="checkbox"><span>Working on a branch in your fork, kept up to
+      date with the default branch</span></label>
     <label class="chk"><input type="checkbox"><span>Kept the pull request small</span></label>
-    <label class="chk"><input type="checkbox"><span>Added tests for the fix or feature</span></label>
+    <label class="chk"><input type="checkbox"><span>Added tests for the fix or
+      feature</span></label>
     <label class="chk"><input type="checkbox"><span>Ran clang-format (version 18)</span></label>
-    <label class="chk"><input type="checkbox"><span>Changed the storage version if the on-disk format changed</span></label>
-    <label class="chk"><input type="checkbox"><span>Updated documentation and requested a review</span></label>
-    <p class="mute">From <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/CONTRIBUTING.md">CONTRIBUTING.md</a> and the pull request template.</p>
+    <label class="chk"><input type="checkbox"><span>Changed the storage version if the on-disk
+      format changed</span></label>
+    <label class="chk"><input type="checkbox"><span>Updated documentation and requested a
+      review</span></label>
+    <p class="mute">From
+      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/CONTRIBUTING.md">CONTRIBUTING.md</a>
+      and the pull request template.</p>
   </div>
 </main>
 <script src="../assets/databases.js"></script>
@@ -92,7 +105,6 @@ const testFile = [
   ['1', 'The expected row. Multiple columns are separated by |.']
 ];
 choices($('testLines'), testFile.map(l => l[0]), i => { $('testText').textContent = testFile[i][1]; });
-[...$('testLines').children].forEach(b => { b.style.cssText = 'display:block;width:100%;text-align:left;margin:2px 0;font-family:ui-monospace,Consolas,monospace;font-size:13px'; });
 </script>
 </body>
 </html>

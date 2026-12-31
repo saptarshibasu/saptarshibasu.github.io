@@ -3,15 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Storage - CHANGE-ME internals</title>
+<title>Files and pages - CHANGE-ME internals</title>
+<meta name="description" content="Files and pages in CHANGE-ME: Which files exist, and what is inside them?">
+<link rel="icon" href="../assets/icon.svg">
 <link rel="stylesheet" href="../assets/style.css">
 </head>
 <body>
+<noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All databases</a></p></noscript>
+<nav aria-label="Topics"><div id="tabs"></div></nav>
 <header>
-  <h1><span>CHANGE-ME</span> internals</h1>
-  <p class="mute">One sentence on what this database is. Diagrams are simplified; the linked source is the reference.</p>
+  <h1>Files and pages</h1>
 </header>
-<nav aria-label="Tour sections"><div id="tabs"></div></nav>
 <main>
   <h2>Files on disk</h2>
   <p class="todo">Each file, when it exists and when it is removed.</p>
@@ -21,14 +23,12 @@
   <p class="todo">How rows or columns are grouped. Where one example record is stored.</p>
   <h2>Page format</h2>
   <p class="todo">Byte layout of the header page and a data page.</p>
-  <h2>Catalog and metadata</h2>
-  <p class="todo">What is recorded, where, and when it is read.</p>
+  <h2>Metadata</h2>
+  <p class="todo">What locates the data of each table, where it is, and when it is read.</p>
   <h2>Row versions on disk</h2>
   <p class="todo">How inserted, deleted and updated rows are marked.</p>
   <h2>Compression and data types</h2>
   <p class="todo">Methods against the types that can use them.</p>
-  <h2>Buffer manager</h2>
-  <p class="todo">Page states, pinning and eviction.</p>
 </main>
 <script src="../assets/databases.js"></script>
 <script src="../assets/site.js"></script>

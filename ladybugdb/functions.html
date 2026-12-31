@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en" data-db="ladybugdb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Expressions and functions - LadybugDB internals</title>
+<meta name="description" content="Expressions and functions in LadybugDB: How are values computed?">
+<link rel="icon" href="../assets/icon.svg">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All databases</a></p></noscript>
+<nav aria-label="Topics"><div id="tabs"></div></nav>
+<header>
+  <h1>Expressions and functions</h1>
+</header>
+<main>
+  <h2>Expressions run on whole vectors</h2>
+  <p>An <b>expression</b> such as <code>p.age * 2 &gt; 60</code> becomes a tree of small workers
+    called <b>evaluators</b>. Each one handles up to 2,048 rows at a time and passes a column of
+    results (a <a href="query-execution.html">vector</a>) to the one above it.</p>
+  <div class="card">
+    <div class="tree"><b>&gt;</b> function evaluator: result is true, false or NULL for each row
+      <div class="tree"><b>*</b> function evaluator
+        <div class="tree"><b>p.age</b> reference: points at a column that the scan has
+          filled</div>
+        <div class="tree"><b>2</b> literal: one value for all rows</div></div>
+      <div class="tree"><b>60</b> literal</div></div>
+    <p class="mute">Source: <a href="https://github.com/LadybugDB/ladybug/tree/6dacef83c43dff8629d173f2462b7735c863b729/src/expression_evaluator">expression_evaluator</a>. There are also evaluators for CASE,
+      paths, patterns and list functions with a lambda, such as <code>list_filter(l, x -&gt; x
+      &gt; 1)</code>.</p>
+  </div>
+  <p>In a filter, the top evaluator does not write true and false. It writes the positions of the
+    rows that passed, which is the <a href="query-execution.html">selection vector</a> the next
+    operator needs.</p>
+
+  <h2>NULL</h2>
+  <p>NULL means &ldquo;no value is known&rdquo;. Most functions never see one: the loop around
+    them sets the result to NULL when any input is NULL and skips the call. AND and OR are
+    different, because one side can be enough to decide. Try it.</p>
+  <div class="card">
+    <div class="lane"><b>Operator</b><div class="row" id="op"></div></div>
+    <div class="lane"><b>Left side</b><div class="row" id="lhs"></div></div>
+    <div class="lane"><b>Right side</b><div class="row" id="rhs"></div></div>
+    <p id="nullText"></p>
+    <p class="mute">Source: <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/include/function/unary_function_executor.h">unary_function_executor.h</a>,
+      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/include/function/binary_function_executor.h">binary_function_executor.h</a>,
+      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/include/function/boolean/boolean_functions.h">boolean_functions.h</a>.</p>
+  </div>
+  <p>The left side is worked out for all rows first, and the right side only for the rows that are
+    still open. <code>CASE</code> does the same: each branch runs only for the rows that reach
+    it.</p>
+
+  <h2>Where functions come from</h2>
+  <div class="card">
+    <table><tr><th>Kind</th><th>Example</th><th>Where it is defined</th></tr>
+      <tr><td>Built in</td><td><code>upper</code>, <code>+</code></td><td>one line per function in
+        <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/function/function_collection.cpp">function_collection.cpp</a>, put in the catalog when the database
+        opens</td></tr>
+      <tr><td>Macro</td><td><code>CREATE MACRO twice(x) AS x * 2</code></td><td>stored in the
+        catalog. The binder replaces the call with the expression, so it costs nothing extra to
+        run</td></tr>
+      <tr><td>Your own C++ function</td><td><code>createScalarFunction</code></td><td>added
+        through a connection, kept in memory only</td></tr>
+      <tr><td>From an extension</td><td><code>to_json</code></td><td>added when the <a
+        href="extensions.html">extension</a> loads</td></tr>
+    </table>
+  </div>
+  <p>Operators are functions too: <code>a + b</code> is a call of the function <code>+</code>.</p>
+
+  <h2 id="choose">Choosing a version</h2>
+  <p>One name can have many versions with different input types. The binder adds up what it costs
+    to convert the inputs for each version, and takes the cheapest. Choose a call of a function
+    that has the three versions below.</p>
+  <div class="card">
+    <div class="row" id="call"></div>
+    <table id="cost"></table>
+    <p id="costText"></p>
+    <p class="mute">Source: <code>getCastCost</code> and <code>matchFunction</code> in
+      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/function/built_in_function_utils.cpp">built_in_function_utils.cpp</a>. The function is made up; the costs are the
+      real ones.</p>
+  </div>
+  <p>A conversion that would drop something, such as the fraction when a DOUBLE becomes INT64, is
+    not in the list at all. Write <code>CAST</code> when you want it.</p>
+
+  <h2>Aggregates</h2>
+  <p>An <b>aggregate</b> such as <code>avg</code> turns many rows into one value. For each group
+    it keeps a small <b>state</b> of fixed size instead of the rows. This is how <code>avg</code>
+    runs on several threads.</p>
+  <div class="card">
+    <div class="row" id="agg"></div>
+    <table><tr><th>State</th><th>sum</th><th>count</th></tr>
+      <tr><td>Thread 1 reads 10, NULL, 20</td><td id="s1"></td><td id="c1"></td></tr>
+      <tr><td>Thread 2 reads 60</td><td id="s2"></td><td id="c2"></td></tr>
+      <tr><td><b>Together</b></td><td id="s3"></td><td id="c3"></td></tr>
+    </table>
+    <p id="aggText"></p>
+    <p class="mute">Source: <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/include/function/aggregate/avg.h">avg.h</a>,
+      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/include/function/aggregate_function.h">aggregate_function.h</a>, <a href="https://github.com/LadybugDB/ladybug/tree/6dacef83c43dff8629d173f2462b7735c863b729/src/processor/operator/aggregate">aggregate</a>.</p>
+  </div>
+  <p>With <code>GROUP BY</code> keys, which Cypher takes from the columns you return, each thread
+    keeps a hash table from key to states. The tables are then merged in parts, so threads can
+    merge different keys at the same time. <code>DISTINCT</code> needs a further table of the
+    values already seen.</p>
+</main>
+<script src="../assets/databases.js"></script>
+<script src="../assets/site.js"></script>
+<script src="functions.js"></script>
+</body>
+</html>

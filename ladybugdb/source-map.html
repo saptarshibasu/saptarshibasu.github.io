@@ -4,24 +4,26 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Source map - LadybugDB internals</title>
+<meta name="description" content="Source map in LadybugDB: Which directory does what?">
+<link rel="icon" href="../assets/icon.svg">
 <link rel="stylesheet" href="../assets/style.css">
 </head>
 <body>
+<noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All databases</a></p></noscript>
+<nav aria-label="Topics"><div id="tabs"></div></nav>
 <header>
-  <h1><span>LadybugDB</span> internals</h1>
-  <p class="mute">An embedded property graph database queried with Cypher. Diagrams are simplified; the linked source is the reference.</p>
+  <h1>Source map</h1>
 </header>
-<nav aria-label="Tour sections"><div id="tabs"></div></nav>
 <main>
-  <h2>Source map</h2>
-  <p>Sources are in <code>src/&lt;module&gt;/</code>, headers in <code>src/include/&lt;module&gt;/</code>. Search by topic, for example "join", "WAL" or "cast".</p>
+  <p>Sources are in <code>src/&lt;module&gt;/</code>, headers in
+    <code>src/include/&lt;module&gt;/</code>. Search by topic, for example "join", "WAL" or
+    "cast".</p>
   <input type="text" id="search" placeholder="Search modules..." aria-label="Search modules">
   <div class="modules" id="modules"></div>
   <div class="card" id="module"></div>
 </main>
 <script src="../assets/databases.js"></script>
 <script src="../assets/site.js"></script>
-<script src="data.js"></script>
 <script>
 /* source map: name, short, detail, keywords, doc */
 const modules = [

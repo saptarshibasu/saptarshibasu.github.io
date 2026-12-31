@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en" data-db="ladybugdb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Relationships (CSR) - LadybugDB internals</title>
+<meta name="description" content="Relationships (CSR) in LadybugDB: How relationships are stored as neighbor lists, and what a new edge rewrites.">
+<link rel="icon" href="../assets/icon.svg">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All databases</a></p></noscript>
+<nav aria-label="Topics"><div id="tabs"></div></nav>
+<header>
+  <h1>Relationships (CSR)</h1>
+</header>
+<main>
+  <h2>CSR: how relationships are stored</h2>
+  <p>CSR (compressed sparse row) keeps all neighbor lists in one array, with a header saying where
+    each node&rsquo;s list is. In the example graph, Alice has three outgoing edges.</p>
+  <p><b>Standard CSR</b> uses one header array, <code>offsets</code>, with one entry more than there
+    are nodes: node <i>i</i> owns <code>neighbors[offsets[i] .. offsets[i+1])</code>.</p>
+  <pre>offsets   = [0, 3, 4, 6, 7]
+neighbors = [1, 2, 3,  2,  0, 3,  0]</pre>
+  <p><b>Ladybug</b> uses two header arrays with one entry per node: <code>end</code> (where the list
+    stops) and <code>length</code> (its edge count: outgoing in the forward CSR, incoming in the
+    backward one). Both reflect the last checkpoint.</p>
+  <p>Gaps (free slots) are allowed only at the <b>end of a region</b>, including the last one. A
+    real leaf region is 1,024 nodes; here it is <b>2 nodes</b>. A bulk load leaves them only when it
+    fills an empty node group outside a manual transaction. Step through two inserts and click a
+    node, in the graph or in the buttons.</p>
+  <div class="card">
+    <div class="row" id="csrState"></div>
+    <div class="row" id="csrPick"></div>
+    <svg id="csrGraph" viewBox="0 0 340 230" width="100%" style="max-width:400px;display:block" role="group" aria-label="Example graph of four people"></svg>
+    <p class="mute">end (one per node)</p><div class="cells" id="ends"></div>
+    <p class="mute">length (one per node)</p><div class="cells" id="lengths"></div>
+    <p class="mute">neighbors (&ndash; is a free slot; dashed outline = changed in this
+      step)</p><div class="regions" id="neighbors"></div>
+    <p id="csrNote"></p>
+    <p id="csrText"></p>
+  </div>
+
+  <h3>How a new edge uses the free space</h3>
+  <table>
+    <thead><tr><th>At checkpoint, the new edges&hellip;</th><th>Which lists can
+      move</th></tr></thead>
+    <tbody>
+      <tr><td>fit in their leaf region (it may fill to 100%)</td><td>those in that region: later
+        lists shift into the free slots</td></tr>
+      <tr><td>don't fit</td><td>a wider region (2, 4, 8&hellip; leaf regions) that is under its fill
+        limit; the limit falls from 100% for a leaf to 80% for the whole group</td></tr>
+      <tr><td>would leave even the whole group over 80% full</td><td>the whole group is laid out
+        again with fresh gaps, and the array grows</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Where it is on disk, and what gets rewritten</h3>
+  <p>There is <b>no file per node group</b>. The node groups of all tables share the database's data
+    file (partitions and named graphs have their own files; see the <a href="storage.html">file
+    layout diagrams</a>). A group that did not change is not rewritten. The highlighted parts are
+    the ones laid out again in the step selected above.</p>
+  <p><b>More than that can be written to disk.</b> Each column is stored in <b>segments</b> of up to
+    256 KB, and one segment can span many regions. If a segment cannot be updated in place (the new
+    values do not fit its compression or capacity, or an open read still needs the old pages),
+    <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/table/column.cpp">the
+    whole segment is rewritten to new pages</a>.</p>
+  <div class="card">
+    <p class="mute">inside the data file, for one direction of Follows (order is illustrative)</p>
+    <div class="cells" id="file"></div>
+    <p class="mute">Each region stands for its rows in every edge column: neighbor, edge ID and
+      properties. These boxes are not segments. The <code>end</code> and <code>length</code> arrays
+      of a changed group are written whole.</p>
+  </div>
+  <p>Reading one node's list:</p>
+  <pre>start = (i == 0) ? 0 : end[i - 1];
+for (pos = start; pos &lt; start + length[i]; pos++)
+    visit(neighbors[pos]);        // edge properties sit at the same pos in their own columns</pre>
+  <p class="mute">Edges added since the last checkpoint are not in these arrays yet: they are held
+    in memory with a separate per-node row index. Source:
+    <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/table/csr_chunked_node_group.cpp">csr_chunked_node_group.cpp</a>,
+    <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/table/csr_node_group.cpp">csr_node_group.cpp</a>.</p>
+</main>
+<script src="../assets/databases.js"></script>
+<script src="../assets/site.js"></script>
+<script src="data.js"></script>
+<script src="storage-csr.js"></script>
+</body>
+</html>

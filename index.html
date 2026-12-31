@@ -5,16 +5,26 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Visual, interactive explanations of how databases work inside.">
 <title>Database internals</title>
+<link rel="icon" href="assets/icon.svg">
 <link rel="stylesheet" href="assets/style.css">
 </head>
 <body>
-<header>
-  <h1><span>Database</span> internals</h1>
-  <p class="mute">How databases work inside, explained with interactive diagrams and read from their source code. Every database covers the same topics, so you can compare them.</p>
+<header class="hero">
+  <div>
+  <h1>Database internals</h1>
+  <p>How databases work inside, explained with interactive diagrams and read from their source code. Every database covers the same topics, so you can compare them.</p>
+  </div>
+  <ul class="stack" id="stack" aria-label="What each database covers"></ul>
 </header>
 <main>
   <h2>Databases</h2>
   <div class="dbs" id="dbs"></div>
+  <noscript>
+    <p>The menus and diagrams need JavaScript. Without it you can read the text of each Overview:</p>
+    <ul>
+      <li><a href="ladybugdb/index.html">LadybugDB</a></li>
+    </ul>
+  </noscript>
 </main>
 <script src="assets/databases.js"></script>
 <script src="assets/site.js"></script>
@@ -39,10 +49,19 @@ async function repoDetails(repo) {
   }
 }
 
+// what each database covers: every group except the introduction
+GROUPS.slice(1).forEach(([name, about]) => {
+  const row = el('li', {}, $('stack'));
+  el('b', {textContent: name}, row);
+  el('span', {textContent: about}, row);
+});
+
 DATABASES.forEach(async d => {
   const card = el('div', {className: 'card'}, $('dbs'));
   el('a', {href: `${d.id}/index.html`, textContent: d.name}, el('h3', {}, card));
   const summary = el('p', {textContent: d.summary}, card);
+  const written = d.pages.filter(page => !page[4]).length;
+  el('p', {className: 'mute', textContent: `${written} of ${d.pages.length} topics written`}, card);
   if (!d.repo) return;
   const link = el('a', {href: 'https://github.com/' + d.repo, textContent: 'github.com/' + d.repo}, el('p', {}, card));
   const found = await repoDetails(d.repo);

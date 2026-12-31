@@ -3,47 +3,63 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Transactions - LadybugDB internals</title>
+<title>Transactions and concurrency - LadybugDB internals</title>
+<meta name="description" content="Transactions and concurrency in LadybugDB: Who sees which change, and when?">
+<link rel="icon" href="../assets/icon.svg">
 <link rel="stylesheet" href="../assets/style.css">
 </head>
 <body>
+<noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All databases</a></p></noscript>
+<nav aria-label="Topics"><div id="tabs"></div></nav>
 <header>
-  <h1><span>LadybugDB</span> internals</h1>
-  <p class="mute">An embedded property graph database queried with Cypher. Diagrams are simplified; the linked source is the reference.</p>
+  <h1>Transactions and concurrency</h1>
 </header>
-<nav aria-label="Tour sections"><div id="tabs"></div></nav>
 <main>
   <h2>Who sees which row?</h2>
-  <p>Multi-version concurrency control (MVCC) lets readers and writers work at once. A row can carry an insert and a delete version: the writer&rsquo;s transaction ID, replaced by the commit timestamp at commit. A reader sees a change if it made it, or it was committed before the reader started. A row is visible when its insert is seen and its delete is not. Move the start time.</p>
+  <p>Multi-version concurrency control (MVCC) lets readers and writers work at once. A row can carry
+    an insert and a delete version: the writer&rsquo;s transaction ID, replaced by the commit
+    timestamp at commit. A reader sees a change if it made it, or it was committed before the reader
+    started. A row is visible when its insert is seen and its delete is not. Move the start
+    time.</p>
   <div class="card">
-    <label>Reader started at time <b id="tsVal"></b> <input type="range" id="ts" min="0" max="10" value="5"></label>
-    <table><thead><tr><th>Row</th><th>Inserted</th><th>Deleted</th><th>Visible?</th></tr></thead><tbody id="rows"></tbody></table>
-    <p class="mute">If two transactions delete or update the same row, the second gets a write-write conflict.</p>
+    <label>Reader started at time <b id="tsVal"></b>
+      <input type="range" id="ts" min="0" max="10" value="5"></label>
+    <table class="compact"><thead><tr><th>Row</th><th>Inserted</th><th>Deleted</th><th>Visible?</th></tr></thead><tbody id="rows"></tbody></table>
+    <p class="mute">If two transactions delete or update the same row, the second gets a write-write
+      conflict.</p>
   </div>
 
   <h2 id="row-versions">Where versions are kept</h2>
-  <p>A version number also shows whether the change is committed: the ID of a running transaction is always far larger than any commit timestamp.</p>
+  <p>A version number also shows whether the change is committed: the ID of a running transaction is
+    always far larger than any commit timestamp.</p>
   <div class="card">
     <table><tr><th>Where</th><th>What is there</th></tr>
-      <tr><td><b>Row versions</b>, in memory</td><td><a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/include/storage/table/version_info.h">VersionInfo</a>: the insert and delete version numbers of rows, in blocks of 2,048</td></tr>
-      <tr><td><b>Updated values</b>, in memory</td><td><a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/include/storage/table/update_info.h">UpdateInfo</a>: new values kept until a checkpoint writes them into the columns</td></tr>
-      <tr><td><b>Undo buffer</b>, one per transaction</td><td><a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/include/storage/undo_buffer.h">UndoBuffer</a>: what it inserted, deleted or updated, used to commit or roll back</td></tr>
-      <tr><td><b>WAL file</b></td><td>the changes of committed transactions, replayed during recovery. Data loaded by COPY is not logged; COPY forces a checkpoint instead.</td></tr>
-      <tr><td><b>Data file</b></td><td>after a checkpoint, <a href="storage.html#row-versions">insert and delete status in the metadata</a></td></tr>
+      <tr><td><b>Row versions</b>, in
+        memory</td><td><a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/include/storage/table/version_info.h">VersionInfo</a>:
+        the insert and delete version numbers of rows, in blocks of 2,048</td></tr>
+      <tr><td><b>Updated values</b>, in
+        memory</td><td><a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/include/storage/table/update_info.h">UpdateInfo</a>:
+        new values kept until a checkpoint writes them into the columns</td></tr>
+      <tr><td><b>Undo buffer</b>, one per
+        transaction</td><td><a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/include/storage/undo_buffer.h">UndoBuffer</a>:
+        what it inserted, deleted or updated, used to commit or roll back</td></tr>
+      <tr><td><b>WAL file</b></td><td>the changes of committed transactions, replayed during
+        recovery. Data loaded by COPY is not logged; COPY forces a checkpoint instead.</td></tr>
+      <tr><td><b>Data file</b></td><td>after a checkpoint,
+        <a href="storage-metadata.html#row-versions">insert and delete status in the
+        metadata</a></td></tr>
     </table>
   </div>
-
-  <h2>Crash recovery during a checkpoint</h2>
-  <p>A <b>checkpoint</b> moves committed changes into the data file. It first writes the new pages to separate <b>shadow files</b>. The checkpoint counts as committed once a <code>CHECKPOINT</code> record is safely on disk in the write-ahead log (WAL). Choose the step during which the crash happens.</p>
+  <h2 id="commit">Commit: from private changes to durable data</h2>
+  <p>Click through a write transaction.</p>
   <div class="card">
-    <div id="ckpt"></div>
-    <p id="ckptText"></p>
+    <div class="row" id="txSteps"></div>
+    <p id="txText"></p>
   </div>
-  <p>A crash can leave a half-written record at the end of the WAL. By default (<code>throwOnWalReplayFailure</code> is off), recovery drops it and keeps the earlier commits. Full rules: <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/docs/checkpoint_recovery.md">checkpoint recovery</a>.</p>
+  <p>What happens if it crashes on the way: <a href="recovery.html">Logging and recovery</a>.</p>
 </main>
 <script src="../assets/databases.js"></script>
 <script src="../assets/site.js"></script>
-<script src="data.js"></script>
 <script>
 /* MVCC */
 const versions = [['Alice', 1, null], ['Bob', 2, 6], ['Carol', 4, null], ['Dan', 8, null]];
@@ -58,18 +74,14 @@ function visibility() {
 $('ts').oninput = visibility;
 visibility();
 
-/* checkpoint crash */
-const ckpt = ['Save the shadow files to disk', 'Save the CHECKPOINT record (commit point)', 'Copy shadow pages into the data files', 'Delete the old WAL files', 'Delete the shadow files'];
-ckpt.forEach((step, i) => {
-  el('button', {textContent: `Crash during step ${i + 1}: ${step}`}, $('ckpt')).onclick = e => {
-    only($('ckpt'), e.currentTarget);
-    $('ckptText').textContent = i === 0 ? 'There is no CHECKPOINT record yet, so recovery throws away the shadow files and replays the WAL.'
-      : i === 1 ? 'It depends on whether the record reached the disk. If not, recovery throws away the shadow files and replays the WAL. If it did, recovery copies the shadow pages into the data files.'
-      : 'The checkpoint is committed, so recovery finishes it. Doing a step twice is safe.';
-  };
-});
-[...$('ckpt').children].forEach(b => { b.style.cssText = 'display:block;width:100%;text-align:left;margin:4px 0'; });
-$('ckpt').firstChild.click();
+/* commit */
+const tx = [
+  ['1. Write', 'New rows go to LocalStorage, undo information to the UndoBuffer, log records to a LocalWAL. Other transactions see none of it. Several write transactions can run at once by default (<code>enable_multi_writes</code>).'],
+  ['2. Log', 'On commit, the LocalWAL is written to the shared WAL.'],
+  ['3. Publish', 'LocalStorage and UndoBuffer are committed, in WAL order. The changes become visible to later transactions.'],
+  ['4. Checkpoint', 'Later, the Checkpointer applies changes to the data files. COPY FROM into a native database checkpoints at commit unless auto-checkpoint is off, and so do some CREATE INDEX statements. Such a commit first waits for other write transactions to finish; if that takes too long, it is rolled back.']
+];
+choices($('txSteps'), tx.map(t => t[0]), i => { $('txText').innerHTML = tx[i][1]; });
 </script>
 </body>
 </html>

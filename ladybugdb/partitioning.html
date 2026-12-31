@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en" data-db="ladybugdb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Partitioning - LadybugDB internals</title>
+<meta name="description" content="Partitioning in LadybugDB: How is data split, and how is the right part found?">
+<link rel="icon" href="../assets/icon.svg">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All databases</a></p></noscript>
+<nav aria-label="Topics"><div id="tabs"></div></nav>
+<header>
+  <h1>Partitioning</h1>
+</header>
+<main>
+  <h2>How data is split</h2>
+  <p>A <b>partitioned</b> node table is one name for several tables. Each <b>partition</b> is a
+    complete node table with its own data file, and holds the rows whose <b>partition key</b>
+    belongs there. Everything stays on one machine.</p>
+  <div class="card">
+    <div class="tree"><b>Orders</b>: the columns and the list of partitions, but no rows
+      <div class="tree"><code>Orders_p0</code> in <code>shop.Orders_p0.db</code></div>
+      <div class="tree"><code>Orders_p1</code> in <code>shop.Orders_p1.db</code></div>
+      <div class="tree"><code>Orders_p2</code> in <code>shop.Orders_p2.db</code></div></div>
+    <p class="mute">Next to the main file, <code>shop.db</code>. Source:
+      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/partition_storage_registry.cpp">partition_storage_registry.cpp</a>, <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/catalog/catalog.cpp">catalog.cpp</a>.</p>
+  </div>
+  <p>There are three ways to choose the partition of a row. Relationship tables cannot be
+    partitioned themselves.</p>
+  <div class="card">
+    <table><tr><th>Method</th><th>Rule</th><th>Partitions are made</th><th>Key is NULL</th></tr>
+      <tr><td><code>PARTITION BY HASH (region) PARTITIONS 4</code></td><td>hash of the key,
+        divided by 4: the remainder is the partition</td><td>all at the
+        start</td><td>allowed</td></tr>
+      <tr><td><code>PARTITION BY LIST (region)</code></td><td>one partition for each different
+        value</td><td>when a value first appears. An empty
+        <code>_p0</code> exists from the start and stays empty, so the first value goes to
+        <code>_p1</code></td><td>error</td></tr>
+      <tr><td><code>PARTITION BY RANGE (time) INTERVAL '1 day'</code></td><td>one partition for
+        each day</td><td>when a day first appears</td><td>error</td></tr>
+    </table>
+    <p class="mute">Source: <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/processor/partition_routing.cpp">partition_routing.cpp</a>,
+      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/binder/bind/bind_ddl.cpp">bind_ddl.cpp</a>.</p>
+  </div>
+  <p>A day is the only range on offer. For a timestamp with a time zone, the day is the day in
+    UTC.</p>
+
+  <h2>Writing: finding the partition</h2>
+  <p>Add rows to a table that is partitioned by day. Partition numbers follow the order in which
+    the days first appear, not the calendar.</p>
+  <div class="card">
+    <div class="row" id="add"></div>
+    <div id="parts"></div>
+    <p id="addText"></p>
+  </div>
+  <p>A new partition is created inside the transaction that needs it. If that transaction rolls
+    back, the partition goes away too. You can also write to a partition by its own name, but a
+    row that does not belong there is refused.</p>
+
+  <h2>Reading: skipping partitions</h2>
+  <p>A query on the whole table reads all partitions. <b>Partition pruning</b> leaves out those
+    that cannot hold a match. Choose a filter for a table with three days.</p>
+  <div class="card">
+    <div class="list" id="filter"></div>
+    <div class="row" id="read"></div>
+    <p id="readText"></p>
+    <p class="mute">Source: <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/optimizer/partition_pruning.cpp">partition_pruning.cpp</a>.</p>
+  </div>
+  <p>HASH and LIST tables can only use <code>=</code>. The value must be a constant or a parameter
+    with exactly the type of the key. Check the result with <code>EXPLAIN</code>: the scan lists
+    the partitions it will read.</p>
+
+  <h2>When partitions change</h2>
+  <p>Rows never move from one partition to another, and nothing is rebalanced.</p>
+  <div class="card">
+    <table><tr><th>Action</th><th>Allowed?</th></tr>
+      <tr><td>Change the partition key of a row</td><td>no. Delete the row and insert it
+        again</td></tr>
+      <tr><td>Change the number of HASH partitions</td><td>no. Copy the rows into a new
+        table</td></tr>
+      <tr><td>Drop one partition, for example an old day</td><td>no. Only the whole table can be
+        dropped</td></tr>
+      <tr><td>Add, remove or rename a property</td><td>no. Only renaming the table and its comment
+        can be changed</td></tr>
+      <tr><td><code>CREATE INDEX</code> or <code>UNIQUE</code></td><td>no. Each partition has a
+        primary key index, so a key is unique only inside its partition</td></tr>
+      <tr><td>Relationships</td><td>with HASH and LIST they connect to each partition that exists
+        at that moment. With days, you name one partition</td></tr>
+    </table>
+  </div>
+  <p>The full rules, with plans for later versions, are in <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/docs/partitioning.md">the partitioning guide</a>. One part of it is out of date: it says that separate files for partitions are not
+    implemented yet, but the code has them.</p>
+</main>
+<script src="../assets/databases.js"></script>
+<script src="../assets/site.js"></script>
+<script src="partitioning.js"></script>
+</body>
+</html>
