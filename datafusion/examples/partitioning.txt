@@ -1,0 +1,17 @@
+# two streams, with batches of 2 rows: round robin, one sum for each stream, hash, final sum
+SET datafusion.execution.target_partitions = 2;
+SET datafusion.execution.batch_size = 2;
+SET datafusion.explain.format = 'indent';
+CREATE EXTERNAL TABLE orders STORED AS PARQUET LOCATION 'orders.parquet';
+EXPLAIN SELECT city, sum(amount) AS total FROM orders GROUP BY city;
+
+# its result
+CREATE EXTERNAL TABLE orders STORED AS PARQUET LOCATION 'orders.parquet';
+SELECT city, sum(amount) AS total FROM orders GROUP BY city ORDER BY total DESC;
+
+# show: (AggregateExec: mode=[A-Za-z]*|RepartitionExec: partitioning=[A-Za-z]*|DataSourceExec|output_rows=[^,\]]*|output_batches=[^,\]]*)
+SET datafusion.execution.target_partitions = 2;
+SET datafusion.execution.batch_size = 2;
+SET datafusion.explain.format = 'indent';
+CREATE EXTERNAL TABLE orders STORED AS PARQUET LOCATION 'orders.parquet';
+EXPLAIN ANALYZE SELECT city, sum(amount) AS total FROM orders GROUP BY city;

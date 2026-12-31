@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Query journey - Apache DataFusion internals</title>
-<meta name="description" content="Query journey in Apache DataFusion: What are the steps of one query?">
+<title>What happens to one query? - Apache DataFusion internals</title>
+<meta name="description" content="The seven steps of one DataFusion query, from its SQL text to the rows of the result.">
 <link rel="icon" href="../assets/icon.svg">
 <link rel="stylesheet" href="../assets/style.css">
 </head>
@@ -13,81 +13,127 @@
   databases</a></p></noscript>
 <nav aria-label="Topics"><div id="tabs"></div></nav>
 <header>
-  <h1>Query journey</h1>
+  <h1>What happens to one query?</h1>
+  <p class="meta"><span>About 5 minutes</span> <span>You need: <a href="index.html">What is
+    Apache DataFusion?</a></span> <a href="#details">Go to the details</a></p>
 </header>
 <main>
-  <h2>The stages of a query</h2>
-  <p>Choose a stage, or use Back and Next. The plans are real output of this version, with 4 partitions
-    and shorter lines. Read a plan from the last line to the first, because the last line runs first.</p>
-  <pre id="sql"></pre>
-  <div class="stages" id="stages"></div>
-  <div class="card" id="stage"></div>
-  <div class="row"><button id="prev">&larr; Back</button><button id="next">Next
-    &rarr;</button></div>
-  <p>The engine reads no rows of the table before the last stage. <code>ctx.sql(...)</code> stops after
-    the second stage and returns a <b>DataFrame</b>. A DataFrame holds the logical plan and the state of
-    the session. The other stages run when the program asks for the results. A statement that defines an
-    object, such as <code>CREATE TABLE</code>, is an exception. It runs immediately.</p>
-  <h2>How to see each stage</h2>
-  <div class="card"><table>
-    <tr><th>Statement</th><th>What it shows</th></tr>
-    <tr><td><code>EXPLAIN</code></td><td>the final physical plan. The command-line tool draws it as a
-      tree</td></tr>
-    <tr><td><code>EXPLAIN VERBOSE</code></td><td>the plan after every rule that changed it, and the
-      statistics</td></tr>
-    <tr><td><code>EXPLAIN ANALYZE</code></td><td>runs the query and adds rows, time and spilled bytes
-      for each operator</td></tr>
+  <p>The engine changes the text of the query into a <b>plan</b>, one step at a time. A plan is a list of
+    small operations. It then runs the plan.</p>
+
+  <section class="figure" id="figure" aria-label="Interactive figure: the seven steps of one query">
+    <ol class="steps">
+      <li><b>Parse.</b> The parser finds the parts of the SQL text. It does not check the names.</li>
+      <li><b>Bind.</b> The planner finds the table in the <b>catalog</b>, the list of all tables. It checks the
+        names and makes a <b>logical plan</b>: what to do. The last line runs first.</li>
+      <li><b>Analyze.</b> The analyzer makes the types equal. The column <code>amount</code> has 32-bit
+        numbers, but the plan has 20 as a 64-bit number.</li>
+      <li><b>Optimize.</b> Rules make the plan cheaper. In this plan the scan returns all eight orders, and the
+        filter then removes some. Where can the filter save more work?</li>
+      <li><b>The optimizer also gives the filter to the scan.</b> The scan now reads only two columns. The
+        number 20 changes its type, so the filter does not have to convert each amount.</li>
+      <li><b>Plan.</b> Each line gets an <b>operator</b>: the code that does the work. The sum gets two
+        operators, so that threads can share it.</li>
+      <li><b>Improve.</b> More rules add the operators that divide the rows between the threads, and put the
+        sorted parts together at the end.</li>
+      <li><b>Run.</b> The operators produce the rows.</li>
+    </ol>
+  </section>
+
+  <h2>Why so many steps?</h2>
+  <p>Each step answers one question. What does the text say? Do the names exist? What is the cheapest way?
+    Which code does the work?</p>
+  <p>You write only <b>what</b> you want. The engine chooses <b>how</b> to get it. Until the last step, it
+    reads no rows of the table.</p>
+
+  <h2>How do you read the plan?</h2>
+  <p>Read from the last line to the first. Each line gets its rows from the line below it.</p>
+  <table>
+    <thead><tr><th>Line in the logical plan</th><th>What it does here</th></tr></thead>
+    <tbody>
+      <tr><td><code>TableScan</code></td><td>reads the orders from the file</td></tr>
+      <tr><td><code>Filter</code></td><td>keeps the orders above 20</td></tr>
+      <tr><td><code>Aggregate</code></td><td>makes one sum for each city</td></tr>
+      <tr><td><code>Projection</code></td><td>selects the columns and gives the sum the name
+        <code>total</code></td></tr>
+      <tr><td><code>Sort</code></td><td>puts the largest total first</td></tr>
+    </tbody>
   </table>
-    <p class="mute">Source:
-      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/core/src/execution/context/mod.rs">context/mod.rs</a>,
-      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/core/src/execution/session_state.rs">session_state.rs</a>,
-      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/core/src/physical_planner.rs">physical_planner.rs</a>.</p></div>
+
+  <h2>Check yourself</h2>
+  <div class="check" id="check1"><p>You write <code>citty</code>, not <code>city</code>. Which step finds the
+    error?</p></div>
+  <div class="check" id="check2"><p>Your program calls <code>ctx.sql(...)</code> with this query and does not
+    ask for the results. How many rows did the engine read?</p></div>
+
+  <h2 id="details">Details</h2>
+  <p>You do not need these to understand the idea. <button id="openAll">Open all</button></p>
+  <details>
+    <summary>Where each step is in the source</summary>
+    <table>
+      <thead><tr><th>Step</th><th>File</th></tr></thead>
+      <tbody>
+        <tr><td>Parse</td><td><a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/sql/src/parser.rs">parser.rs</a>. The sqlparser library reads
+          normal SQL. DataFusion adds a few statements of its own</td></tr>
+        <tr><td>Bind</td><td><a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/sql/src/planner.rs">planner.rs</a></td></tr>
+        <tr><td>Analyze</td><td><a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/optimizer/src/analyzer/mod.rs">analyzer/mod.rs</a></td></tr>
+        <tr><td>Optimize</td><td><a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/optimizer/src/optimizer.rs">optimizer.rs</a></td></tr>
+        <tr><td>Plan</td><td><a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/core/src/physical_planner.rs">physical_planner.rs</a></td></tr>
+        <tr><td>Improve</td><td><a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-optimizer/src/optimizer.rs">optimizer.rs</a></td></tr>
+        <tr><td>Run</td><td><a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/execution_plan.rs">execution_plan.rs</a></td></tr>
+      </tbody>
+    </table>
+    <p>The entry points are <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/core/src/execution/context/mod.rs">context/mod.rs</a> and
+      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/core/src/execution/session_state.rs">session_state.rs</a>.</p>
+  </details>
+  <details>
+    <summary>How to see each step on your computer</summary>
+    <table>
+      <tr><th>Statement</th><th>What it shows</th></tr>
+      <tr><td><code>EXPLAIN</code></td><td>the final physical plan. The command-line tool draws it as a
+        tree</td></tr>
+      <tr><td><code>EXPLAIN VERBOSE</code></td><td>the plan after every rule that changed it, and the
+        statistics</td></tr>
+      <tr><td><code>EXPLAIN ANALYZE</code></td><td>runs the query and adds rows, time and spilled bytes
+        for each operator</td></tr>
+    </table>
+    <p>The plans in the figure are real output of this version, with 4 partitions and shorter lines. A
+      <b>partition</b> is a part of the rows that has its own stream.</p>
+  </details>
+  <details>
+    <summary>Why the plan still has a Filter line after the optimizer</summary>
+    <p>The scan can use the filter only to skip whole parts of the file. A part that it reads can still have
+      orders of 20 or less. The plan shows this as <code>partial_filters</code>, and the Filter line tests each
+      row. See <a href="data-sources-parquet.html">how a query skips data</a>.</p>
+  </details>
+  <details>
+    <summary>Why the types must be equal</summary>
+    <p>The plan is not correct without the Analyze step, because the two sides of the comparison have
+      different types. The first correct plan changes each amount to 64 bits. The optimizer then moves this
+      change from the column to the number 20. It is necessary only once there.</p>
+  </details>
+  <details>
+    <summary>How the last three steps use partitions</summary>
+    <p>The Plan step makes two operators for the sum: <code>Partial</code> and
+      <code>FinalPartitioned</code>. The Improve step checks partitions and order. It adds the operators that
+      move rows, sorts each partition separately, and merges the partitions at the end. All streams run on a
+      thread pool of the Tokio library. See <a href="partitioning.html">how threads share one
+      query</a>.</p>
+  </details>
+  <details>
+    <summary>When your program asks for the results</summary>
+    <p><code>ctx.sql(...)</code> stops after the Bind step and returns a <b>DataFrame</b>. A DataFrame holds the
+      logical plan and the state of the session. The other steps run when the program asks for the results.
+      It requests batches of rows from the top operator, and each operator requests batches from the operator
+      below it. See <a href="query-execution.html">how rows move through a plan</a>.</p>
+    <p>A statement that defines an object, such as <code>CREATE TABLE</code>, is an exception. It runs
+      immediately.</p>
+  </details>
 </main>
 <script src="../assets/databases.js"></script>
 <script src="../assets/site.js"></script>
+<script src="../assets/lesson.js"></script>
 <script src="data.js"></script>
-<script>
-/* query journey over orders */
-$('sql').textContent = query;
-const stages = [
-  ['Parse', 'datafusion/sql/src/parser.rs', 'The text becomes a syntax tree. The sqlparser library does this for normal SQL. DataFusion adds a few statements of its own.',
-    'Query\n  body: Select\n    projection: city, sum(amount) AS total\n    from: orders\n    selection: amount > 20\n    group_by: city\n  order_by: total DESC'],
-  ['Bind', 'datafusion/sql/src/planner.rs', 'The planner finds the tables in the catalog, checks the names, and makes a logical plan from the tree. The number 20 is a 64-bit integer in this stage.',
-    'Sort: total DESC NULLS FIRST\n  Projection: orders.city, sum(orders.amount) AS total\n    Aggregate: groupBy=[orders.city], aggr=[sum(orders.amount)]\n      Filter: orders.amount > Int64(20)\n        TableScan: orders'],
-  ['Analyze', 'datafusion/optimizer/src/analyzer/mod.rs', 'The analyzer makes the types equal. The plan is not correct without this step, because amount is a 32-bit integer and the constant is a 64-bit integer.',
-    'Sort: total DESC NULLS FIRST\n  Projection: orders.city, sum(orders.amount) AS total\n    Aggregate: groupBy=[orders.city], aggr=[sum(CAST(orders.amount AS Int64))]\n      Filter: CAST(orders.amount AS Int64) > Int64(20)\n        TableScan: orders'],
-  ['Optimize', 'datafusion/optimizer/src/optimizer.rs', 'Rules make the plan cheaper. Here the cast moves from the column to the constant. The scan gets the filter, and it reads only two columns.',
-    'Sort: total DESC NULLS FIRST\n  Projection: orders.city, sum(orders.amount) AS total\n    Aggregate: groupBy=[orders.city], aggr=[sum(CAST(orders.amount AS Int64))]\n      Filter: orders.amount > Int32(20)\n        TableScan: orders projection=[city, amount],\n                   partial_filters=[orders.amount > Int32(20)]'],
-  ['Plan', 'datafusion/core/src/physical_planner.rs', 'Each logical step gets an operator that can run. The aggregation becomes two operators, so that partitions can work in parallel.',
-    'SortExec: [total DESC]\n  ProjectionExec: [city, total]\n    AggregateExec: mode=FinalPartitioned\n      AggregateExec: mode=Partial\n        FilterExec: amount > 20\n          DataSourceExec: orders.parquet'],
-  ['Improve', 'datafusion/physical-optimizer/src/optimizer.rs', 'More rules check partitions and order. They add the operators that move rows, sort each partition separately, and merge the partitions at the end.',
-    'SortPreservingMergeExec: [total DESC]\n  ProjectionExec: [city, total]\n    SortExec: [sum(amount) DESC], preserve_partitioning=true\n      AggregateExec: mode=FinalPartitioned\n        RepartitionExec: Hash([city], 4)\n          AggregateExec: mode=Partial\n            FilterExec: amount > 20\n              RepartitionExec: RoundRobinBatch(4)\n                DataSourceExec: orders.parquet, predicate=amount > 20'],
-  ['Run', 'datafusion/physical-plan/src/execution_plan.rs', 'The program requests batches from the top operator. Each operator requests batches from the operator below it. All streams run on a Tokio thread pool.',
-    'city    total\nBerlin  80\nParis   75\nRome    25']
-];
-let stage = 0;
-stages.forEach((s, i) => {
-  if (i) el('span', {textContent: '→', className: 'mute'}, $('stages'));
-  el('button', {textContent: `${i + 1}. ${s[0]}`}, $('stages')).onclick = () => showStage(i);
-});
-function showStage(i) {
-  stage = Math.max(0, Math.min(stages.length - 1, i));
-  const [name, file, text, out] = stages[stage];
-  $('stages').querySelectorAll('button').forEach((b, j) => {
-    b.classList.toggle('on', j === stage);
-    b.setAttribute('aria-pressed', j === stage);
-  });
-  $('stage').innerHTML = '';
-  el('h3', {textContent: name}, $('stage'));
-  el('p', {textContent: text}, $('stage'));
-  el('pre', {textContent: out}, $('stage'));
-  el('a', {textContent: file, href: `${DATABASES.find(d => d.id === 'datafusion').source}/${file}`}, $('stage'));
-  $('prev').disabled = stage === 0;
-  $('next').disabled = stage === stages.length - 1;
-}
-$('prev').onclick = () => showStage(stage - 1);
-$('next').onclick = () => showStage(stage + 1);
-showStage(0);
-</script>
+<script src="query-journey.js"></script>
 </body>
 </html>

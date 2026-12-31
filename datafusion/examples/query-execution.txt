@@ -13,3 +13,11 @@ CREATE TABLE few AS VALUES (250001),(250007);
 EXPLAIN ANALYZE SELECT b.* FROM few JOIN 'big.parquet' b ON few.column1=b.id;
 
 WITH RECURSIVE r AS (SELECT 1 AS n UNION ALL SELECT n + 1 FROM r WHERE n < 5) SELECT sum(n) FROM r;
+
+# the scan stops when the limit has enough rows; batches of 3 rows, one stream
+# show: ([A-Za-z]*Exec|fetch=\d+|output_rows=[^,\]]*|output_batches=[^,\]]*)
+SET datafusion.execution.target_partitions = 1;
+SET datafusion.execution.batch_size = 3;
+SET datafusion.explain.format = 'indent';
+CREATE EXTERNAL TABLE orders STORED AS PARQUET LOCATION 'orders.parquet';
+EXPLAIN ANALYZE SELECT city FROM orders WHERE amount > 20 LIMIT 2;

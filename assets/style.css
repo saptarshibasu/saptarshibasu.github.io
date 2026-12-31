@@ -126,6 +126,9 @@ footer p{max-width:none;margin:8px 0 0}
 .cell.on small{color:var(--ink)}
 .cell.changed{outline:2px solid var(--ink)}
 .cell.free{background:none;border-style:dashed;color:var(--mute)}
+.picture :is(td,th){padding:4px 12px 4px 0}
+/* five parts in one line, or two on a phone */
+.fifths{display:grid;grid-template-columns:repeat(5,1fr)}
 .label{font-size:14px;color:var(--mute);margin:0}
 .label b{color:var(--ink)}
 .side pre{background:var(--card);font-size:14px;margin:0 0 12px;white-space:pre-wrap}
@@ -261,6 +264,7 @@ main:has(>.dbs){padding-bottom:40px}
   .rowbox{width:100%}
   .about{justify-self:start;min-height:3.1em}
   .side{width:100%}
+  .fifths{grid-template-columns:1fr 1fr}
   .layer{display:block}
   .bars .verdict{grid-column:1/-1;margin:-6px 0 10px}
   .bars{grid-template-columns:56px 1fr}

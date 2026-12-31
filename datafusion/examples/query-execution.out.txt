@@ -34,3 +34,17 @@ output_rows_skew=0%
 +---+
 | 15 |
 +---+
+
+# the scan stops when the limit has enough rows; batches of 3 rows, one stream
+> SET datafusion.execution.target_partitions = 1;
+> SET datafusion.execution.batch_size = 3;
+> SET datafusion.explain.format = 'indent';
+> CREATE EXTERNAL TABLE orders STORED AS PARQUET LOCATION 'orders.parquet';
+> EXPLAIN ANALYZE SELECT city FROM orders WHERE amount > 20 LIMIT 2;
+FilterExec
+fetch=2
+output_rows=2
+output_batches=1
+DataSourceExec
+output_rows=3
+output_batches=1

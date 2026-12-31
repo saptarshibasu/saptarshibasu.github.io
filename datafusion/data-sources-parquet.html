@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Parquet - Apache DataFusion internals</title>
-<meta name="description" content="Data sources and formats in Apache DataFusion: Which outside files and systems can it read?">
+<title>How does a query skip data without an index? - Apache DataFusion internals</title>
+<meta name="description" content="How DataFusion uses the smallest and largest values in a Parquet file to skip data, and when this does not help.">
 <link rel="icon" href="../assets/icon.svg">
 <link rel="stylesheet" href="../assets/style.css">
 </head>
@@ -13,111 +13,124 @@
   databases</a></p></noscript>
 <nav aria-label="Topics"><div id="tabs"></div></nav>
 <header>
-  <h1>Parquet</h1>
+  <h1>How does a query skip data without an index?</h1>
+  <p class="meta"><span>About 5 minutes</span> <span>You need: <a href="query-execution.html">How
+    do rows move through a plan?</a></span> <a href="#details">Go to the details</a></p>
 </header>
 <main>
-  <h2>Inside a Parquet file</h2>
-  <p>DataFusion has more support for Parquet than for the other formats. This is the real file of the
-    example table, with 1,154 bytes for 8 rows. Choose a part.</p>
-  <div class="card">
-    <div class="list" id="bytes"></div>
-    <p id="byteText"></p>
-    <p class="mute">Offsets from <code>SELECT * FROM parquet_metadata('orders.parquet')</code> in
-      <code>datafusion-cli</code>. In such a small file the footer is most of the bytes.</p>
-  </div>
-  <p>A larger file has many <b>row groups</b>, one after another. Each holds up to 1,048,576 rows with
-    all columns. The part of one column in a row group is a <b>column chunk</b>. A column chunk consists
-    of <b>pages</b>.</p>
-  <div class="card">
-    <div class="file main"><b>big.parquet</b><span>1 million rows, 10 row groups</span>
-      <div class="tree"><b>row group 0</b><span>rows 1 to 100,000</span>
-        <div class="parts"><span class="box">id: 5 pages</span><span class="box">v: 5 pages</span><span
-          class="box">k: 5 pages</span></div></div>
-      <div class="tree"><b>row group 1</b><span>rows 100,001 to 200,000</span></div>
-      <div class="tree"><b>&hellip;</b></div>
-      <div class="tree"><b>page index, bloom filters</b><span>optional</span></div>
-      <div class="tree"><b>footer</b><span>the position of each part, and the minimum and maximum of
-        each column chunk</span></div>
+  <p>DataFusion has no index. The file holds the smallest and the largest value of each of its parts. If a
+    value cannot be in a part, the engine does not read that part.</p>
+
+  <section class="figure" id="figure" aria-label="Interactive figure: the ten row groups of a file with one million rows">
+    <ol class="steps">
+      <li>This Parquet file has one million rows in ten <b>row groups</b>. For each group, the file holds the
+        smallest and largest <code>id</code>.</li>
+      <li><b>The query wants <code>id BETWEEN 250001 AND 250010</code>.</b> Only group 3 can hold these values.
+        The engine skips the other nine groups.</li>
+      <li><b>Each group has smaller parts, the pages.</b> They also have a smallest and largest value. The engine
+        reads one page of the <code>id</code> column in group 3 and skips four.</li>
+      <li><b>Now the query wants <code>k = 'k7919'</code>.</b> The column <code>k</code> holds text in random
+        order. Compare the values. How many groups can the engine skip with them?</li>
+      <li><b>It can skip none.</b> In each group, <code>k7919</code> is between the smallest and the largest
+        value. These values help only if similar values are near each other in the file.</li>
+    </ol>
+  </section>
+
+  <h2>Why does it work this way?</h2>
+  <p>Other programs often write the files, so the engine cannot expect an index. But a Parquet file can hold these
+    values, and DataFusion writes them by default.</p>
+  <p>The test is cheap. Two comparisons can save the read of 100,000 rows. For the first filter, the engine read
+    293 KB of a file of 8.8 MB.</p>
+  <p><b>What you can do:</b> sort the data by the column that your filters use. Similar values are then in the
+    same groups.</p>
+
+  <h2>Check yourself</h2>
+  <div class="check" id="check1"><p>In one row group, the smallest amount is 5 and the largest is 40. The filter
+    is <code>amount &gt; 20</code>. Can the engine skip the group?</p></div>
+  <div class="check" id="check2"><p>Your queries filter by city, and they read the whole file. What helps?</p></div>
+
+  <h2 id="details">Details</h2>
+  <p>You do not need these to understand the idea. <button id="openAll">Open all</button></p>
+  <details>
+    <summary>Three filters on this file, with the measured result</summary>
+    <p>The reader checks large parts first and then small parts. It reads only the parts that can hold a
+      match. Choose a filter.</p>
+    <div class="card">
+      <div class="row" id="preds"></div>
+      <div id="funnel"></div>
+      <p id="predText" aria-live="polite"></p>
+      <p class="mute">From <code>EXPLAIN ANALYZE</code>. This file has small row groups and bloom filters,
+        to show each step. By default, DataFusion does not write bloom filters.</p>
     </div>
-  </div>
-
-  <h2>How the reader skips data</h2>
-  <p>There are no indexes. The reader uses the statistics in the file, first for large parts and then
-    for small parts. It reads only the parts that can hold a match. The numbers are from a test with
-    <code>big.parquet</code>, a file of 8.8 MB.</p>
-  <div class="card">
-    <div class="row" id="preds"></div>
-    <div id="funnel"></div>
-    <p id="predText"></p>
-    <p class="mute">From <code>EXPLAIN ANALYZE</code>. This file has small row groups and bloom filters,
-      to show each step. By default, DataFusion does not write bloom filters.</p>
-  </div>
-  <p>The reader changes the filter into a test on the statistics. For <code>amount &gt; 20</code> the
-    test is:</p>
-<pre>amount_null_count != row_count AND amount_max &gt; 20</pre>
-  <p>If the test is false, no row can match, and the reader skips the part. If it is true, there can be
-    a match. The reader skips
-    much data only if similar values are near each other. For this reason, sort the
-    data by the column that your filters use.</p>
-  <p class="mute">Source:
-    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/pruning/src/pruning_predicate.rs">pruning_predicate.rs</a>.</p>
-
-  <h2>Steps to open one file</h2>
-  <div class="card"><div class="stages"><span class="box">check file statistics</span><span
-    class="mute">&rarr;</span><span class="box">read footer</span><span class="mute">&rarr;</span><span
-    class="box">check row group statistics</span><span class="mute">&rarr;</span><span
-      class="box">check page index</span><span class="mute">&rarr;</span><span
-      class="box">check bloom filters</span><span
-    class="mute">&rarr;</span><span class="box hi">read pages</span></div>
+    <p>A <b>bloom filter</b> is a small summary of the values in a row group. It can prove that a value is not
+      there. For this reason, the second query reads one group, although the smallest and largest values do not
+      help.</p>
+  </details>
+  <details>
+    <summary>The exact test for one part</summary>
+    <p>The reader changes the filter into a test on the statistics. For <code>amount &gt; 20</code> the
+      test is:</p>
+    <pre>amount_null_count != row_count AND amount_max &gt; 20</pre>
+    <p>If the test is false, no row can match, and the reader skips the part. If it is true, there can be
+      a match. Source: <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/pruning/src/pruning_predicate.rs">pruning_predicate.rs</a>.</p>
+  </details>
+  <details>
+    <summary>The parts of a large file</summary>
+    <p>A larger file has many <b>row groups</b>, one after another. By default DataFusion writes up to 1,048,576
+      rows with all columns to each. The part of one column in a row group is a <b>column chunk</b>. A column
+      chunk consists of <b>pages</b>.</p>
+    <div class="file main"><b>big.parquet</b><span>1 million rows, 10 row groups</span>
+          <div class="tree"><b>row group 1</b><span>rows 1 to 100,000</span>
+            <div class="parts"><span class="box">id: 5 pages</span><span class="box">v: 5 pages</span><span
+              class="box">k: 5 pages</span></div></div>
+          <div class="tree"><b>row group 2</b><span>rows 100,001 to 200,000</span></div>
+          <div class="tree"><b>&hellip;</b></div>
+          <div class="tree"><b>page index, bloom filters</b><span>optional</span></div>
+          <div class="tree"><b>footer</b><span>the position of each part, and the minimum and maximum of
+            each column chunk</span></div>
+        </div>
+  </details>
+  <details>
+    <summary>Every byte of a small Parquet file</summary>
+    <p>DataFusion has more support for Parquet than for the other formats. This is the real file of the
+      example table, with 1,154 bytes for 8 rows. Choose a part.</p>
+    <div class="card">
+      <div class="list" id="bytes"></div>
+      <p id="byteText" aria-live="polite"></p>
+      <p class="mute">Offsets from <code>SELECT * FROM parquet_metadata('orders.parquet')</code> in
+        <code>datafusion-cli</code>. In such a small file the footer is most of the bytes.</p>
+    </div>
+  </details>
+  <details>
+    <summary>The steps to open one file</summary>
+    <ol>
+      <li>Check the statistics of the file.</li>
+      <li>Read the footer.</li>
+      <li>Check the row group statistics.</li>
+      <li>Check the page index.</li>
+      <li>Check the bloom filters.</li>
+      <li>Read the pages.</li>
+    </ol>
     <p>The reader first gets the last 512 KB of the file, because the footer is at the end and its size
       is not known. It then keeps the footer in a <a href="memory.html">cache</a>. If the filter is a
-      <a href="query-execution.html">dynamic filter</a>, the reader checks it again before each row
-      group. The scan can then stop early.</p>
-    <p class="mute">Source:
-      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/datasource-parquet/src/opener/mod.rs">opener/mod.rs</a>,
+      <a href="query-execution-joins.html#dynamic">dynamic filter</a>, the reader checks it again before each
+      row group. The scan can then stop early.</p>
+    <p>Source: <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/datasource-parquet/src/opener/mod.rs">opener/mod.rs</a>,
       <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/datasource-parquet/src/row_group_filter.rs">row_group_filter.rs</a>,
-      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/datasource-parquet/src/page_filter.rs">page_filter.rs</a>.</p></div>
-
-  <h2>Filter before the other columns</h2>
-  <p>With <code>datafusion.execution.parquet.pushdown_filters = true</code>, the reader first decodes
-    only the columns of the filter. It then decodes the other columns only for the rows that pass. This
-    saves much work if few rows pass and the other columns are wide. The setting is off by default,
-    because other queries can become slower.</p>
+      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/datasource-parquet/src/page_filter.rs">page_filter.rs</a>.</p>
+  </details>
+  <details>
+    <summary>How to filter before the engine reads the other columns</summary>
+    <p>With <code>datafusion.execution.parquet.pushdown_filters = true</code>, the reader first decodes
+      only the columns of the filter. It then decodes the other columns only for the rows that pass. This
+      saves much work if few rows pass and the other columns are wide. The setting is off by default,
+      because other queries can become slower.</p>
+  </details>
 </main>
 <script src="../assets/databases.js"></script>
 <script src="../assets/site.js"></script>
+<script src="../assets/lesson.js"></script>
 <script src="data.js"></script>
-<script>
-/* byte map of orders.parquet */
-const bytes = [
-  ['0 to 3: PAR1', 'Four letters that mark the file type.'],
-  ['4 to 95: column order_id', 'A dictionary page at 4 holds the different values. A data page at 59 holds 8 references to the dictionary. Both use zstd compression.'],
-  ['96 to 181: column city', 'Dictionary at 96: Berlin, Paris, Rome. Data page at 146: 0 1 0 2 1 2 0 1. Each number has 2 bits before compression.'],
-  ['182 to 273: column amount', 'Dictionary at 182, data page at 237.'],
-  ['274 to 391: page index', 'For each page the index gives the position, minimum, maximum and number of NULLs. Here every column has one page.'],
-  ['392 to 1145: footer', 'Column names and types, and the Arrow schema. For each column chunk it gives the position, size, encoding, minimum and maximum.'],
-  ['1146 to 1153: footer size, PAR1', 'A reader starts here. The size, 754, gives the start of the footer.']
-];
-choices($('bytes'), bytes.map(b => b[0]), i => { $('byteText').textContent = bytes[i][1]; });
-
-/* measured skipping: [filter, steps [label, read, of], bytes read, text] */
-const preds = [
-  ['id BETWEEN 250001 AND 250010', [['Files', 1, 1], ['Row groups, by statistics', 1, 10], ['Pages, by page index', 1, 5]], '293 KB read',
-    'id increases through the file, so the statistics exclude most parts. One page of 50 remains, with 20,480 rows. FilterExec then finds the 10 rows.'],
-  ["k = 'k7919'", [['Files', 1, 1], ['Row groups, by statistics', 10, 10], ['Row groups, by bloom filter', 1, 10], ['Pages, by page index', 5, 5]], '1,910 KB read',
-    'k is in random order, so every row group can hold the value. The bloom filter proves that 9 of them do not have it.'],
-  ['v = 5000', [['Files', 0, 1]], 'nothing read',
-    'v has values from 0 to 999. The statistics of the whole file already exclude 5000.']
-];
-choices($('preds'), preds.map(p => p[0]), i => {
-  $('funnel').innerHTML = '';
-  preds[i][1].forEach(([label, read, of]) => {
-    el('p', {textContent: `${label}: ${read} of ${of}`}, $('funnel'));
-    const row = el('div', {className: 'cells'}, $('funnel'));
-    for (let n = 0; n < of; n++) el('div', {className: 'cell' + (n < read ? ' hi' : ' dim'), textContent: n < read ? 'read' : 'skip'}, row);
-  });
-  $('predText').textContent = `${preds[i][2]}. ${preds[i][3]}`;
-});
-</script>
+<script src="data-sources-parquet.js"></script>
 </body>
 </html>

@@ -14,3 +14,6 @@ SET datafusion.explain.format = 'indent';
 EXPLAIN ANALYZE SELECT * FROM 'big.parquet' WHERE v = 5000;
 
 SELECT count(*), max(row_group_id) FROM parquet_metadata('big.parquet');
+
+# the smallest and largest value of each column in each row group
+SELECT row_group_id, path_in_schema, stats_min_value, stats_max_value FROM parquet_metadata('big.parquet') ORDER BY path_in_schema, row_group_id;

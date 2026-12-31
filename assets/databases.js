@@ -104,7 +104,18 @@ const DATABASES = [
     version: '56.1.0',
     source: 'https://github.com/apache/datafusion/tree/f473f56dcbd4247c8c1ce38c42f674e1d58a5496',
     date: '2026-12-24', // of that commit
+    start: [
+      ['index.html', 'What is Apache DataFusion?'],
+      ['query-journey.html', 'What happens to one query?'],
+      ['query-execution.html', 'How do rows move through a plan?'],
+      ['partitioning.html', 'How do threads share one query?'],
+      ['data-sources-parquet.html', 'How does a query skip data without an index?']
+    ],
     parts: {
+      'query-execution.html': [
+        ['query-execution.html', 'Batches and streams'],
+        ['query-execution-joins.html', 'Group by and joins']
+      ],
       'data-sources.html': [
         ['data-sources.html', 'Tables and files'],
         ['data-sources-parquet.html', 'Parquet']
