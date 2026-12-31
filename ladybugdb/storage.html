@@ -28,9 +28,11 @@
         place. It says where the catalog and the metadata are.</li>
       <li><b>Inside a table.</b> The engine stores each property in its own <b>column</b>. Choose a person: their
         data is at the same row of each column.</li>
-      <li><b>The relationships.</b> These lists show who each person follows. For the opposite question, who follows Alice, the engine needs lists in the other direction.</li>
+      <li><b>The relationships.</b> These lists show who each person follows. For the opposite question, who
+        follows Alice, the engine needs lists in the other direction.</li>
       <li><b>The file holds each relationship two times.</b> The <b>forward</b> lists show who a person
-        follows. The <b>backward</b> lists show who follows this person. They are sorted by the person at the end of the arrow.</li>
+        follows. The <b>backward</b> lists show who follows this person. They are sorted by the person at the
+        end of the arrow.</li>
     </ol>
   </section>
 
@@ -38,7 +40,8 @@
   <p><b>Columns:</b> a query that needs only the names reads only the pages with names.</p>
   <p><b>Two copies of each relationship:</b> the engine can follow an arrow in both directions with one short
     read. The cost is more space, and two places to change.</p>
-  <p><b>A log:</b> a commit writes its changes to the log first. Later, a <button class="term" data-means="A checkpoint moves
+  <p><b>A log:</b> a commit writes its changes to the log first. Later, a
+    <button class="term" data-means="A checkpoint moves
     committed changes from memory and the log into the data file.">checkpoint</button> copies it into the data
     file.</p>
 
@@ -47,23 +50,32 @@
     <thead><tr><th>File</th><th>What it holds, and when it exists</th></tr></thead>
     <tbody>
       <tr><td><code>social.lbdb</code></td><td>Tables, indexes and catalog.</td></tr>
-      <tr><td><code>social.lbdb.wal</code></td><td>Write-ahead log (WAL): committed changes that no checkpoint
-        has copied into the data file. It does not contain the rows of COPY loads. A
+      <tr><td><code>social.lbdb.wal</code></td><td><a href="recovery.html">Write-ahead log</a> (WAL): committed
+        changes that no checkpoint
+        has copied into the data file. It does not contain the rows that <a href="writes.html#copy"><code>COPY
+        FROM</code></a>
+        loads. A
         checkpoint usually removes this file. By default, the database runs a checkpoint when it closes.</td></tr>
       <tr><td><code>social.lbdb.wal.checkpoint</code></td><td>Temporary. The old log, while a checkpoint
         runs.</td></tr>
       <tr><td><code>social.lbdb.shadow</code></td><td>Temporary. Pages that a checkpoint wrote again. The
         checkpoint copies them into the data file after it commits, and then removes this file.</td></tr>
-      <tr><td><code>social.lbdb.tmp</code></td><td>Temporary. Spill space for large COPY loads. Without a
-        primary key index, COPY can also make <code>.pk_validator.N.tmp</code> files to check keys.</td></tr>
-      <tr><td><code>social.Orders_p0.lbdb</code></td><td>Only with partitions: one data file for each
+      <tr><td><code>social.lbdb.tmp</code></td><td>Temporary. Rows of a large COPY load for which the
+        <a href="memory.html">memory</a> is too small. If the table has
+        no index on its primary key, COPY can also make <code>.pk_validator.N.tmp</code> files. It uses them to find
+        duplicate keys.</td></tr>
+      <tr><td><code>social.Orders_p0.lbdb</code></td><td>Only if you divide a table into
+        <a href="partitioning.html">partitions</a>: one data file for each
         partition. During a checkpoint each one has its own <code>.shadow</code> file.</td></tr>
-      <tr><td><code>social.work.lbdb</code></td><td>Only with CREATE GRAPH: one data file for each named
-        graph. During a checkpoint each one has its own <code>.shadow</code> file.</td></tr>
+      <tr><td><code>social.work.lbdb</code></td><td>Only if you make another
+        <a href="clients.html#private">graph</a>, a separate set of tables, with <code>CREATE
+        GRAPH</code>. One data file for each such graph. During a checkpoint each one has its own
+        <code>.shadow</code> file.</td></tr>
     </tbody>
   </table>
-  <p>Small lock files and marker files can also exist during a checkpoint. A database in memory has no
-    files.</p>
+  <p>During a checkpoint, small lock files can also exist. Other processes see from them that they must not
+    read the data file
+    now. A <a href="clients.html">database in memory</a> has no files.</p>
 
   <h2>Every part of the data file</h2>
   <p>Only page 0 has a fixed position. The order of the other parts is an example.</p>
@@ -71,14 +83,17 @@
     <thead><tr><th>Part</th><th>What it holds</th></tr></thead>
     <tbody>
       <tr><td>Page 0: database header</td><td>The positions of the catalog and metadata, the number of pages,
-        the database ID and the storage version</td></tr>
+        the ID of the database, and the version of the file format</td></tr>
       <tr><td>Person: node group 0</td><td>One column for each property: name, age</td></tr>
-      <tr><td>Follows forward: node group 0</td><td>end, length, neighbor, relationship ID, properties</td></tr>
+      <tr><td>Follows forward: node group 0</td><td>The lists of who a person follows. They have a column for
+        the end of each list, its length, the neighbor, the number of the
+        relationship (its ID) and each property. <a href="#one-node">All numbers</a> are below</td></tr>
       <tr><td>Follows backward: node group 0</td><td>The same set again. The file holds relationships and
         their properties two times</td></tr>
-      <tr><td>Primary key index</td><td>See <a href="indexes.html">Indexes</a></td></tr>
-      <tr><td>Catalog</td><td>Table and column definitions</td></tr>
-      <tr><td>Metadata</td><td>For every node group and column: the pages that hold it. The engine uses this to
+      <tr><td>Primary key index</td><td>Finds the row of an id. See <a href="indexes.html">Indexes</a></td></tr>
+      <tr><td><a href="catalog.html">Catalog</a></td><td>Table and column definitions</td></tr>
+      <tr><td><a href="storage-metadata.html">Metadata</a></td><td>For every node group and column: the pages
+        that hold it. The engine uses this to
         find data</td></tr>
       <tr><td>Free pages</td><td>Space for later data</td></tr>
     </tbody>
@@ -86,7 +101,10 @@
 
   <h2>How a table is divided: groups, regions and directions</h2>
   <p>A <b>node group</b> is 131,072 nodes. A <b>CSR</b> (compressed sparse row) node group holds the
-    relationships of these nodes as lists.</p>
+    relationships of these nodes as <a href="storage-csr.html">lists</a>. A <b>column chunk</b> is the part of
+    one column in one
+    node group. The engine divides it into <a href="storage-pages.html">segments</a>, and compresses each one
+    alone.</p>
   <div class="tree"><b>Node table</b> (Person)
     <div class="tree">node group: 131,072 nodes
       <div class="tree">column chunk: one for each property &rarr; segments &rarr; pages</div></div></div>
@@ -95,26 +113,29 @@
       <div class="tree">CSR node group: 131,072 source nodes
         <div class="tree">column chunks: end, length, neighbor, relationship ID and one for each property
           &rarr; segments &rarr; pages</div>
-        <div class="tree">128 leaf regions: ranges of 1,024 nodes in the group. The engine uses them to make
+        <div class="tree">128 regions: ranges of 1,024 nodes in the group. The engine uses them to make
           space for new relationships</div></div></div>
     <div class="tree"><b>Backward</b>, grouped by destination node
       <div class="tree">CSR node group: 131,072 destination nodes
         <div class="tree">column chunks: a second copy of the same set &rarr; segments &rarr; pages</div>
-        <div class="tree">128 leaf regions of 1,024 nodes each</div></div></div></div>
+        <div class="tree">128 regions of 1,024 nodes each</div></div></div></div>
   <p>Only relationship tables have regions. By default the database stores both directions.</p>
 
   <h2 id="one-node">Where the data of one person is, with all numbers</h2>
   <p>Choose a person. The entries of this person are in three places: the node group, the forward lists and
     the backward lists. A dark outline shows their number in the lists of other persons.</p>
-  <p><code>end</code> is the position where the space of a person stops, with its free slots.
+  <p>A <b>free slot</b> is an empty place for a later relationship. <code>end</code> is the position where the
+    space of a
+    person stops, with its free slots.
     <code>length</code> is the number of relationships.</p>
   <div class="people" id="whoPick" role="group" aria-label="Choose a person"></div>
   <p class="label"><b>Person: node group 0</b></p>
   <div class="cells" id="whoNode"></div>
   <div id="whoFwd"></div>
   <div id="whoBwd"></div>
-  <p>Regions here hold 2 nodes, not 1,024. Only a load into an empty group, outside a manual transaction,
-    makes free slots (&ndash;).</p>
+  <p>Regions here hold 2 nodes, not 1,024. A free slot has the sign &ndash;. Only <code>COPY FROM</code> into
+    an empty group makes them, and only
+    if you did not start a transaction yourself with <code>BEGIN TRANSACTION</code>.</p>
 
   <h2>Source files for this page</h2>
   <ul>

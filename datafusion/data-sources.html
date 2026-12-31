@@ -25,10 +25,11 @@
     <ol class="steps">
       <li><b>A Parquet file has 8 MB.</b> It has eight <b>row groups</b> of 1 MB, with the numbers 0 to 7. A row
         group is a block of rows.</li>
-      <li><b>Three partitions share the file here.</b> Each one makes its own stream of rows. The engine
-        divides the bytes into three equal ranges. It does not look at the content.</li>
+      <li><b>Three <a href="partitioning.html">partitions</a> share the file here.</b> Each one makes its own
+        stream of rows. The engine divides the bytes into three equal ranges. It does not look at the content.</li>
       <li><b>The second range ends inside row group 5.</b> So this row group is in two ranges.</li>
-      <li><b>Partition 2 reads all of it</b>, also after the end of its range. A row group belongs to the range that holds its first byte. The end of the range does not matter.</li>
+      <li><b>Partition 2 reads all of it</b>, also after the end of its range. A row group belongs to the range
+        that holds its first byte. The end of the range does not matter.</li>
       <li><b>Each row group has exactly one reader.</b> The work is not equal: two partitions read three row
         groups, and the last one reads two.</li>
     </ol>
@@ -78,17 +79,17 @@
       <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/expr/src/table_source.rs">table_source.rs</a>.</p>
   </div>
 
-  <h2>Everything is a TableProvider: files, memory, streams</h2>
-  <p>The engine does not know about files. It uses an object with the interface <b>TableProvider</b>.
-    This object gives the columns of the table and an operator that scans it. There are providers for
-    files, memory and streams.</p>
+  <h2 id="providers">Everything is a TableProvider: files, memory, streams</h2>
+  <p>The engine does not know about files. It uses an object with the interface <b>TableProvider</b>. This
+    object gives the columns of the table and an operator that scans it. There are providers for files, memory
+    and streams.</p>
   <table>
     <tr><th>Provider</th><th>Reads</th></tr>
     <tr><td><b>ListingTable</b></td><td>files in one folder, or a single file</td></tr>
-    <tr><td><b>MemTable</b></td><td>record batches in memory</td></tr>
+    <tr><td><b>MemTable</b></td><td>record batches, groups of rows, in memory</td></tr>
     <tr><td><b>StreamingTable</b></td><td>streams that the program supplies. A
       stream does not have to end</td></tr>
-    <tr><td><b>ViewTable</b></td><td>a stored plan</td></tr>
+    <tr><td><b>ViewTable</b></td><td>the stored plan of a <a href="catalog.html">view</a></td></tr>
     <tr><td>your own</td><td>any data. See <a href="extensions.html">Extensions</a></td></tr>
   </table>
   <p class="mute">Source:
@@ -102,26 +103,25 @@
     <tr><td>Parquet</td><td>yes</td><td>yes</td><td>yes</td></tr>
     <tr><td>CSV</td><td>yes</td><td>yes</td><td>no</td></tr>
     <tr><td>JSON, one object per line</td><td>yes</td><td>yes</td><td>no</td></tr>
-    <tr><td>Arrow IPC</td><td>yes</td><td>yes</td><td>columns only</td></tr>
+    <tr><td>Arrow IPC, the form of Arrow for files</td><td>yes</td><td>yes</td><td>columns only</td></tr>
     <tr><td>Avro</td><td>yes</td><td>yes</td><td>no</td></tr>
   </table>
   <p class="mute">If you use the library, you can build it without some formats. Avro is off in the
     library by default. To read a JSON file that is one large array, set the option
     <code>format.newline_delimited</code> to <code>false</code>.</p>
 
-  <h2>Local disks and cloud stores</h2>
-  <p>The engine reads files through <b>object_store</b>, a Rust library with one interface for local
-    disks and cloud stores. The first part of an address selects the store: <code>s3://</code>,
+  <h2 id="stores">Local disks and cloud stores</h2>
+  <p>The engine reads files through <b>object_store</b>, a Rust library with one interface for local disks and
+    cloud stores. The first part of an address selects the store: <code>s3://</code>,
     <code>gs://</code> or <code>https://</code>. An address without this part is a file on the local
-    disk. <code>datafusion-cli</code> registers these stores itself. A program must register each remote
-    store with its session.</p>
+    disk. The command-line tool <code>datafusion-cli</code> registers these stores itself. A program must
+    register each remote store with its <a href="clients.html#session">session</a>.</p>
 
   <h2>Files with different columns</h2>
-  <p>The files of one table can have different columns. The scan reads each file with its own types. It
-    then casts the columns and adds the columns that the file does not have.
-    <a href="catalog.html">Catalog and types</a> has an example. The engine also rewrites the filter for
-    each file. If a file has no column <code>price</code>, the filter on <code>price</code> compares
-    with NULL.</p>
+  <p>The files of one table can have different columns. The scan reads each file with its own types. It then
+    casts the columns to the types of the table, and adds the columns that the file does not have.
+    <a href="catalog.html">Catalog and types</a> has an example. The engine also rewrites the filter for each
+    file. If a file has no column <code>price</code>, the filter on <code>price</code> compares with NULL.</p>
 </main>
 <script src="../assets/databases.js"></script>
 <script src="../assets/site.js"></script>

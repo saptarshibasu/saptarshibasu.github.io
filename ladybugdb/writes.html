@@ -25,7 +25,8 @@
       <li><b>A transaction inserts Eve.</b> The new row is in private memory. No other transaction can see
         it.</li>
       <li><b>The transaction commits.</b> The engine must now make the change safe.</li>
-      <li><b>The log and the table in memory have Eve.</b> The log is on the disk, so the change is safe. Other transactions can now see the row, in the table in memory. The data
+      <li><b>The log and the table in memory have Eve.</b> The log is on the disk, so the change is safe. Other
+        transactions can now see the row, in the table in memory. The data
         file did not change.</li>
       <li><b>A checkpoint runs.</b> It writes the row to the data file. Then the log is not necessary for Eve,
         and the checkpoint usually deletes it.</li>
@@ -52,14 +53,19 @@
   </div>
   <p>The transaction first writes a log record to a private log. The record goes to the shared log at
     commit. See <a
-    href="transactions.html#commit">Commit</a>. If you set a property to its current value, the engine writes nothing.</p>
+    href="transactions.html#commit">Commit</a>. If you set a property to its current value, the engine writes
+    nothing.</p>
 
   <h2>What you cannot change</h2>
-  <p>You cannot set a primary key, a partition key or a property in a <code>UNIQUE</code> constraint.
+  <p>You cannot set a primary key, a <a href="partitioning.html">partition key</a> or a property in a <a
+    href="indexes.html#unique"><code>UNIQUE</code> constraint</a>.
     Delete the node and insert it again. You cannot delete a node that still has relationships.
     <code>DETACH DELETE</code> deletes the node and its relationships, in both directions.</p>
 
   <h2 id="copy">Bulk load with <code>COPY</code>, and a risk of data loss</h2>
+  <p>The statement <code>COPY FROM</code> loads the rows of a <a href="data-sources.html">file</a> into a
+    table. This is a <b>bulk
+    load</b>, for example <code>COPY Person FROM 'person.csv'</code>.</p>
   <p>An insert of one row at a time needs private storage and a log record for each row. <code>COPY
     FROM</code> needs neither. It writes compressed pages directly to the data file.</p>
   <div class="card">
@@ -70,10 +76,13 @@
       <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/processor/operator/persistent/rel_batch_insert.cpp">rel_batch_insert.cpp</a>,
       <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/optimistic_allocator.cpp">optimistic_allocator.cpp</a>.</p>
   </div>
-  <p><b>Risk of data loss.</b> If <code>auto_checkpoint</code> is off, run <code>CHECKPOINT</code> after
+  <p><b>Risk of data loss.</b> Usually the commit of a load runs a checkpoint. If the setting <a
+    href="clients.html#private"><code>auto_checkpoint</code></a> is off, it does not. Then run the statement
+    <code>CHECKPOINT</code> after
     the load. Without it, a crash can lose the loaded rows, although the commit succeeded.</p>
   <p>If the load fails, its new pages are immediately free again, because nothing refers to them. With
-    <code>IGNORE_ERRORS</code>, the load skips bad rows and does not fail. <code>CALL show_warnings()
+    the option <code>(IGNORE_ERRORS=true)</code> at the end of the statement, the load skips bad rows and does
+    not fail. <code>CALL show_warnings()
     RETURN *</code> shows these rows in a list.</p>
 
   <h2 id="space">How the engine uses space again, and what a delete leaves</h2>
@@ -95,25 +104,33 @@
   <p>The type of the table decides what a checkpoint does with deleted rows:</p>
   <div class="card">
     <table><tr><th>Deleted</th><th>Result for the space</th></tr>
-      <tr><td>Some nodes of a node group</td><td>the rows stay, with a delete mark. The position of a
+      <tr><td>Some nodes of a <a href="storage.html">node group</a>, a part of a table with 131,072
+        rows</td><td>the rows stay, with a delete mark. The position of a
       node is its internal number, and relationships refer to it. For this reason, the other nodes
       cannot move</td></tr>
       <tr><td>Every node of a node group</td><td>the pages of the group become free</td></tr>
-      <tr><td>Relationships</td><td>when the checkpoint rewrites the region, it omits these
-      relationships. Their space becomes <a href="storage-csr.html">gaps</a> for new ones</td></tr>
+      <tr><td>Relationships</td><td>the checkpoint writes the part of the table with the changed
+        <a href="storage-csr.html">lists</a> again, without these
+      relationships. Their space is then free for new ones</td></tr>
       <tr><td>A whole table</td><td>all its pages become free</td></tr>
     </table>
   </div>
-  <p>There is no <code>VACUUM</code> statement. To make a database with many deleted nodes smaller,
-    export it and import it into a new file.</p>
+  <p>Some databases have a statement, often <code>VACUUM</code>, that makes the file smaller. LadybugDB has
+    none. To make a
+    database with many deleted nodes smaller, <a href="recovery.html#backup">export it</a> and import it into a new
+    file.</p>
 
   <h2 id="statistics">Statistics: what the planner knows about each table</h2>
-  <p>The planner estimates how many rows each step returns. It uses this information:</p>
+  <p>The <a href="query-planning.html">planner</a> selects the steps of a query. For this, it estimates how
+    many rows each step
+    returns. It uses this information:</p>
   <div class="card">
     <table><tr><th>Fact</th><th>Kept for</th><th>Updated</th></tr>
       <tr><td>Number of rows</td><td>each node table</td><td>on every insert and load</td></tr>
-      <tr><td>Number of different values, estimated by HyperLogLog (64 small
-      counters)</td><td>each column, except nested types</td><td>on every insert and
+      <tr><td>Number of different values. It is an estimate from 64 small counters (the method HyperLogLog), so
+        the engine does not
+      have to store the values</td><td>each column, except types that contain other values, such as
+      lists</td><td>on every insert and
       load</td></tr>
       <tr><td>Smallest and largest value</td><td>each number, date and timestamp column</td><td>on
       every insert and load</td></tr>
@@ -126,7 +143,8 @@
       <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/planner/join_order/cardinality_estimator.cpp">cardinality_estimator.cpp</a>.</p>
   </div>
   <p>Most of these values only increase. A delete does not decrease them. The last row is a cache.
-    <code>ANALYZE</code> fills it for one table or for all tables. If you do not run it, the first query
+    The statement <code>ANALYZE</code> fills it, for one table if you give a name, or for all tables. If you do
+    not run it, the first query
     that needs the numbers computes them. A load into a partitioned table does not update its column
     statistics.</p>
 </main>

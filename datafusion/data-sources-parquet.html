@@ -36,8 +36,9 @@
   </section>
 
   <h2>Why does it work this way?</h2>
-  <p>Other programs often write the files, so the engine cannot expect an index. But a Parquet file can hold these
-    values, and DataFusion writes them by default.</p>
+  <p>Parquet is a file format that stores each column separately. Other programs often write the files, so the
+    engine cannot expect an index. But a Parquet file can hold these values, and DataFusion writes them by
+    default.</p>
   <p>The test is cheap. Two comparisons can save the read of 100,000 rows. For the first filter, the engine read
     293 KB of a file of 8.8 MB.</p>
   <p><b>What you can do:</b> sort the data by the column that your filters use. Similar values are then in the
@@ -52,21 +53,21 @@
     <div class="row" id="preds"></div>
     <div id="funnel"></div>
     <p id="predText" aria-live="polite"></p>
-    <p class="mute">From <code>EXPLAIN ANALYZE</code>. This file has small row groups and bloom filters,
-      to show each step. By default, DataFusion does not write bloom filters.</p>
+    <p class="mute">From <code>EXPLAIN ANALYZE</code>, which runs a query and measures it. This file has small
+      row groups and bloom filters, to show each step. By default, DataFusion does not write bloom filters.</p>
   </div>
-  <p>A <b>bloom filter</b> is a small summary of the values in a row group. It can prove that a value is not
-    there. For this reason, the second query reads one group, although the smallest and largest values do not
-    help.</p>
+  <p id="bloom">A <b>bloom filter</b> is a small summary of the values in a row group. It can prove that a
+    value is not there. For this reason, the second query reads one group, although the smallest and largest
+    values do not help.</p>
 
   <h2>The exact test for one part</h2>
-  <p>The reader changes the filter into a test on the statistics. For <code>amount &gt; 20</code> the
-    test is:</p>
+  <p>The <b>statistics</b> of a part are its number of rows, its number of NULLs, and its smallest and largest
+    value. The reader changes the filter into a test on them. For <code>amount &gt; 20</code> the test is:</p>
   <pre>amount_null_count != row_count AND amount_max &gt; 20</pre>
   <p>If the test is false, no row can match, and the reader skips the part. If it is true, there can be
     a match. Source: <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/pruning/src/pruning_predicate.rs">pruning_predicate.rs</a>.</p>
 
-  <h2>The parts of a large file</h2>
+  <h2 id="parts">The parts of a large file</h2>
   <p>A larger file has many <b>row groups</b>, one after another. By default DataFusion writes up to 1,048,576
     rows with all columns to each. The part of one column in a row group is a <b>column chunk</b>. A column
     chunk consists of <b>pages</b>.</p>
@@ -76,7 +77,8 @@
             class="box">k: 5 pages</span></div></div>
         <div class="tree"><b>row group 2</b><span>rows 100,001 to 200,000</span></div>
         <div class="tree"><b>&hellip;</b></div>
-        <div class="tree"><b>page index, bloom filters</b><span>optional</span></div>
+        <div class="tree"><b>page index, bloom filters</b><span>optional. The page index has the position,
+          smallest and largest value of each page</span></div>
         <div class="tree"><b>footer</b><span>the position of each part, and the minimum and maximum of
           each column chunk</span></div>
       </div>

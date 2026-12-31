@@ -27,7 +27,9 @@
         tables.</li>
       <li><b>The parser checks the grammar</b> and makes a <b>syntax tree</b>. The tree shows which word is a
         column, a table or a number. The parser does not check that <code>City</code> is a column.</li>
-      <li><b>The planner gets the table from the catalog</b>, the list of all tables. The query says <code>City</code>. A name without double quotes becomes lower case, so this is the column <code>city</code>.</li>
+      <li><b>The planner gets the table from the catalog</b>, the list of all tables. The query says
+        <code>City</code>. A name without double quotes becomes lower case, so this is the column
+        <code>city</code>.</li>
       <li><b>The planner made the logical plan.</b> It found the table and both columns, and gave the number a
         type. The last line of the plan runs first.</li>
     </ol>
@@ -53,52 +55,54 @@
     with more than about 50 nested levels (<code>recursion_limit</code>). This limit prevents a stack
     overflow.</p>
 
-  <h2>What each kind of name becomes: columns, views, WITH, functions</h2>
-  <p>The planner, <b>SqlToRel</b>, visits each node of the syntax tree. For each query level it knows
-    the columns of the tables in <code>FROM</code>. It searches for each name in these columns.</p>
+  <h2 id="names">What each kind of name becomes: columns, views, WITH, functions</h2>
+  <p>The planner, <b>SqlToRel</b>, visits each node of the syntax tree. For each query level it knows the
+    columns of the tables in <code>FROM</code>. It searches for each name in these columns.</p>
   <table>
     <tr><th>Written</th><th>Becomes</th></tr>
     <tr><td><code>City</code></td><td><code>orders.city</code>. Names without double quotes become lower
       case</td></tr>
     <tr><td><code>"City"</code></td><td>stays <code>City</code>, which is a different column</td></tr>
     <tr><td><code>*</code></td><td>all columns of the tables in <code>FROM</code></td></tr>
-    <tr><td>a view</td><td>the stored plan of the view, with an alias</td></tr>
-    <tr><td>a <code>WITH</code> name</td><td>a copy of its plan at each use. With <code>AS
-      MATERIALIZED</code> it is one shared result. This is a syntax error in the default dialect, but it
-      works in the <code>postgres</code> dialect</td></tr>
+    <tr><td>a <a href="catalog.html">view</a>, a table that a query defines</td><td>the stored plan of the
+      view, with the name of the view</td></tr>
+    <tr><td>a <code>WITH</code> name</td><td>a copy of its plan at each use. With <code>AS MATERIALIZED</code>
+      it is one shared result. This is a syntax error by default, but it works in the <code>postgres</code>
+      <a href="#dialects">dialect</a></td></tr>
     <tr><td><code>WITH RECURSIVE</code></td><td>a loop. See
       <a href="query-execution.html#recursive">Recursive queries</a></td></tr>
-    <tr><td>a function</td><td>the function object from the session. See
+    <tr><td>a function</td><td>the function object from the <a href="clients.html#session">session</a>. See
       <a href="functions.html">Functions</a></td></tr>
   </table>
   <p class="mute">Source:
     <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/sql/src/planner.rs">planner.rs</a>,
     <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/sql/src/utils.rs">utils.rs</a>.</p>
 
-  <h2>Two parsers, and the SQL dialects</h2>
-  <p><b>sqlparser</b>, a separate Rust library, parses standard SQL. Its authors wrote it without a
-    grammar file. The <b>DFParser</b> of DataFusion calls this library. It checks the first words and
-    parses a few statements itself.</p>
+  <h2 id="dialects">Two parsers, and the SQL dialects</h2>
+  <p><b>sqlparser</b>, a separate Rust library, parses standard SQL. Its authors wrote it without a grammar
+    file. The <b>DFParser</b> of DataFusion calls this library. It checks the first words and parses a few
+    statements itself.</p>
   <div class="file main"><b>DFParser</b>
     <div class="tree"><b>own statements</b><span>CREATE EXTERNAL TABLE, CREATE EXTERNAL CATALOG, COPY,
       EXPLAIN, RESET</span></div>
     <div class="tree"><b>sqlparser</b><span>all other statements</span></div></div>
-  <p>sqlparser knows many <b>dialects</b>, and accepts more than DataFusion can run. For example, it
-    accepts <code>BEGIN</code> and <code>ALTER TABLE</code>, but the next step refuses them. The
-    message is, for example, <code>Unsupported SQL statement: BEGIN</code>. To change
-    the dialect, set <code>datafusion.sql_parser.dialect</code>. The default is <code>generic</code>.</p>
+  <p>A <b>dialect</b> is the form of SQL that one database accepts. sqlparser knows many of them, and accepts
+    more than DataFusion can run. For example, it accepts <code>BEGIN</code> and <code>ALTER TABLE</code>, but
+    the next step refuses them. The message is, for example, <code>Unsupported SQL statement: BEGIN</code>. To
+    change the dialect, set <code>datafusion.sql_parser.dialect</code>. The default is <code>generic</code>.</p>
   <p class="mute">Source: <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/sql/src/parser.rs">parser.rs</a>. The syntax tree in the figure is a
     short version.</p>
 
   <h2>Types come after names</h2>
-  <p>The planner does not add casts. The analyzer rule <b>TypeCoercion</b> adds them in the first step
-    of <a href="query-planning.html">planning</a>. In this way, plans from the DataFrame API get the
-    same casts.</p>
+  <p>A <b>cast</b> changes a value to another type. The planner does not add casts. The rule
+    <b>TypeCoercion</b> adds them in the first step of <a href="query-planning.html">planning</a>. In this way,
+    plans from the DataFrame API get the same casts.</p>
 <pre>before   amount &gt; Int64(20)
 after    CAST(amount AS Int64) &gt; Int64(20)
 later    amount &gt; Int32(20)</pre>
-  <p>The optimizer makes the last line. It moves the cast from the column to the constant, so there is
-    no cast for each row. The engine can also compare this filter with file statistics.</p>
+  <p>The optimizer makes the last line. It moves the cast from the column to the constant, so there is no cast
+    for each row. The engine can also use this filter to <a href="data-sources-parquet.html">skip parts of a
+    file</a>.</p>
   <p class="mute">Source:
     <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/optimizer/src/analyzer/type_coercion.rs">type_coercion.rs</a>.</p>
 </main>

@@ -24,9 +24,10 @@
 GROUP BY city;</pre>
   <section class="figure" id="figure" aria-label="Interactive figure: eight orders in two streams">
     <ol class="steps">
-      <li><b>The scan reads the file in one stream.</b> Here a batch has two orders, so there are four
-        batches.</li>
-      <li><b>Each batch goes to the next stream.</b> After the last stream comes the first. The name of this method is <b>round robin</b>. It is
+      <li><b>The scan, the operator that reads the file, returns one stream.</b> Rows move in groups, the
+        <b>batches</b>. Here a batch has two orders, so there are four batches.</li>
+      <li><b>Each batch goes to the next stream.</b> After the last stream comes the first. The name of this
+        method is <b>round robin</b>. It is
         cheap, because the engine copies no rows.</li>
       <li><b>Each stream adds its own orders.</b> Two threads can do this at the same time. But both streams now
         have a sum for Berlin. The result must have one total.</li>
@@ -45,6 +46,8 @@ GROUP BY city;</pre>
   <p>By default there are as many streams as your computer has CPU cores.</p>
 
   <h2>The real plan of the figure, and what the engine measured</h2>
+  <p>Read the <a href="query-journey.html">plan</a> from the last line to the first. <code>Partial</code> is
+    the first sum of each stream, and <code>FinalPartitioned</code> is the second.</p>
   <pre>AggregateExec: mode=FinalPartitioned           output_rows=3
   RepartitionExec: Hash([city], 2)             output_rows=6
   AggregateExec: mode=Partial                output_rows=6
@@ -76,18 +79,19 @@ GROUP BY city;</pre>
   </div>
 
   <h2>How the engine decides that rows must move</h2>
-  <p>The optimizer rule <b>EnsureRequirements</b> checks what each operator needs. The final step of a
-    group by needs all rows of a key in one stream. If the input does not have this property, the rule
-    adds a <code>RepartitionExec</code>, which divides the rows by hash.</p>
+  <p>An <a href="query-planning.html#stages">optimizer rule</a> changes a plan before it runs. The rule
+    <b>EnsureRequirements</b> checks what each operator needs. The final step of a group by needs all rows of a
+    key in one stream. If the input does not have this property, the rule adds a <code>RepartitionExec</code>,
+    which divides the rows by hash.</p>
   <p>Source: <a href="https://github.com/apache/datafusion/tree/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-optimizer/src/ensure_requirements">ensure_requirements</a>. The hash uses a constant start value, so
     equal values go to the same stream on both sides of a join.</p>
 
-  <h2>Inside a repartition: tasks, queues and one gate</h2>
-  <p>Each input has a task that reads batches and computes the hash of each row. The task then puts
-    smaller batches in the queues, one queue for each output.</p>
+  <h2 id="repartition">Inside a repartition: tasks, queues and one gate</h2>
+  <p>Each input has a <a href="processes.html">task</a> that reads batches and computes the hash of each row.
+    The task then puts smaller batches in the queues, one queue for each output.</p>
   <p>All queues share one <b>gate</b>. The gate closes when no queue is empty, and opens when a queue is
     empty. This limits the memory, and a slow output cannot block the other outputs permanently.</p>
-  <p>If there is not enough memory, the engine writes batches in the queues to disk. Source:
+  <p>If there is not enough memory, the engine <a href="memory.html">writes batches in the queues to disk</a>. Source:
     <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/repartition/mod.rs">repartition/mod.rs</a>,
     <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/repartition/distributor_channels.rs">distributor_channels.rs</a>.</p>
 

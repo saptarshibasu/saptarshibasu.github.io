@@ -85,6 +85,10 @@ const DATABASES = [
     ],
     // a long topic can be split into parts, shown below the topic in the menu. The first entry is the topic itself
     parts: {
+      'clients.html': [
+        ['clients.html', 'Connections and sessions'],
+        ['clients-queries.html', 'Queries and results']
+      ],
       'storage.html': [
         ['storage.html', 'Files and layout'],
         ['storage-csr.html', 'Relationships (CSR)'],

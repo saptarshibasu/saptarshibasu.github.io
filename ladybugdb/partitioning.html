@@ -28,7 +28,8 @@
       <li><b>This filter names one time.</b> One time belongs to one day, so the engine reads one
         partition.</li>
       <li><b>This filter names a start time.</b> It is in the middle of the morning of 22 November.</li>
-      <li><b>The engine reads two partitions</b>, 22 and 23 November. Both have times after the start time, and 19 November ends before it. In the partition of
+      <li><b>The engine reads two partitions</b>, 22 and 23 November. Both have times after the start time, and
+        19 November ends before it. In the partition of
         22 November, the filter must still check every row.</li>
       <li><b>This filter names a time before all three days.</b> No partition can match, so the engine reads
         nothing.</li>
@@ -89,9 +90,12 @@
     cannot hold a match.</p>
   <p class="mute">Source:
       <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/optimizer/partition_pruning.cpp">partition_pruning.cpp</a>.</p>
-  <p>For HASH and LIST tables, pruning works only with <code>=</code>. The value must be a constant or a
-    parameter, with exactly the type of the partition key. Check the result with <code>EXPLAIN</code>:
-    the scan lists the partitions that it reads.</p>
+  <p>For HASH and LIST tables, pruning works only with <code>=</code>. The value must be a constant or a <a
+    href="clients-queries.html#prepared">parameter</a>, with exactly the type of the partition key. To check
+    the result, write <a
+    href="query-planning.html#explain"><code>EXPLAIN</code></a> before the query. It shows the plan, and the
+    step that reads the table
+    lists its partitions.</p>
 
   <h2>What you can change in a partitioned table</h2>
   <p>Rows never move from one partition to another. The engine does not balance the partitions.</p>
@@ -104,7 +108,8 @@
       <tr><td>Drop one partition, for example an old day</td><td>no. You can drop only the whole table</td></tr>
       <tr><td>Add, remove or rename a property</td><td>no. You can change only the name of the table and
         its comment</td></tr>
-      <tr><td><code>CREATE INDEX</code> or <code>UNIQUE</code></td><td>no. Each partition has its own
+      <tr><td>Add an <a href="indexes.html">index</a> with <code>CREATE INDEX</code>, or a <a
+        href="indexes.html#unique"><code>UNIQUE</code> constraint</a></td><td>no. Each partition has its own
         primary key index, so a key is unique only in its partition</td></tr>
       <tr><td>Relationships</td><td>with HASH and LIST, they connect to each partition that exists at
         that time. With days, you name one partition</td></tr>

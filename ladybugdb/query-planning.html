@@ -17,7 +17,9 @@
   <h1>How does the planner choose the cheapest plan?</h1>
 </header>
 <main>
-  <p>One query can have many plans that give the same result. The planner estimates the work of each plan as a
+  <p>A <a href="query-journey.html">plan</a> is the list of steps that find the result. One query can have many
+    plans that give the same
+    result. The planner estimates the work of each plan as a
     number, the <b>cost</b>. It uses the plan with the lowest cost.</p>
 
   <section class="figure" id="figure" aria-label="Interactive figure: the cost of two plans for one join">
@@ -29,7 +31,8 @@
         same.</li>
       <li><b>The planner compares the work.</b> A row that goes into the table counts 2. A row that searches the
         table counts 1.</li>
-      <li><b>Plan 1 costs 100, and plan 2 costs 170.</b> The planner uses plan 1, which builds the table from the smaller side. Only 10 rows go into this table, so only 10 rows count 2.</li>
+      <li><b>Plan 1 costs 100, and plan 2 costs 170.</b> The planner uses plan 1, which builds the table from
+        the smaller side. Only 10 rows go into this table, so only 10 rows count 2.</li>
       <li><b>Now change the numbers of rows.</b> The query stays the same, but the cheapest plan can be a
         different one.</li>
     </ol>
@@ -51,27 +54,40 @@
     <p id="dpText"></p>
   </div>
   <p>For groups of up to 7 pieces, the planner tries every split. For larger groups, it only adds one
-    piece to a smaller group. The planner keeps several plans for each group, because plans with
-    different factorization are not equal. It uses the plan with the lowest cost.</p>
+    piece to a smaller group. The planner keeps several plans for each group, because their results can have
+    different forms. One plan can give single rows,
+    and another can keep the neighbors as <a href="query-execution.html#factorization">lists</a>. In the end,
+    it uses the complete
+    plan with the lowest cost.</p>
 
   <h2>The full cost of a hash join, and the cost of other operators</h2>
-  <p>The hash join cost is <code>input costs + probe rows + output rows + 2 &times; build keys</code>.
-    In the figure, the inputs cost 0 and each row has a different key. The figure omits the output rows,
-    because their number is about the same for both sides. The probe rows are the rows that search the
-    table.</p>
-  <p>Other operators have their own costs. An extend (index nested loop join) costs <code>input cost +
-    input rows + output rows</code>. A start with few rows, such as a primary key lookup, makes a chain of extends cheap.</p>
-  <p>If few rows need the properties of a node, the planner can read each node directly by its internal ID. <code>EXPLAIN</code> shows this step as <code>QUERY_PRIMARY_KEY_LOOKUP</code>. For more rows it uses a hash join.</p>
-  <p>Row counts are estimates. For an ID join the estimate is <code>probe rows &times;
-    build keys / number of nodes</code>.</p>
+  <p>The hash join cost is <code>input costs + probe rows + output rows + 2 &times; build keys</code>. The
+    <b>build keys</b> are the
+    different keys of the side that goes into the table. The <b>probe rows</b> are the rows that search the table.</p>
+  <p>In the figure, the inputs cost 0 and each row has a different key. The figure omits the output rows,
+    because their number is about the same for both sides.</p>
+  <p>Other operators have their own costs. An <b>extend</b> reads the <a href="storage-csr.html">list of
+    neighbors</a> of each node that it gets. It costs <code>input
+    cost + input rows + output rows</code>. If the first step gives few rows, a chain of extends is cheap. An
+    example is a search for
+    one node with its <a href="indexes.html">primary key</a>.</p>
+  <p>If few rows need the properties of a node, the planner can read each node directly by its internal ID.
+    This ID contains
+    the position of the row. <a href="#explain"><code>EXPLAIN</code></a> shows this step as
+    <code>QUERY_PRIMARY_KEY_LOOKUP</code>. For more rows it uses a hash
+    join.</p>
+  <p>Row counts are estimates from the <a href="writes.html#statistics">statistics</a> of the tables. For a
+    join on the ID of a node,
+    the estimate is <code>probe rows &times; build keys / number of nodes</code>.</p>
   <p class="mute">Source:
     <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/planner/join_order/cost_model.cpp">cost_model.cpp</a>.</p>
 
   <h2 id="intersect">How the engine finds triangles: worst-case optimal joins</h2>
   <p>Take a cycle such as <code>(a)-[e]-&gt;(b)-[e2]-&gt;(c)</code> with <code>(a)-[e3]-&gt;(c)</code>.
     A join of two relationships at a time first builds every path from a to c. It then removes most of
-    these paths. With 10,000 relationships there can be 25 million such paths, but never more than 1
-    million triangles.</p>
+    these paths. For example, 5,000 relationships lead to one node b, and 5,000 leave it. Then there are 5,000
+    &times; 5,000 = 25 million such paths.
+    But 10,000 relationships can never form more than 1 million triangles.</p>
   <p>A <b>worst-case optimal join</b> (WCOJ) does not build these paths. It adds one node at a time and
     uses all relationships that lead to this node together. Its work stays near the size of the largest
     possible result. LadybugDB does this with an operator with the name <b>intersect</b>:</p>
@@ -105,9 +121,11 @@
         7 pieces. A triangle has 6</td></tr>
       <tr><td>When is it not possible?</td><td>when the new node is already part of the match. An
         example is a pattern with relationships in both directions between a and b</td></tr>
-      <tr><td>How can I see it or force it?</td><td><code>EXPLAIN</code> shows <code>INTERSECT</code>. In
-        a hint, write <code>MULTI_JOIN</code>: <code>HINT (((a JOIN e) JOIN b) MULTI_JOIN e2
-        MULTI_JOIN e3) JOIN c</code></td></tr>
+      <tr><td>How can I see it or force it?</td><td><a href="#explain"><code>EXPLAIN</code></a> shows
+        <code>INTERSECT</code>. To force it, write a <b>hint</b> after the
+        <code>MATCH</code> pattern. A hint gives the order of the joins, and <code>MULTI_JOIN</code> asks for
+          this operator:
+        <code>HINT (((a JOIN e) JOIN b) MULTI_JOIN e2 MULTI_JOIN e3) JOIN c</code></td></tr>
     </table>
     <p class="mute">Source:
       <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/planner/join_order/cost_model.cpp">cost_model.cpp</a>,
@@ -130,11 +148,16 @@
       href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/optimizer/optimizer.cpp">optimizer.cpp</a>.</p>
   </div>
 
-  <h2>How to see a plan and disable the rules, and what does not exist: views</h2>
-  <p><code>CALL enable_plan_optimizer=false</code> disables all rules except the few that a plan needs
-    to run. To see a plan, put <code>EXPLAIN</code> before the query. <code>PROFILE</code> also runs the
-    query and shows the time of each step.</p>
-  <p>LadybugDB has no views and no materialized views (stored query results).</p>
+  <h2 id="explain">How to see a plan and disable the rules, and what does not exist: views</h2>
+  <p>To see a plan, put <code>EXPLAIN</code> before the query. It shows the plan and does not run the query.
+    <code>PROFILE</code> before
+    the query also runs it, and shows the time of each step.</p>
+  <p>The <a href="clients.html#private">setting</a> <code>CALL enable_plan_optimizer=false</code> disables all
+    rules except the few that
+    a plan needs to run.</p>
+  <p>A <b>view</b> is a query that the database stores with a name, so that other queries can use it as a
+    table. LadybugDB has no
+    views. It also has no materialized views, which store the result of the query.</p>
 </main>
 <script src="../assets/databases.js"></script>
 <script src="../assets/site.js"></script>

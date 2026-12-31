@@ -26,3 +26,14 @@ Error: Parser exception: Failed parse the statement. Do you forget to load the e
 
 > CREATE ROLE r;
 Error: Parser exception: Failed parse the statement. Do you forget to load the extension?
+
+# a time limit stops one query, and the connection can run the next one
+> CALL timeout=200;
+> UNWIND range(1, 100000) AS a UNWIND range(1, 100000) AS b RETURN sum(a * b % 7);
+> RETURN 'next query' AS answer;
+> CALL current_setting('timeout') RETURN *;
+Error: Interrupted.
+answer
+next query
+timeout
+200

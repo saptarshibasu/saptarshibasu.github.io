@@ -37,10 +37,29 @@ labels, buttons, and text in scripts. The footer and `disclaimer.html` are fixed
 - Name the part that acts: the engine, the planner, the scan, a thread, the program. Use the
   passive only for a state ("the file is closed") or if the source does not show what acts.
 - A table cell can be a phrase without a full stop. The other rules still apply to it.
-- A new name can be necessary for a technical term. Explain it at its first use.
 - Use American spelling, as most source code does.
 - A rewrite must not change a fact. Compare each "only", "never", "all", "can" and number with the
   old sentence. If they are different, read the source again.
+
+## Introduce it before you use it
+
+The reader knows programming and SQL. They do not know this database, and they cannot see its code. A sentence can be
+correct, short and simple, and still not clear to them. Two rules:
+
+1. **Use nothing that the page has not introduced**: a term, statement, setting, object or number. At its first use on
+   the page, do one of these:
+   - If a page of this site explains it, link to that section. Open the section first, to see that it does.
+   - If not, explain it there in one to three sentences.
+2. **Answer the next question of the reader in the same place.** Who does this? Which one exactly? How do I do it? Is it
+   one of them or both? What changes for me?
+
+Both rules also apply to labels, table cells, steps of a figure, and text that a click shows.
+
+| Not clear | What is missing | Clear |
+|---|---|---|
+| The program opened a second database with `ATTACH`. The version number does not show all changes there | What are `ATTACH` and the version number? | Link `ATTACH` to its section. Before this sentence, say what the version number counts |
+| `interrupt()` sets a flag. A timeout does the same | Who calls it, if the thread waits? Which flag, which timeout? | Name the thread, the value and the part that reads it. Give the setting, its unit and one real statement |
+| Data: a file on disk, or in memory | One of them, or both? | Say which one applies, and what decides it |
 
 ## Text that looks generated
 
@@ -60,5 +79,5 @@ Run `python tools/prose.py <id>/<page.html>`. Correct each finding. A "look" lin
 decide with the rules. The git hook refuses a commit with findings. If a technical term causes a
 finding, add the term to `TERMS` in `tools/prose.py`.
 
-The script cannot find synonyms, two meanings of one word, or more than three nouns together. Read
+The script cannot find a thing that is used before its introduction, synonyms, two meanings of one word, or more than three nouns together. Read
 the page with `python tools/prose.py --text <id>/<page.html>` and check these yourself.

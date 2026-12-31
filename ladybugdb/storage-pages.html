@@ -29,7 +29,8 @@
         <b>segment</b> that needs more than 64 pages. So this group has two.</li>
       <li><b>Look at the first segment.</b> In memory, each id has 8 bytes, so a page of 4 KB has space
         for 512.</li>
-      <li><b>The file uses only the bits that the values need.</b> The largest id here needs 17 bits, so each id gets 17 bits. So one page
+      <li><b>The file uses only the bits that the values need.</b> The largest id here needs 17 bits, so each
+        id gets 17 bits. So one page
         holds 1,927 ids, and the segment has 64 pages, not 238.</li>
       <li><b>You want the id in row 100,000.</b> 100,000 ÷ 1,927 is 51, remainder 1,723. The engine reads only
         the page that is 51 pages after the start.</li>
@@ -43,10 +44,14 @@
     can choose a good method for each part.</p>
   <p><b>No search in the pages.</b> Pages hold only values. The start page and the method are in the
     <a href="storage-metadata.html">metadata</a>, so the engine needs no list of the pages.</p>
-  <p><b>Equal values need no page.</b> If all values of a segment are equal, the metadata holds the value one time.</p>
+  <p><b>Equal values need no page.</b> If all values of a segment are equal, the metadata holds the value one
+    time.</p>
 
   <h2>Where the numbers in the figure come from</h2>
-  <p>They are the result of a query on a real table with this column. Page 1 is the start page of the first
+  <p>They are the result of a query on a real table with this column. The function <code>storage_info</code>
+    returns one row for
+    each segment of a table. <b>Bit-packing</b> is the method that stores each value with only the bits that it
+    needs, here 17. Page 1 is the start page of the first
     segment, and page 65 of the second.</p>
   <pre>CALL storage_info('Item') WHERE node_group_id = 0
   RETURN column_name, num_values, start_page_idx, num_pages,
@@ -61,8 +66,9 @@ id,9472,65,5,INTEGER_BITPACKING[14]</pre>
     <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/table/column_reader_writer.cpp">column_reader_writer.cpp</a>.</p>
 
   <h2>From table to page: every level, for nodes and relationships</h2>
-  <p>Table &rarr; node groups &rarr; column chunks &rarr; compressed segments &rarr; pages. Choose a
-    table type, then choose each level.</p>
+  <p>Table &rarr; node groups &rarr; column chunks &rarr; compressed segments &rarr; pages. A <b>column
+    chunk</b> is the part of
+    one column in one node group. Choose a table type, then choose each level.</p>
   <div class="card">
     <div class="row" id="kinds" style="margin-bottom:8px"></div>
     <div class="row" id="levels"></div>
@@ -81,9 +87,11 @@ id,9472,65,5,INTEGER_BITPACKING[14]</pre>
     <div class="run"><b>page 41</b><div class="cells"><div class="cell">value
       512</div><div class="cell dim">&hellip;</div><div class="cell hi">value 1000<small>slot
       488</small></div><div class="cell dim">&hellip;</div></div></div>
-    <p>Value 1000: 1000 ÷ 512 = 1 page after the start, slot 488. Compressed pages hold more values. ALP
-      (for decimals) adds pages at the end for values that it could not convert. Page 0, catalog,
-      metadata and index pages have their own formats.</p>
+    <p>Value 1000: 1000 ÷ 512 = 1 page after the start, slot 488. Compressed pages hold more values.
+      <a href="#compression">ALP</a>, a method for numbers with a fraction, adds pages at the end for values that it
+      could not convert. Page 0, <a href="catalog.html">catalog</a>,
+      <a href="storage-metadata.html">metadata</a> and <a
+      href="indexes.html">index</a> pages have their own formats.</p>
   </div>
 
   <h2>Page 0: the database header, byte by byte</h2>
@@ -100,16 +108,19 @@ id,9472,65,5,INTEGER_BITPACKING[14]</pre>
         metadata</td></tr><tr><td><code>24&ndash;27</code></td><td><b>metadata page
       count</b></td><td>the number of pages of the
         metadata</td></tr><tr><td><code>28&ndash;43</code></td><td><b>database ID</b></td><td>shows that
-        the WAL and shadow files belong to this database</td></tr><tr><td><code>44</code></td><td><b>header
+        the <a href="recovery.html">log and the shadow file</a> belong to this
+        database</td></tr><tr><td><code>44</code></td><td><b>header
       format</b></td><td>the layout of this
         header</td></tr><tr><td><code>45&ndash;48</code></td><td><b>pages in data file</b></td><td>the
       size of the file, in pages</td></tr><tr><td><code>49&ndash;4095</code></td><td><b>not used by
       the header</b></td><td></td></tr></table>
-    <p class="mute">These byte positions are for normal builds. A special debug build adds extra text.
+    <p class="mute">These byte positions are for normal builds. A debug build, which developers use to find
+      errors, can write the
+      name of each field too.
       Source: <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/database_header.cpp">database_header.cpp</a>.</p>
   </div>
 
-  <h2>Compression methods and data types</h2>
+  <h2 id="compression">Compression methods and data types</h2>
   <p>The data type and the values of a segment decide its method. Choose a method to see its result and
     its data types.</p>
   <div class="card">
@@ -120,8 +131,9 @@ id,9472,65,5,INTEGER_BITPACKING[14]</pre>
     <p id="methodText"></p>
     <table class="matrix" id="matrix"></table>
     <p class="mute">The engine divides strings, lists and structs into parts, and each part uses the
-      methods of its own type. NULL flags use the same methods as BOOL. Character bytes never use
-      bit-packing. If every byte is the same, they use constant compression. Source:
+      methods of its own type. A NULL flag says for each row if it has no value. The flags use the same
+      methods as BOOL. The bytes of the characters never use bit-packing. If every byte is the same, they use
+      the method Constant. Source:
       <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/table/column_chunk_metadata.cpp">column_chunk_metadata.cpp</a> and <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/table/column_chunk_data.cpp">column_chunk_data.cpp</a>.</p>
   </div>
 

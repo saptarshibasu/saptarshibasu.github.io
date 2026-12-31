@@ -28,7 +28,8 @@
         row 4.</li>
       <li><b>You insert key 3.</b> It goes into slot 3. Now 6 of 8 places are in use, more than 70%, and the
         index needs one more slot. The slots split in a fixed order.</li>
-      <li><b>Slot 0 splits, because it is the next in order.</b> It is not important which slot is full. The engine divides its keys by 8. For 12 and
+      <li><b>Slot 0 splits, because it is the next in order.</b> It is not important which slot is full. The
+        engine divides its keys by 8. For 12 and
         20 the remainder is 4, so both go to the new slot 4. No other key moves.</li>
       <li><b>You search for key 20.</b> 20 ÷ 4 has the remainder 0, but slot 0 is split. So the engine divides
         by 8 and reads slot 4. The next split is at slot 1.</li>
@@ -65,11 +66,13 @@
     <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/include/storage/index/hash_index_utils.h">hash_index_utils.h</a>.</p>
 
   <h2>The hash index on disk</h2>
-  <p>Its pages are in the same data file as the table. The metadata records the first header page. For
-    string keys it also records the overflow page.</p>
+  <p>Its pages are in the same data file as the table. The <a href="storage-metadata.html">metadata</a>, the
+    list of where everything is, records the first header page. For
+    string keys it also records the first overflow page.</p>
   <div class="card">
-    <div class="tree"><b>2 header pages</b>: one small header for each of the 256 sub-indexes
-      (level, next slot to split, number of entries)</div>
+    <div class="tree"><b>2 header pages</b>: one small header for each of the 256 sub-indexes. It holds the
+      number of entries, the next slot to split, and the
+      level, a number that increases each time that all slots have split</div>
     <div class="tree"><b>directory</b>: the pages that hold each slot array</div>
     <div class="tree"><b>512 slot arrays</b>: two for each sub-index
       <div class="tree"><b>primary slots</b>: the hash of a key selects one</div>

@@ -24,7 +24,8 @@
     <ol class="steps">
       <li>This table is in a file on your disk, <code>orders.parquet</code>. It has eight orders. You give
         the engine the name of the file.</li>
-      <li><b>What is the total of the orders above 20 in each city?</b> The SQL query asks for this. <code>GROUP BY city</code> makes one row from all orders of a city.</li>
+      <li><b>What is the total of the orders above 20 in each city?</b> The SQL query asks for this.
+        <code>GROUP BY city</code> makes one row from all orders of a city.</li>
       <li><b>The result has three rows, one for each city.</b> The engine used the marked orders. It did not
         read the column <code>order_id</code>, because the query does not need it.</li>
     </ol>
@@ -48,16 +49,18 @@
     <tr><th>What it is</th><td>A query engine that other systems use as a part. It has no server and no
       storage of its own</td></tr>
     <tr><th>Data model</th><td>Tables of typed columns, held in memory as Apache Arrow</td></tr>
-    <tr><th>Query language</th><td>SQL, or the DataFrame API from Rust code</td></tr>
+    <tr><th>Query language</th><td>SQL, or the <a href="clients.html">DataFrame API</a>, which builds a query
+      with function calls in Rust</td></tr>
     <tr><th>Runs as</th><td>A library inside your program, or the command-line tool
       <code>datafusion-cli</code></td></tr>
     <tr><th>Written in</th><td>Rust</td></tr>
     <tr><th>Reads and writes</th><td>Parquet, CSV, JSON and Arrow files. Avro is an optional feature</td></tr>
-    <tr><th>Execution</th><td>Columnar and parallel. Each partition gives one stream of batches</td></tr>
-    <tr><th>Transactions</th><td>None, and no recovery log. The system around DataFusion must supply
-      them</td></tr>
-    <tr><th>Indexes</th><td>None of its own. It uses the statistics and Bloom filters inside
-      Parquet files</td></tr>
+    <tr><th>Execution</th><td>Columnar and parallel. The engine divides the rows into
+      <a href="partitioning.html">streams</a>, and threads work on them at the same time</td></tr>
+    <tr><th>Transactions</th><td>None, and no log to repair data after a crash. The system around DataFusion
+      must supply them</td></tr>
+    <tr><th>Indexes</th><td>None of its own. It uses the smallest and largest values and the
+      <a href="data-sources-parquet.html#bloom">Bloom filters</a> inside Parquet files</td></tr>
     <tr><th>License</th><td>Apache License 2.0</td></tr>
   </table>
   <p class="mute">Source: <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/README.md">README.md</a>, <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/core/Cargo.toml">Cargo.toml</a>, <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/core/src/lib.rs">lib.rs</a>.</p>
@@ -68,14 +71,14 @@
   <table>
     <tr><th>Need</th><th>Who does it</th></tr>
     <tr><td>Parse, plan, optimize and run a query</td><td>DataFusion</td></tr>
-    <tr><td>Read files on disk or in an object store</td><td>DataFusion, through the
-      <code>object_store</code> library</td></tr>
-    <tr><td>Remember tables after the program ends</td><td>The application. The built-in catalog is
-      only in memory</td></tr>
+    <tr><td>Read files on disk or in an object store, such as S3</td><td>DataFusion, through the
+      <a href="data-sources.html#stores"><code>object_store</code> library</a></td></tr>
+    <tr><td>Remember tables after the program ends</td><td>The application. The built-in
+      <a href="catalog.html">catalog</a>, the list of all tables, is only in memory</td></tr>
     <tr><td>Network protocol, users and permissions</td><td>The application</td></tr>
     <tr><td>Transactions, logging and recovery</td><td>The application or its table format</td></tr>
-    <tr><td>Run one query on several machines</td><td>Separate projects, such as Ballista. It can send a
-      plan because DataFusion can write a plan as bytes</td></tr>
+    <tr><td>Run one query on several machines</td><td>Separate projects, such as Ballista. It can send a plan
+      because DataFusion can <a href="extensions.html#bytes">write a plan as bytes</a></td></tr>
   </table>
 
   <h2>How the engine computes the result in the figure</h2>

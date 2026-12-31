@@ -27,8 +27,8 @@ fig.show(0);
 /* storage levels */
 const levels = [
   ['Node table', ['group 0', 'group 1', 'group 2'], 'By default a node group has 2^17 = 131,072 rows.'],
-  ['Node group', ['name chunk', 'age chunk'], 'There is one column chunk for each column, because storage is columnar.'],
-  ['Column chunk', ['segment 0', 'segment 1'], 'A chunk consists of segments. Each segment has its own compression metadata.'],
+  ['Node group', ['name chunk', 'age chunk'], 'There is one column chunk for each column, because the engine stores each column separately.'],
+  ['Column chunk', ['segment 0', 'segment 1'], 'A chunk consists of segments. The metadata records the compression method of each segment.'],
   ['Segment', [], 'A segment holds values from one column chunk. It can have several parts: the values, their NULL flags and, for strings, indexes, offsets and character bytes. Each part has its own continuous range of pages (4 KB by default). The metadata records its start page and page count. A segment can have many pages, so a new write of the segment can write many pages.']
 ];
 const segmentRuns = [
@@ -67,7 +67,7 @@ const methods = [
 const typeRows = [ // [type, indexes of the methods it can use]
   ['BOOL', [0, 2]],
   ['INT8–INT128, UINT8–UINT64', [0, 1, 5]],
-  ['SERIAL, DATE, TIMESTAMP, DECIMAL, UUID, internal ID', [0, 1, 5]],
+  ['SERIAL, DATE, TIMESTAMP, DECIMAL, UUID, ID of a node or relationship', [0, 1, 5]],
   ['FLOAT, DOUBLE', [0, 3, 5]],
   ['INTERVAL, UINT128', [5]],
   ['STRING, BLOB, JSON: values', [4]],

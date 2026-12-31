@@ -28,7 +28,8 @@ region 1: Carol [Alice, Dan]  Dan [Alice]  (free)</pre></noscript>
         <b>free slot</b>.</li>
       <li><b>Carol now follows Bob.</b> Region 1 has a free slot. The list of Dan moves one place to the
         right, and the list of Carol grows. Region 0 does not change.</li>
-      <li><b>Now Dan wants to follow Carol.</b> Region 1 is full. Region 0 still has a free slot, but this is not enough. The whole row would be 100% full, and its limit is 80%.</li>
+      <li><b>Now Dan wants to follow Carol.</b> Region 1 is full. Region 0 still has a free slot, but this is
+        not enough. The whole row would be 100% full, and its limit is 80%.</li>
       <li><b>The engine writes the whole row again and makes it longer.</b> Both regions get new free
         slots. In this small example no list has to move, but the engine writes all of them.</li>
     </ol>
@@ -74,7 +75,10 @@ region 1: Carol [Alice, Dan]  Dan [Alice]  (free)</pre></noscript>
     writes all of it again.</p>
 
   <h2>When a bulk load leaves no free slots</h2>
-  <p>A bulk load leaves free slots only if it fills an empty node group outside a manual transaction. It
+  <p>A bulk load with <a href="writes.html#copy"><code>COPY FROM</code></a> leaves free slots only in some
+    cases. The node group
+    must be empty before the load, and you did not start a transaction yourself with <code>BEGIN
+    TRANSACTION</code>. The load
     then fills each region to about 80%. Free slots are always at the end of a region, also in the last
     region.</p>
 
@@ -105,8 +109,9 @@ neighbors = [1, 2, 3,  2,  0, 3,  0]</pre>
 
   <h2>What a checkpoint writes to the file</h2>
   <p>A node group has no file of its own. The groups of all tables share the data file of the database.
-    Partitions and named graphs have their own files, see <a href="storage.html">Files and
-    pages</a>.</p>
+    Only <a href="partitioning.html">partitions</a> and the <a href="clients.html#private">graphs</a> that you
+    make with
+    <code>CREATE GRAPH</code> have their own files.</p>
   <table>
     <thead><tr><th>Part of the file</th><th>Carol follows Bob</th><th>Dan follows Carol</th></tr></thead>
     <tbody>
@@ -116,12 +121,14 @@ neighbors = [1, 2, 3,  2,  0, 3,  0]</pre>
       <tr><td>Other groups</td><td>&ndash;</td><td>&ndash;</td></tr>
     </tbody>
   </table>
-  <p>A region is a set of rows in every relationship column: neighbor, relationship ID and
-    properties.</p>
+  <p>A region is a set of rows in every relationship column: the neighbor, the number of the relationship (its ID) and
+    the properties.</p>
   <p><b>A checkpoint can write more than that.</b> The engine stores each column in <b>segments</b> of up
     to 256 KB, and one segment can cover many regions. Sometimes the engine cannot change a segment on its
-    pages. The new values can be too many or not fit the compression, or an open read can still need the
-    old pages. In these cases the whole segment goes to new pages.</p>
+    pages. The new values can be too many, or can need more bits than the
+    <a href="storage-pages.html">compression</a> of
+    the segment uses. An open read can also still need the old pages. In these cases the whole segment goes to
+    new pages.</p>
 
   <h2>Source files for this page</h2>
   <ul>

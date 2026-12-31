@@ -24,7 +24,8 @@ in `assets/theme.js`.
 - **Panels are white and raised** on the soft background of the page, and a table is a panel too.
 - **Small and few controls.** No counts of pages or sections, no reading times, no quizzes, no list that repeats the menu.
 - **The breadcrumb has the levels and the names of the menu**, and nothing else.
-- **A figure does not move** from step to step: the text has the height of its longest step.
+- **A figure does not move** from step to step: the text and the picture have the height of their tallest step.
+- **A click in a figure never scrolls the page**, also if the figure is higher than the window.
 - **The menu does not move** after a click. It scrolls only if the item of the page is not in view.
 - **The front page is simple**: a large title without a panel, one sentence, and the databases with version, commit
   and date. The grid is the default, and the browser keeps the view that the reader chooses. It must still work with many

@@ -46,27 +46,32 @@ WHERE amount &gt; 20 LIMIT 2;</pre>
   <h2>Which operators must wait?</h2>
   <p>Some operators need all their input before they can return a row. A sort is one of them: the smallest
     value can be in the last row.</p>
+  <p>A <a href="query-execution-joins.html">hash join</a> holds one table in memory, the <b>build side</b>. It
+    then reads the other table, the <b>probe side</b>. A <b>window function</b> computes a value for a row from
+    several rows, its <b>frame</b>. These rows are in one group, the partition of the window.</p>
   <table>
     <tr><th>Gives rows immediately</th><th>Needs all input first</th></tr>
     <tr><td>scan, filter, projection, limit</td><td>sort, final step of a group by</td></tr>
     <tr><td>hash join, for the probe side</td><td>hash join, for the build side</td></tr>
-    <tr><td>window functions, if the input has the correct order and the frame ends at the current row</td>
-      <td>window functions whose frame reaches the end of the partition</td></tr>
+    <tr><td>window function, if the input has the correct order and the frame ends at the current row</td>
+      <td>window function, if the frame reaches the end of the partition</td></tr>
   </table>
 
   <h2>The real plan of the figure, and what the engine measured</h2>
-  <p>In the real plan the limit is a part of the filter operator, <code>FilterExec</code>. The scan operator
-    has the name <code>DataSourceExec</code>. This is a run with one stream and a batch size of 3:</p>
+  <p>In the real plan the limit is a part of the filter operator, <code>FilterExec</code>, with the name
+    <code>fetch</code>. The scan operator has the name <code>DataSourceExec</code>. This is a run with one
+    stream and a batch size of 3:</p>
   <pre>FilterExec: amount &gt; 20, fetch=2     output_rows=2
   DataSourceExec: orders.parquet      output_rows=3</pre>
   <p>The program gets a <b>stream</b> from an operator. Each request to the stream gives the next batch. An
-    operator can give one stream for each of its partitions. Source:
+    operator can give one stream for each of its <a href="partitioning.html">partitions</a>. Source:
     <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/execution_plan.rs">execution_plan.rs</a>, <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/filter.rs">filter.rs</a>.</p>
 
   <h2>When the scan reads more than the query needs</h2>
   <p>With several streams, an operator between the scan and the filter divides the batches. Its task reads
-    batches before the other operators ask for them. With 4 streams, a test of the same query returned all eight orders
-    from the scan. <a href="partitioning.html">The next lesson</a> shows these streams.</p>
+    batches before the other operators ask for them. With 4 streams, a test of the same query returned all
+    eight orders from the scan. <a href="partitioning.html#repartition">Inside a repartition</a> explains this
+    task.</p>
 
   <h2>Operators that need much memory</h2>
   <p>Operators that need all input hold data in memory. <a href="memory.html">Memory and
@@ -90,9 +95,9 @@ SELECT sum(n) FROM r;   -- 15</pre>
   <p><code>EXPLAIN ANALYZE</code> runs the query and prints what each operator did.</p>
   <pre>FilterExec: amount &gt; 20
   output_rows=5  elapsed_compute=168.70&micro;s  selectivity=62.5% (5/8)</pre>
-  <p>A time is the sum over all partitions, so it can be larger than the time that you waited. Start
-    with the operator that has the largest <code>elapsed_compute</code>. Then check
-    <code>spill_count</code>.</p>
+  <p>A time is the sum over all partitions, so it can be larger than the time that you waited. Start with the
+    operator that has the largest <code>elapsed_compute</code>. Then check <code>spill_count</code>, which says
+    how often the operator <a href="memory.html">wrote its data to the disk</a>.</p>
 </main>
 <script src="../assets/databases.js"></script>
 <script src="../assets/site.js"></script>

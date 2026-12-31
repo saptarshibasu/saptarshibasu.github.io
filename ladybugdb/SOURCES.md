@@ -186,14 +186,23 @@ A summary: see the pages it links to.
 - `src/c_api`
 - `src/include/main/client_config.h`
 - `src/include/main/connection.h`
+- `src/include/main/database.h`
 - `src/main/client_context.cpp`
 - `src/main/connection.cpp`
+- `src/main/db_config.cpp`
 - `src/main/database_manager.cpp`
+- `src/main/settings.cpp`
+- `tools`
+
+## clients-queries.html
+
+- `src/common/task_system/task_scheduler.cpp`
+- `src/include/main/client_context.h`
+- `src/main/client_context.cpp`
 - `src/main/prepared_statement.cpp`
 - `src/main/query_result/arrow_query_result.cpp`
 - `src/main/query_result/materialized_query_result.cpp`
-- `src/main/settings.cpp`
-- `tools`
+- `src/processor/operator/physical_operator.cpp`
 
 ## processes.html
 
@@ -268,6 +277,7 @@ A summary: see the pages it links to.
 - `src/processor/operator/persistent/reader/npy/npy_reader.cpp`
 - `src/processor/operator/persistent/reader/parquet/parquet_reader.cpp`
 - `src/storage/table/foreign_rel_table.cpp`
+- `src/main/database_manager.cpp`
 
 ## extensions.html
 

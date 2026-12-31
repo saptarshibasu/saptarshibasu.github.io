@@ -30,7 +30,8 @@
       <li><b>You load the extension.</b> The database opens the file and starts it. The extension registers its
         functions, and all connections can use them.</li>
       <li><b>Your program closes the database and opens it again.</b> Now <code>fts</code> is not loaded.</li>
-      <li><b>You load it again.</b> The file is still on the disk, so you do not install it again. A database starts without the extension each time that you open it.</li>
+      <li><b>You load it again.</b> The file is still on the disk, so you do not install it again. A database
+        starts without the extension each time that you open it.</li>
     </ol>
   </section>
 
@@ -47,13 +48,13 @@
     <table><tr><th>It can add</th><th>Example</th></tr>
       <tr><td>Functions and types</td><td><code>json</code>: <code>to_json</code>,
         <code>json_extract</code></td></tr>
-      <tr><td>Types of index</td><td><code>fts</code>: full text search. <code>vector</code>:
-        nearest neighbors</td></tr>
+      <tr><td>Types of index</td><td><code>fts</code>: full text search, which finds texts by their words.
+        <code>vector</code>: finds the lists of numbers that are nearest to a given one</td></tr>
       <tr><td>File systems</td><td><code>httpfs</code>: <code>https://</code> and
         <code>s3://</code> paths</td></tr>
-      <tr><td>Types of database for <code>ATTACH</code></td><td><code>duckdb</code>,
-        <code>postgres</code>, <code>sqlite</code></td></tr>
-      <tr><td>Settings</td><td>keys for object storage</td></tr>
+      <tr><td>Types of database for <a href="data-sources.html#attach"><code>ATTACH</code></a>, which opens a
+        second database</td><td><code>duckdb</code>, <code>postgres</code>, <code>sqlite</code></td></tr>
+      <tr><td><a href="clients.html#private">Settings</a></td><td>keys for object stores such as S3</td></tr>
       <tr><td>Statements</td><td>an extension can add code to every step, from the syntax tree to the
         operators</td></tr>
     </table>
@@ -64,8 +65,10 @@
   </div>
 
   <h2>The four hooks for a new statement</h2>
-  <p>A new statement needs four hooks, one for each step of the <a
-    href="query-journey.html">query journey</a>:</p>
+  <p>A <b>hook</b> is a place where the engine calls code of the extension. A new statement needs four hooks,
+    one for each of these steps of the <a href="query-journey.html">query journey</a>. The transformer makes
+    objects from the text, and the binder finds the names. The planner makes the plan, and the mapper selects
+    the code that runs it.</p>
   <div class="card">
     <div class="stages"><span class="box">transformer</span><span class="mute">&rarr;</span><span
       class="box">binder</span><span class="mute">&rarr;</span><span
@@ -86,7 +89,8 @@
       <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/extension/extension_installer.cpp">extension_installer.cpp</a>,
       <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/extension/extension_manager.cpp">extension_manager.cpp</a>.</p>
   </div>
-  <p>There is one folder for each extension version and platform:</p>
+  <p>There is one folder for each extension version and platform. The
+    <a href="clients.html#private">setting</a> <code>home_directory</code> gives the first part of the path:</p>
   <pre>{home_directory}/.lbdb/extension/{version}/{platform}/{name}/lib{name}.lbug_extension</pre>
   <p>The <b>extension version</b> is a separate number. For LadybugDB 0.25.0 it is 0.24.0. It changes
     only when old extensions no longer work. If you call a function of a known extension that is not
@@ -113,9 +117,10 @@
   </div>
 
   <h2>A complete storage engine as an extension</h2>
-  <p>An extension can also supply its own database, with its own catalog, transactions and tables. The
-    core still runs the queries. One transaction can read from many databases, but it can change only
-    one of them. The reason is that two databases cannot commit in one step.</p>
+  <p>An extension can also supply its own database, with its own <a href="catalog.html">list of tables</a>,
+    <a href="transactions.html">transactions</a> and storage. The core still runs the queries. One transaction
+    can read from many databases, but it can change only one of them. The reason is that two databases cannot
+    commit in one step.</p>
   <p>How to write one: <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/docs/writable_storage_extensions.md">writable storage
     extensions</a>.</p>
 

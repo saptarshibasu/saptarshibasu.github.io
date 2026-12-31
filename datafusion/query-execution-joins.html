@@ -29,8 +29,10 @@
         read an order.</li>
       <li><b>It makes the hash table.</b> For each city, the table has the number of the first shop. If a city
         has more shops, each shop has the number of the next one.</li>
-      <li><b>Now the orders arrive.</b> The first one is from Berlin. The join searches the hash table for this city.</li>
-      <li><b>The join reads two shops for this order.</b> The hash table leads to row 0, the first shop in Berlin. Row 0 leads to row 2, the second one. Each match gives one
+      <li><b>Now the orders arrive.</b> The first one is from Berlin. The join searches the hash table for this
+        city.</li>
+      <li><b>The join reads two shops for this order.</b> The hash table leads to row 0, the first shop in
+        Berlin. Row 0 leads to row 2, the second one. Each match gives one
         row of the result.</li>
     </ol>
   </section>
@@ -39,7 +41,8 @@
   <p><b>The join does not compare each order with each shop.</b> A
     <button class="term" data-means="Hash: a number that the engine computes from a value. Equal values have equal hashes.">hash</button>
     of the city leads directly to the first shop.</p>
-  <p><b>The table must be complete before the first search.</b> Without a shop that arrives late, an order would lose a
+  <p><b>The table must be complete before the first search.</b> Without a shop that arrives late, an order
+    would lose a
     match. The complete build side must also <a href="memory.html">fit in memory</a>.</p>
   <p><b>For this reason, the smaller table is the better build side.</b> The planner
     <a href="query-planning.html">chooses it</a> if it knows the sizes.</p>
@@ -62,8 +65,8 @@
   <p>The figure is simplified. It shows one order at a time, but the join searches for a whole batch.</p>
 
   <h2>One table for all threads, or one for each partition</h2>
-  <p>A <b>partition</b> is a part of the rows that has its own stream. The side that the join does not hold in
-    memory is the <b>probe side</b>.</p>
+  <p>A <a href="partitioning.html">partition</a> is a part of the rows that has its own stream. The side that
+    the join does not hold in memory is the <b>probe side</b>.</p>
   <div class="two">
     <div class="file main"><b>CollectLeft</b><span>one table for all partitions of the probe side. The
       planner chooses this mode if a side is under 4 MB. If it does not know the size, the limit is
@@ -73,6 +76,8 @@
   </div>
 
   <h2 id="dynamic">Dynamic filters: how a join helps the scan to skip data</h2>
+  <p>The <b>scan</b> is the operator that reads the file. A Parquet file consists of
+    <a href="data-sources-parquet.html">row groups</a>, blocks of rows that the scan can skip.</p>
   <p>When the build side of a join is complete, the join knows its keys. It sends them to the scan of
     the other side as a new filter. The scan can then skip data that it has not read. This join has two
     keys on one side, and a file of 1 million rows on the other side.</p>
@@ -98,10 +103,11 @@
     <tr><th>Operator</th><th>How</th></tr>
     <tr><td>HashJoinExec</td><td>puts one side in a hash table, then searches it for each row of the
       other side</td></tr>
-    <tr><td>SortMergeJoinExec</td><td>reads two sorted inputs in parallel</td></tr>
+    <tr><td>SortMergeJoinExec</td><td>reads two sorted inputs together, in the order of the key</td></tr>
     <tr><td>NestedLoopJoinExec</td><td>tests every pair of rows, in batches</td></tr>
     <tr><td>CrossJoinExec</td><td>returns every pair</td></tr>
-    <tr><td>SymmetricHashJoinExec</td><td>a hash table for each side, for inputs that never end</td></tr>
+    <tr><td>SymmetricHashJoinExec</td><td>a hash table for each side, for
+      <a href="data-sources.html#providers">streams that never end</a></td></tr>
     <tr><td>AsOfJoinExec</td><td>finds the nearest right row for each left row, such as the last price
       before a sale. Both inputs are in order. The right input is in memory</td></tr>
     <tr><td>PiecewiseMergeJoinExec</td><td>one comparison such as <code>a.x &lt; b.y</code>, with sorted

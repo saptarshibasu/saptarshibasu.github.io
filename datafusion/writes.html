@@ -25,7 +25,8 @@
       <li><b>The table <code>orders</code> is a folder with one file.</b> The file has the orders 1 to 8. If
         there are more files, their rows also belong to the table.</li>
       <li><b>You insert order 9.</b> The file has only eight orders, and there is space on the disk.</li>
-      <li><b>The engine writes a new file.</b> File 1 does not change, because the engine never changes a file that is there. The new file has only one order.</li>
+      <li><b>The engine writes a new file.</b> File 1 does not change, because the engine never changes a file
+        that is there. The new file has only one order.</li>
       <li><b>You insert order 10.</b> The engine writes one more file. Many small inserts make many small
         files.</li>
       <li><b>A query reads all files of the folder.</b> It finds ten orders. No command joins the small files
@@ -52,7 +53,7 @@
   </table>
   <p class="mute">Your own table can support all of them. Source:
     <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/session/src/table.rs">session/table.rs</a>, <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/catalog-listing/src/table.rs">catalog-listing/table.rs</a>.</p>
-  <p>Table formats such as Delta Lake and Iceberg are separate projects that supply such tables.</p>
+  <p>Separate projects supply such tables, for example for the table formats Delta Lake and Iceberg.</p>
 
   <h2>Which files a statement makes, with their real names</h2>
   <p><code>INSERT INTO</code> a folder and <code>COPY &hellip; TO</code> use the same code. An insert
@@ -68,23 +69,25 @@
     class="box">one stream</span><span class="mute">&rarr;</span><span
     class="box hi">demuxer</span><span class="mute">&rarr;</span><span class="box">one writer per
     file</span><span class="mute">&rarr;</span><span class="box">object store</span></div>
-  <p>The <b>demuxer</b> chooses the file for each batch during the query. Without partitions it opens
-    up to 4 files and gives a batch to each file, one after another. It starts a new file when a file
-    has 50 million rows or about 4 GB. A query that returns one batch makes one file.</p>
+  <p>A batch is a group of rows. The <b>demuxer</b> chooses the file for each batch during the query. Without
+    <a href="partitioning.html#folders-as-partitions">folders as partitions</a>, it opens up to 4 files and
+    gives a batch to each file, one after another. It starts a new file when a file has 50 million rows or
+    about 4 GB. A query that returns one batch makes one file.</p>
   <p class="mute">Source:
     <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/datasource/src/write/demux.rs">demux.rs</a>.</p>
 
   <h2>Defaults for one Parquet file</h2>
+  <p><a href="data-sources-parquet.html#parts">The parts of a large file</a> explains row groups and pages.</p>
   <table>
     <tr><th>Default</th><th>Value</th></tr>
     <tr><td>Rows in a row group</td><td>1,048,576</td></tr>
-    <tr><td>Compression</td><td>zstd, level 3, for tables and <code>COPY</code></td></tr>
+    <tr><td>Compression</td><td>the method zstd, level 3, for tables and <code>COPY</code></td></tr>
     <tr><td>Statistics</td><td>minimum, maximum and number of NULLs for each page</td></tr>
-    <tr><td>Bloom filters</td><td>off</td></tr>
+    <tr><td><a href="data-sources-parquet.html#bloom">Bloom filters</a></td><td>off</td></tr>
     <tr><td>Parallel work</td><td>the engine compresses the columns of a row group in parallel, and
       writes them in order</td></tr>
   </table>
-  <p class="mute">See <a href="data-sources-parquet.html">Parquet</a> for the layout. Source:
+  <p class="mute">Source:
     <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/common/src/config.rs">config.rs</a>,
     <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/datasource-parquet/src/sink.rs">sink.rs</a>.</p>
 
@@ -103,10 +106,10 @@
     <div><b>Before</b><div id="before"></div></div>
     <div><b>After</b><div id="after"></div></div>
   </div>
-  <p>The engine locks one partition, makes its new batches, and continues with the next partition. A
-    query that already holds the old batches still reads them. Another query can read one partition
-    after the change and the next partition before it. <code>INSERT</code> adds batches at the end.
-    <code>EXPLAIN DELETE</code> changes nothing.</p>
+  <p>A table in memory has several lists of batches, its partitions. The engine locks one partition, makes its
+    new batches, and continues with the next partition. A query that already holds the old batches still reads
+    them. Another query can read one partition after the change and the next partition before it.
+    <code>INSERT</code> adds batches at the end. <code>EXPLAIN DELETE</code> changes nothing.</p>
   <p class="mute">Source:
     <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/catalog/src/memory/table.rs">memory/table.rs</a>.</p>
 
@@ -114,15 +117,16 @@
   <p>No command joins small files or removes old ones. To join files, use <code>COPY</code> to write the
     table to a new folder, and then use that folder.</p>
 
-  <h2>Statistics come from the files</h2>
-  <p>There is no <code>ANALYZE</code> command that stores statistics. The engine reads them from the
-    files.</p>
+  <h2 id="statistics">Statistics come from the files</h2>
+  <p>Statistics are facts about the data, such as the number of rows. There is no <code>ANALYZE</code> command
+    that stores them. The engine reads them from the files.</p>
   <table>
     <tr><th>Statistic</th><th>From</th><th>Used by</th></tr>
-    <tr><td>Rows, size</td><td>Parquet footer. For CSV and JSON the engine does not know
-      them</td><td>the choice of the build side of a join</td></tr>
-    <tr><td>Minimum, maximum, NULLs</td><td>Parquet footer</td><td>data skipping, and
-      <code>max(amount)</code> and <code>count(*)</code> without a read of the rows</td></tr>
+    <tr><td>Rows, size</td><td>the <a href="data-sources-parquet.html#parts">footer</a> of a Parquet file. For
+      CSV and JSON the engine does not know them</td><td>the choice of the
+      <a href="query-planning.html#join-order">table that a join holds in memory</a></td></tr>
+    <tr><td>Minimum, maximum, NULLs</td><td>Parquet footer</td><td><a href="data-sources-parquet.html">data
+      skipping</a>, and <code>max(amount)</code> and <code>count(*)</code> without a read of the rows</td></tr>
   </table>
 </main>
 <script src="../assets/databases.js"></script>

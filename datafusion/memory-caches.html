@@ -28,7 +28,8 @@
       <li><b>The same query runs again.</b> The engine uses the stored list and the stored footers. It reads the
         rows from the files again.</li>
       <li><b>Another program adds the file <code>c.parquet</code> to the folder.</b> The same query runs again.</li>
-      <li><b>The query misses the new file.</b> The engine uses its stored list and does not notice the change. The new file is not in this list.</li>
+      <li><b>The query misses the new file.</b> The engine uses its stored list and does not notice the change.
+        The new file is not in this list.</li>
       <li><b>You insert a row into the table.</b> This adds the file <code>d.parquet</code> and removes the
         stored list. The next query lists the folder again and finds all files.</li>
     </ol>
@@ -47,14 +48,15 @@
     <tr><th>Cache</th><th>Limit</th><th>When an entry becomes old</th></tr>
     <tr><td>File metadata, such as Parquet footers</td><td>50 MB</td><td>the size or time of the file
       changes</td></tr>
-    <tr><td>File statistics</td><td>20 MB</td><td>the size or time of the file changes</td></tr>
+    <tr><td>File statistics, such as the number of rows and the smallest and largest values</td><td>20
+      MB</td><td>the size or time of the file changes</td></tr>
     <tr><td>Lists of files in folders</td><td>1 MB</td><td>the engine does not notice a change</td></tr>
   </table>
   <p>A full cache removes the entry with the oldest last use. <code>INSERT</code> into the table and
     <code>DROP TABLE</code> remove the stored list.</p>
   <p>For a table that is a folder, the size and the time of each file come from the stored list. Thus, if
     another program replaces a file, the engine also uses the old footer until it lists the folder again.</p>
-  <p class="mute">In <code>datafusion-cli</code>, <code>SELECT * FROM
+  <p class="mute">In the command-line tool <code>datafusion-cli</code>, <code>SELECT * FROM
     metadata_cache()</code> shows the first cache. Source:
     <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/execution/src/cache/cache_manager.rs">cache_manager.rs</a>,
     <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/datasource/src/url.rs">url.rs</a>,

@@ -85,9 +85,9 @@
     <tr><td><code>EXPLAIN</code></td><td>the final physical plan. The command-line tool draws it as a
       tree</td></tr>
     <tr><td><code>EXPLAIN VERBOSE</code></td><td>the plan after every rule that changed it, and the
-      statistics</td></tr>
-    <tr><td><code>EXPLAIN ANALYZE</code></td><td>runs the query and adds rows, time and spilled bytes
-      for each operator</td></tr>
+      <a href="writes.html#statistics">statistics</a>, such as the number of rows</td></tr>
+    <tr><td><code>EXPLAIN ANALYZE</code></td><td>runs the query. It adds the rows, the time and the bytes
+      <a href="memory.html">written to disk</a> for each operator</td></tr>
   </table>
   <p>The plans in the figure are real output of this version, with 4 partitions and shorter lines. A
     <b>partition</b> is a part of the rows that has its own stream.</p>
@@ -105,15 +105,16 @@
   <h2>How the last three steps use partitions</h2>
   <p>The Plan step makes two operators for the sum: <code>Partial</code> and
     <code>FinalPartitioned</code>. The Improve step checks partitions and order. It adds the operators that
-    move rows, sorts each partition separately, and merges the partitions at the end. All streams run on a
-    thread pool of the Tokio library. See <a href="partitioning.html">how threads share one
-    query</a>.</p>
+      move rows, sorts each partition separately, and merges the partitions at the end.
+      <a href="processes.html">Tokio</a>, a library that shares threads, runs all streams. See
+      <a href="partitioning.html">how threads share one query</a>.</p>
 
   <h2>When your program asks for the results</h2>
   <p><code>ctx.sql(...)</code> stops after the Bind step and returns a <b>DataFrame</b>. A DataFrame holds the
-    logical plan and the state of the session. The other steps run when the program asks for the results.
-    It requests batches of rows from the top operator, and each operator requests batches from the operator
-    below it. See <a href="query-execution.html">how rows move through a plan</a>.</p>
+    logical plan and a copy of the <a href="clients.html">session</a>, the object with the tables and settings.
+    The other steps run when the program asks for the results. It requests batches of rows from the top
+    operator, and each operator requests batches from the operator below it. See
+    <a href="query-execution.html">how rows move through a plan</a>.</p>
   <p>A statement that defines an object, such as <code>CREATE TABLE</code>, is an exception. It runs
     immediately.</p>
 </main>

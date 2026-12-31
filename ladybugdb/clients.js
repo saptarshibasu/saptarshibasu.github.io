@@ -3,7 +3,7 @@ const calls = ['// the program starts', 'Database database("people.lbdb")', 'Con
   'auto result = connection.query("MATCH (a:Person)-[:Follows]->(b:Person) WHERE a.name = \'Alice\' RETURN b.name")'];
 calls.push(calls[3], 'auto row = result->getNext()');
 const objects = [['Your program', 'runs', 'runs', 0], ['Database', 'not open', 'one open file', 1],
-  ['Connection', 'not open', 'one session', 2]];
+  ['Connection', 'not open', 'ready for queries', 2]];
 const rows = ['Bob', 'Carol', 'Dan'];
 const fig = steps($('figure'), {
   names: ['Next: open the database', 'Next: open a connection', 'Next: run a query', 'Next: the call returns', 'Next: read a row'],
@@ -29,14 +29,3 @@ const resultName = el('p', {className: 'label'}, fig.picture);
 const result = el('div', {className: 'cells'}, fig.picture);
 fig.picture.style.minHeight = '290px';
 fig.show(0);
-
-
-/* prepared statements */
-const prep = [
-  ['No change: same parameter types', 'The engine uses the stored physical plan again. It does not parse, bind, plan or map the statement.'],
-  ['A parameter has a different type', 'The engine binds and plans the statement again for the new types, and stores the new plan.'],
-  ['The schema of a table changed', 'Every catalog change increases a version number. The stored plan has an older number, so the engine plans the statement again.'],
-  ['The statement has a parameter in SKIP or LIMIT', 'The number is a part of the plan, so the engine plans the statement again for every run.'],
-  ['The statement uses an attached database', 'The other database can change without the knowledge of this one, so the engine plans the statement again for every run.']
-];
-choices($('prep'), prep.map(p => p[0]), i => { $('prepText').textContent = prep[i][1]; });

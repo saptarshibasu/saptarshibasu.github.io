@@ -24,13 +24,16 @@
   <section class="figure" id="figure" aria-label="Interactive figure: a program with one session and one query">
     <ol class="steps">
       <li><b>The program makes a session.</b> The session has settings, but no tables yet. One setting is
-        <code>batch_size</code>, the usual number of rows in one batch.</li>
+        <code>batch_size</code>, the usual number of rows in one <b>batch</b>. A batch is a group of rows that
+        the engine processes together.</li>
       <li><b>The program adds a table.</b> The session now knows that the name <code>orders</code> means
         this file.</li>
-      <li><b>The program makes a query.</b> It gets a <b>DataFrame</b>, here <code>df1</code>: a plan and
-        its own copy of the session. The query does not run yet.</li>
-      <li><b>The program changes a setting of the session.</b> The <code>batch_size</code> was 8192 and is now 1024.</li>
-      <li><b>The query keeps the settings from the time when the program made it.</b> So <code>df1</code> still uses 8192, and the next query uses 1024.</li>
+      <li><b>The program makes a query.</b> It gets a <b>DataFrame</b>, here <code>df1</code>: a
+        <a href="query-journey.html">plan</a> and its own copy of the session. The query does not run yet.</li>
+      <li><b>The program changes a setting of the session.</b> The <code>batch_size</code> was 8192 and is now
+        1024.</li>
+      <li><b>The query keeps the settings from the time when the program made it.</b> So <code>df1</code> still
+        uses 8192, and the next query uses 1024.</li>
       <li><b>The program asks for the result.</b> Now the query runs, inside the program. It returns all
         rows in memory, in batches.</li>
     </ol>
@@ -46,13 +49,13 @@
   <p>An application uses a <b>SessionContext</b> where other databases use a connection.</p>
   <table>
     <tr><th>Client</th><th>How it reaches the engine</th></tr>
-    <tr><td>Rust program</td><td>calls <code>SessionContext</code> directly, with SQL or the DataFrame
-      API</td></tr>
+    <tr><td>Rust program</td><td>calls <code>SessionContext</code> directly, with SQL or with the methods of a
+      DataFrame, such as <code>filter</code></td></tr>
     <tr><td><code>datafusion-cli</code></td><td>a small program around one
       <code>SessionContext</code></td></tr>
     <tr><td>Python, Java</td><td>separate projects that wrap the library</td></tr>
-    <tr><td>Programs on other machines</td><td>no support. The application must add a server, for
-      example one with the Arrow Flight protocol</td></tr>
+    <tr><td>Programs on other machines</td><td>no support. The application must add a server, for example one
+      with Arrow Flight, a protocol that sends batches over a network</td></tr>
   </table>
   <p>A complete Rust example:</p>
 <pre>let ctx = SessionContext::new();
@@ -76,17 +79,19 @@ let batches = df.collect().await?;</pre>
     <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/core/src/execution/context/mod.rs">context/mod.rs</a>,
     <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/core/src/execution/session_state.rs">session_state.rs</a>.</p>
 
-  <h2>What a session holds</h2>
+  <h2 id="session">What a session holds</h2>
   <table>
     <tr><th>In the session state</th><th>Examples</th></tr>
     <tr><td>Settings</td><td><code>datafusion.execution.batch_size</code></td></tr>
     <tr><td>Catalogs</td><td>the tables that exist. See <a href="catalog.html">how a name becomes a
       table</a></td></tr>
-    <tr><td>Functions</td><td>built-in and your own</td></tr>
-    <tr><td>Rules and planners</td><td>analyzer, optimizers, query planner</td></tr>
-    <tr><td>Prepared statements</td><td>name and plan</td></tr>
-    <tr><td>Link to the runtime</td><td>memory limit, temporary files, caches and object stores.
-      Several sessions can share one runtime</td></tr>
+    <tr><td>Functions</td><td>built-in and your own. See <a href="functions.html">Functions</a></td></tr>
+    <tr><td>Rules and planners</td><td>the parts that <a href="query-planning.html">make and improve a
+      plan</a></td></tr>
+    <tr><td><a href="#prepared">Prepared statements</a></td><td>name and plan</td></tr>
+    <tr><td>Link to the <b>runtime</b>, an object with shared resources</td><td><a href="memory.html">memory
+      limit</a>, temporary files, <a href="memory-caches.html">caches</a>, and
+      <a href="data-sources.html#stores">stores of files</a>. Several sessions can share one runtime</td></tr>
   </table>
 
   <h2>Three ways to change a setting</h2>
@@ -103,8 +108,8 @@ let batches = df.collect().await?;</pre>
     <tr><th>Call</th><th>What you get</th></tr>
     <tr><td><code>execute_stream</code></td><td>one stream of record batches. The engine computes each
       batch on request, so the full result does not have to fit in memory</td></tr>
-    <tr><td><code>execute_stream_partitioned</code></td><td>one stream for each partition. The program
-      can read them in parallel</td></tr>
+    <tr><td><code>execute_stream_partitioned</code></td><td>one stream for each
+      <a href="partitioning.html">partition</a>, a part of the rows. The program can read them in parallel</td></tr>
     <tr><td><code>collect</code></td><td>all batches together, in memory. The memory limit does not
       count them</td></tr>
     <tr><td><code>write_parquet</code>, <code>write_csv</code>, <code>write_json</code></td>
@@ -114,13 +119,14 @@ let batches = df.collect().await?;</pre>
   <p class="mute">Source:
     <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/core/src/dataframe/mod.rs">dataframe/mod.rs</a>.</p>
 
-  <h2>Prepared statements: one plan for different values</h2>
+  <h2 id="prepared">Prepared statements: one plan for different values</h2>
 <pre>PREPARE big(INT) AS SELECT city FROM orders WHERE amount &gt; $1;
 EXECUTE big(35);        -- Berlin, Paris
 DEALLOCATE big;</pre>
-  <p><code>PREPARE</code> runs the logical optimizer and stores the logical plan. <code>EXECUTE</code>
-    puts the values into the plan. The engine makes a new physical plan for each <code>EXECUTE</code>.
-    The statement belongs to the session and ends with it.</p>
+  <p>A <b>logical plan</b> says what to do, and a <b>physical plan</b> also says which code does it.
+    <a href="query-planning.html#stages">Planning</a> explains both. <code>PREPARE</code> optimizes and stores
+    the logical plan. <code>EXECUTE</code> puts the values into it. The engine makes a new physical plan for
+    each <code>EXECUTE</code>. The statement belongs to the session and ends with it.</p>
 
   <h2>Permissions, and how to refuse some statements</h2>
   <p>There are no users, so there are no permissions to grant. An application can accept SQL from other

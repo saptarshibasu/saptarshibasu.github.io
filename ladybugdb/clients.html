@@ -26,12 +26,12 @@
         database is already in this process, because it is a library.</li>
       <li><b>The program opens the database.</b> It makes one <code>Database</code> object for the file.
         There is no network and no login.</li>
-      <li><b>The program opens a connection.</b> A <b>connection</b> is one session: it runs one call at a
-        time.</li>
+      <li><b>The program opens a connection.</b> It makes a <code>Connection</code> object from the
+        <code>Database</code> object. The program sends its queries through this object, one call at a time.</li>
       <li><b>The program calls <code>query</code>.</b> It asks for the people that Alice follows. There are
         three.</li>
-      <li><b>All three rows are in memory.</b> The engine ran the query to its end before the call
-        returned.</li>
+      <li><b>All three rows are in memory.</b> The <b>engine</b>, the part of the database that runs queries, completed
+        the query before the call returned.</li>
       <li><b>The program reads a row.</b> <code>getNext</code> takes the next row from the result. It does not
         run more of the query.</li>
     </ol>
@@ -41,7 +41,7 @@
   <p><b>There is no server between the two.</b> A call to the database is a function call in the same process.
     No network carries the rows.</p>
   <p><b>A complete result has a cost.</b> A large result needs memory for all of its rows. To prevent this, use
-    <code>LIMIT</code>, or write the result to a file with <code>COPY (query) TO</code>.</p>
+    <code>LIMIT</code>, or write the result to a file with <a href="data-sources.html"><code>COPY (query) TO</code></a>.</p>
 
   <h2>The layers inside your process, and queries in parallel</h2>
   <p>LadybugDB has no network protocol, no port and no login.</p>
@@ -49,84 +49,73 @@
     <div class="tree"><b>Your application</b>
       <div class="tree">Language package: Python, Java, Node.js, Rust or WebAssembly, or the C or
         C++ API
-        <div class="tree"><b>Connection</b>: one session. A program can open several
-          <div class="tree"><b>Database</b>: one for each open file. Its connections share it
-            <div class="tree">database file on disk, or
-              <code>:memory:</code></div></div></div></div></div>
+        <div class="tree"><b>Connection</b>: the object that runs your queries
+          <div class="tree"><b>Database</b>: the object that opens one database
+            <div class="tree">The data: in a file on disk, or only in memory</div></div></div></div></div>
     <p class="mute">Source:
       <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/include/main/connection.h">connection.h</a>,
+      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/include/main/database.h">database.h</a>,
       <a href="https://github.com/LadybugDB/ladybug/tree/6dacef83c43dff8629d173f2462b7735c863b729/src/c_api">the C API</a>. The language packages are separate repositories, with links in
       <a href="https://github.com/LadybugDB/ladybug/tree/6dacef83c43dff8629d173f2462b7735c863b729/tools">tools</a>.</p>
   </div>
-  <p>One connection runs one call at a time. Each <code>query</code> or <code>execute</code> holds the
-    lock of the connection until it ends. To run queries in parallel, open one connection for each thread.</p>
+  <ul>
+    <li><b>One program can open several connections to one database.</b> It makes one <code>Database</code>
+      object, and then several <code>Connection</code> objects from it. All of them see the same data.</li>
+    <li><b>One program can open several databases.</b> It makes one <code>Database</code> object for each file.
+      Each <code>Connection</code> object belongs to one <code>Database</code> object.</li>
+    <li><b>The path decides where the data is.</b> The path of a file opens a database on disk. The path
+      <code>:memory:</code>, or an empty path, makes a new database that has no file. Its data is lost when
+      the program closes it.</li>
+  </ul>
+  <p>One connection runs one call at a time. It has a lock: if a second thread uses the same connection, that thread waits
+    until the first call ends. To run queries in parallel, open one connection for each thread.</p>
 
-  <h2>What is private to a connection, and what all connections share</h2>
-  <p>A <b>session</b> is the state of one connection. All connections to the same database share some
-    things that you can expect to be private.</p>
+  <h2 id="private">What is private to a connection, and what all connections share</h2>
+  <p>Each connection has its own state, for example its open <a href="transactions.html">transaction</a> and its
+    <a href="clients-queries.html#stop">time limit</a> for a query. This state
+    is a <b>session</b>. It starts when the program makes the <code>Connection</code> object, and ends when the
+    program closes it.</p>
+  <p>Two queries are in the same session only if the program runs them with the same <code>Connection</code>
+    object. Two connections are two sessions, also in one program. If you change the time limit of
+    the first connection, the second one keeps its own.</p>
+  <p>Other things belong to the database, so all of its connections share them. If one connection changes such a
+    thing, the change applies to all the others too. For example, if one connection runs <code>USE</code> to select
+    another <a href="data-sources.html#attach">default database</a>, the other connections also get this default.</p>
   <div class="card">
     <table><tr><th>Private to the connection</th><th>Shared by all connections</th></tr>
-      <tr><td>the open transaction, if any</td><td>data, catalog and buffer pool</td></tr>
-      <tr><td>prepared statements</td><td>attached databases</td></tr>
-      <tr><td>query limits: <code>threads</code>, <code>timeout</code>,
-        <code>var_length_extend_max_depth</code></td><td>the default database (<code>USE</code>) and the
-          default graph (<code>USE GRAPH</code>)</td></tr>
-      <tr><td>planner switches, such as <code>enable_plan_optimizer</code></td><td>storage
-        settings: <code>checkpoint_threshold</code>, <code>auto_checkpoint</code>,
-        <code>spill_to_disk</code>, <code>enable_multi_writes</code></td></tr>
+      <tr><td>the open transaction, if any</td><td>the data, the list of tables (<a
+        href="catalog.html">catalog</a>) and the memory for pages (<a href="memory.html">buffer pool</a>)</td></tr>
+      <tr><td><a href="clients-queries.html#prepared">prepared statements</a></td><td><a href="data-sources.html#attach">attached
+        databases</a></td></tr>
+      <tr><td>limits for each query: the number of threads (<code>threads</code>), the <a href="clients-queries.html#stop">time</a>
+        (<code>timeout</code>) and the <a href="query-execution-paths.html">length of a path</a>
+        (<code>var_length_extend_max_depth</code>)</td><td>the default database, which <code>USE</code> selects, and
+          the default graph, which <code>USE GRAPH</code> selects</td></tr>
+      <tr><td>settings for the plan, such as <code>enable_plan_optimizer</code>, which turns the <a
+        href="query-planning.html#rules">rewrite rules</a> on or off</td><td>settings for the storage:<br>when a <a href="writes.html">checkpoint</a> runs
+        (<code>checkpoint_threshold</code>, <code>auto_checkpoint</code>)<br>if a bulk load can <a
+        href="memory.html">use the disk</a> (<code>spill_to_disk</code>)<br>if <a
+        href="transactions.html">several transactions can write</a> (<code>enable_multi_writes</code>)</td></tr>
     </table>
-    <p class="mute">Set with <code>CALL name=value</code>. Source:
+    <p class="mute">Source:
       <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/main/settings.cpp">settings.cpp</a>,
       <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/include/main/client_config.h">client_config.h</a>,
       <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/main/database_manager.cpp">database_manager.cpp</a>.</p>
   </div>
+  <p>A <b>graph</b> here is a separate set of tables in the same database. The first one has the name
+    <code>main</code>, and <code>CREATE GRAPH</code> makes another. A query finds only the tables of the default
+    graph.</p>
+  <p>To change a setting, run a <code>CALL</code> statement with its name and the new value. This one limits each
+    query of the connection to two threads:</p>
+  <pre>CALL threads=2;</pre>
   <p>Without <code>BEGIN TRANSACTION</code>, every statement runs in its own transaction. The
     transaction commits if the statement succeeds, and rolls back if it fails. If you close a
     connection, its open transaction rolls back. See <a href="transactions.html">Transactions</a>.</p>
 
-  <h2>Prepared statements, and when the engine plans them again</h2>
-  <p>The engine parses and plans a <b>prepared statement</b> once. The statement can then run many times
-    with different parameter values. Before each run, the engine checks that the stored plan is still
-    valid. Choose what changed after the last run.</p>
-  <div class="card">
-    <div class="list" id="prep"></div>
-    <p id="prepText"></p>
-    <p class="mute">Source: <code>executeWithParams</code> in
-      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/main/client_context.cpp">client_context.cpp</a>.</p>
-  </div>
-  <p>A statement belongs to the connection that prepared it. A prepared statement is one statement. The
-    <code>query</code> call accepts several, with semicolons between them.</p>
-
-  <h2>The two forms of a result: rows and Arrow</h2>
-  <p>The engine builds the complete result before <code>query</code> returns. The program then reads the
-    rows from a table in memory. This does not run more of the query.</p>
-  <div class="card">
-    <div class="stages"><span class="box">query()</span><span class="mute">&rarr;</span><span
-      class="box">run every pipeline</span><span class="mute">&rarr;</span><span class="box">full
-      result in memory</span><span class="mute">&rarr;</span><span class="box">getNext(),
-      getNext(), &hellip;</span></div>
-    <table><tr><th>Form</th><th>What you get</th></tr>
-      <tr><td>Rows, the default</td><td><a
-        href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/main/query_result/materialized_query_result.cpp">MaterializedQueryResult</a>: a
-        factorized table. <code>getNext</code> uses the same row object again, so copy a row that you want
-        to keep</td></tr>
-      <tr><td>Arrow, with <code>queryAsArrow</code></td><td><a
-        href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/main/query_result/arrow_query_result.cpp">ArrowQueryResult</a>: the standard column
-        format that data tools share. You choose the size of the chunks</td></tr>
-    </table>
-  </div>
-  <p>After an error, the result has <code>isSuccess()</code> equal to false and contains the message.</p>
-
-  <h2>How to stop a query</h2>
-  <p><code>interrupt()</code> sets a flag. A <code>timeout</code> in milliseconds does the same, but it
-    is off by default. Operators check the flag each time they ask for the next batch of rows. A query
-    stops at its next batch, and not immediately.</p>
-
   <h2>Who can read the data: no users and no passwords</h2>
-  <p>The core has no users, passwords or permissions. Any person who can open the file can read all of
-    it. The file system and your application must protect the file. The grammar accepts <code>CREATE
-    USER</code> and <code>CREATE ROLE</code>, but the core only sends them to an <a
-    href="extensions.html">extension</a>. If you open the database read-only, it refuses every write.</p>
+  <p>LadybugDB has no users, passwords or permissions. Any person who can open the file can read all of
+    it. The file system and your application must protect the file. An <a href="extensions.html">extension</a> can
+    add the statements <code>CREATE USER</code> and <code>CREATE ROLE</code>. Without one, they give an error. If you open the database read-only, it refuses every write.</p>
 </main>
 <script src="../assets/databases.js"></script>
 <script src="../assets/site.js"></script>

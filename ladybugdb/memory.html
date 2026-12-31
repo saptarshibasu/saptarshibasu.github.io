@@ -27,7 +27,8 @@
       <li><b>A query starts.</b> It makes a hash table, and this also needs memory from the pool. Now the pool
         is full.</li>
       <li><b>The query needs two more places.</b> No place is free.</li>
-      <li><b>The engine removes two copies of pages.</b> The data file still has these pages, so the engine can read them again. No data is lost. The query uses the two places.</li>
+      <li><b>The engine removes two copies of pages.</b> The data file still has these pages, so the engine can
+        read them again. No data is lost. The query uses the two places.</li>
       <li><b>The query has all places and needs one more.</b> The engine cannot remove the memory of the query.
         The query fails with an error, but the database continues to run.</li>
     </ol>
@@ -43,16 +44,17 @@
 
   <h2>What is in the pool</h2>
   <p>The <b>buffer pool</b> is the memory that the database can use for cached pages and for most of the
-    work of queries. Small objects, and a few larger ones, are outside it. The default size is 80% of
-    the memory of the machine. You can set the size when you open the database. Two different types of
-    memory share the pool.</p>
+    work of queries. Small objects, and a few larger ones, are outside it. The program can give the size in bytes as
+    the option <code>bufferPoolSize</code> when it opens the database. Two different types of memory share the
+    pool.</p>
   <div class="card">
     <div class="two">
       <div class="box"><b>Cached pages</b><p>4 KB copies of pages of the data file. The pool can remove
         them at any time, because the file has them.</p></div>
-      <div class="box"><b>Query memory</b><p>Vectors, hash tables, sorted rows, results, and changes
-        that are not yet in the file. There is no other copy, so this memory stays until its owner frees
-        it.</p></div>
+      <div class="box"><b>Query memory</b><p>The values that a query works on
+        (<a href="functions.html">vectors</a>), hash tables, sorted rows, results, and
+        changes that are not yet in the file. There is no other copy, so this memory stays until its owner
+        frees it.</p></div>
     </div>
     <p class="mute">Source:
       <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/main/database.cpp">database.cpp</a>,
@@ -60,12 +62,13 @@
   </div>
 
   <h2>How to see the limit and the use</h2>
+  <p>The function <code>bm_info</code> returns the size of the pool and the part that is in use now:</p>
   <pre>CALL bm_info() RETURN *;
 
 mem_limit,mem_usage
 67108864,4305408</pre>
   <p>Both numbers are bytes. This database had a pool of 64 MB. A count of 5 million different numbers failed
-    in this pool. The next query in the same session gave its result.</p>
+    in this pool. The next query on the same connection gave its result.</p>
 
   <h2>The five things that the engine tries, in order</h2>
   <p>A thread that needs memory frees it itself. It does these steps in order until there is enough
@@ -78,15 +81,18 @@ mem_limit,mem_usage
   </div>
 
   <h2>Which work can write its memory to the disk</h2>
-  <p>To <b>spill</b> is to write query memory to a temporary file and to read it again later. Only
-    <code>COPY FROM</code> does this, in the two cases below. Both need the setting
-    <code>spill_to_disk</code>, which is on by default.</p>
+  <p>To <b>spill</b> is to write query memory to a temporary file and to read it again later. Only <a
+    href="writes.html#copy"><code>COPY FROM</code></a>, which loads files into a table, does this. The first
+    two rows of
+    the table are its two cases. Both need the setting <a href="clients.html#private"><code>spill_to_disk</code></a>,
+    which is on by default.</p>
   <div class="card">
     <table><tr><th>Work that needs much memory</th><th>Result</th></tr>
-      <tr><td>Load of relationships</td><td>the engine must first sort all of them by node. If the pool
+      <tr><td>Load of relationships</td><td>the engine must first divide all of them into groups by node. If the pool
         is too small, it writes full blocks of rows to <code>&lt;database&gt;.tmp</code>. It empties
         this file after the query</td></tr>
-      <tr><td>Load of nodes into a table without a hash index</td><td>the engine collects and sorts the
+      <tr><td>Load of nodes into a table without a <a href="indexes-hash.html">hash index</a></td><td>the
+        engine collects and sorts the
         primary keys to find duplicates. This list is outside the pool. The engine writes it to a
         temporary file each time it reaches 8 GB (<code>pk_validator_spill_threshold</code>)</td></tr>
       <tr><td>Hash join, group by, sort, large results</td><td>if the pool is too small, the query fails
@@ -97,13 +103,18 @@ mem_limit,mem_usage
       <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/table/in_mem_chunked_node_group_collection.cpp">in_mem_chunked_node_group_collection.cpp</a>,
       <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/processor/operator/persistent/node_batch_insert.cpp">node_batch_insert.cpp</a>.</p>
   </div>
-  <p>There is no limit for each query, so one large query can use the whole pool. A database in memory
-    cannot spill, and it cannot evict its pages. All its data must fit in memory.</p>
+  <p>There is no limit for each query, so one large query can use the whole pool. A
+    <a href="clients.html">database in memory</a> has no data file. So it cannot spill, it cannot remove its
+    pages from
+    the pool, and all its data must fit in memory.</p>
 
-  <h2>The four states of a page</h2>
-  <p>The <b>buffer manager</b> keeps recently used pages in memory. To <b>pin</b> a page is to lock it
-    in memory. A page has one of four states: <b>EVICTED</b> (only on disk), <b>LOCKED</b> (a thread
-    holds it), <b>UNLOCKED</b> (in memory, free) or <b>MARKED</b> (evicted next, unless a thread uses it). Choose an action to change the state of one page.</p>
+  <h2 id="states">The four states of a page</h2>
+  <p>The <b>buffer manager</b> is the part of the engine that keeps recently used pages in memory. To <b>evict</b> a
+    page is to remove its copy from memory. To <b>pin</b> a page is to lock it in memory, so that no thread
+    evicts it. A
+    page has one of four states: <b>EVICTED</b> (only on disk), <b>LOCKED</b> (a thread
+    holds it), <b>UNLOCKED</b> (in memory, free) or <b>MARKED</b> (evicted next, unless a thread uses it).
+    Choose an action to change the state of one page.</p>
   <div class="card">
     <div class="lane"><b>State</b><div class="row" id="pageStates"></div></div>
     <div class="lane"><b>Action</b><div class="row" id="pageActions"></div></div>
@@ -114,19 +125,23 @@ mem_limit,mem_usage
 
   <h2>How threads find and read a page</h2>
   <p>Most reads are optimistic: a thread reads a page without a lock, so many threads can read it at the
-    same time. If the page changed during the read, the thread reads it again.</p>
+    same time. Each page has a version number, and a change or a removal of the page increases it. The thread compares
+    the number before and
+    after the read. If it is different, the thread reads the page again.</p>
   <p>The buffer manager needs no table to find a page. The database reserves a large range of addresses,
     8 TB on most machines. Each page has a fixed position in this range. Only pages in use need real memory.</p>
 
   <h2>How changed pages reach the file</h2>
-  <p>Query memory holds the changes of transactions as rows and versions, not as changed pages. A
-    checkpoint makes pages from them:</p>
+  <p>Query memory holds the changes of transactions as <a href="transactions.html#row-versions">rows and
+    versions</a>, not
+    as changed pages. A <a href="writes.html">checkpoint</a> makes pages from them. It writes changed pages first to a
+    separate file, the <b>shadow file</b>:</p>
   <div class="card">
     <div class="stages"><span class="box">changed rows in memory</span><span
       class="mute">&rarr;</span><span class="box">checkpoint</span><span
       class="mute">&rarr;</span><span class="box">new pages, or copies in the shadow
       file</span><span class="mute">&rarr;</span><span class="box">data file</span></div>
-    <p>For this reason, the engine does not overwrite a page of the data file before the log says that
+    <p>For this reason, the engine does not overwrite a page of the data file before the log of changes says that
       the checkpoint is complete. See <a href="recovery.html">Logging and recovery</a>.</p>
   </div>
 </main>

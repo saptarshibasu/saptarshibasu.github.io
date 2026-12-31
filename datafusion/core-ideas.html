@@ -25,17 +25,18 @@
         or server. The program that uses it adds these parts if it needs them.</p>
       <a href="clients.html">Clients and sessions</a></div>
     <div class="card"><h3>Arrow as the only format in memory</h3>
-      <p>Scans, operators, functions and results all use Arrow record batches. Your program gets the
-        arrays of the engine, and no conversion is necessary. Temporary files on disk have the same layout.</p>
+      <p>Apache Arrow is a standard format for columns in memory. Each step of a query uses it, and also the
+        result. Your program gets the arrays of the engine, and no conversion is necessary. Temporary files on
+        disk have the same layout.</p>
       <a href="catalog.html#view">A string column in memory</a></div>
     <div class="card"><h3>Extension points at every step</h3>
-      <p>Tables, catalogs, functions, rules and operators are public interfaces. The built-in parts use
-        the same interfaces. You can change the engine and leave its source code as it is.</p>
+      <p>Tables, catalogs, functions, optimizer rules and operators are public interfaces. The built-in parts
+        use the same interfaces. You can change the engine and leave its source code as it is.</p>
       <a href="extensions.html">Extensions</a></div>
     <div class="card"><h3>Data skipping without indexes</h3>
-      <p>DataFusion reads files that other programs wrote, so it cannot expect an index. It uses the
-        statistics, page indexes and bloom filters in the files to skip data. This helps little if the
-        data is in random order.</p>
+      <p>DataFusion reads files that other programs wrote, so it cannot expect an index. A Parquet file holds
+        the smallest and largest value of each of its parts. The engine uses them to skip data. This helps
+        little if the data is in random order.</p>
       <a href="data-sources-parquet.html">Parquet</a></div>
     <div class="card"><h3>Dynamic filters</h3>
       <p>A join, or a sort with a limit, learns during the query which values can still matter. It sends

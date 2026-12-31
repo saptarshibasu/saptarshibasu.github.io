@@ -80,6 +80,9 @@ function setTheme(d, theme) {
 
 async function test(path, width, font) {
   const page = await open(path, width), {d, w} = page, main = d.querySelector('main');
+  // the figures measure their text again when the fonts are there
+  await d.fonts.ready;
+  await new Promise(done => setTimeout(done, 30));
   // some systems have a much wider standard font than others
   if (font) d.head.append(Object.assign(d.createElement('style'), {textContent: `body, button, input, select, .tag {font-family: ${font} !important}`}));
   const wideFont = font ? ' with a wide font' : '';
@@ -173,6 +176,25 @@ async function test(path, width, font) {
     let far = 0;
     while (!next.disabled) { next.click(); far = Math.max(far, Math.abs(picture.offsetTop - top)); }
     if (far > 2) note(`${path}: the picture moves by ${far}px between steps at ${width}px`);
+  }
+  // a click never moves the view, or the button under the pointer, also if the top of the figure is out of view
+  if (!font) for (const box of main.querySelectorAll('.stepped')) {
+    page.frame.style.height = '500px';
+    const [next, again] = ['.main', '.again'].map(name => box.querySelector('.bar ' + name));
+    const settle = () => new Promise(done => w.requestAnimationFrame(() => w.requestAnimationFrame(() => setTimeout(done, 30))));
+    const press = async b => {
+      w.scrollTo(0, box.getBoundingClientRect().top + w.scrollY + 40);
+      await settle();
+      const label = b.textContent.trim().slice(0, 30), from = w.scrollY, top = b.getBoundingClientRect().top;
+      b.click();
+      await settle();
+      const scrolled = Math.round(w.scrollY - from), moved = b.getClientRects().length ? Math.round(b.getBoundingClientRect().top - top) : 0;
+      if (Math.abs(scrolled) > 2 || Math.abs(moved) > 2) note(`${path}: after a click on "${label}" at ${width}px the view scrolls by ${scrolled}px and the button moves by ${moved}px`);
+    };
+    if (!again.disabled) again.click();
+    while (!next.disabled) await press(next);
+    for (const b of box.querySelectorAll('.picture button:not(:disabled)')) if (b.isConnected && b.getClientRects().length) await press(b);
+    await press(again);
   }
   // the button that continues the figure is in view when the page opens, also in the low window of a laptop
   const next = main.querySelector('.stepped>.bar');

@@ -31,7 +31,8 @@
         functions.</li>
       <li><b>The same query runs again.</b> The column has 32-bit numbers (<code>INT</code>), but your function
         accepts only 64-bit numbers (<code>BIGINT</code>).</li>
-      <li><b>The planner adds the conversion.</b> It can do this because your function gives its types to the engine, as a built-in function does. Your function then gets the column and returns the new
+      <li><b>The planner adds the conversion.</b> It can do this because your function gives its types to the
+        engine, as a built-in function does. Your function then gets the column and returns the new
         amounts. A NULL stays NULL.</li>
     </ol>
   </section>
@@ -71,13 +72,16 @@ ctx.register_udf(create_udf(
   "with_tax", vec![DataType::Int64], DataType::Int64,
   Volatility::Immutable, Arc::new(with_tax)));</pre>
   <p>Then <code>SELECT with_tax(a) FROM t</code> gives 119 for 100, and NULL for NULL. The column
-    <code>a</code> is <code>INT</code>, and the planner adds the cast to <code>BIGINT</code>. If you
-    need several types or a better plan, implement the trait <code>ScalarUDFImpl</code>.</p>
+    <code>a</code> is <code>INT</code>, and the planner adds the cast to <code>BIGINT</code>.
+    <code>Immutable</code> is the <a href="functions.html#volatility">volatility</a> of the function. If you
+    need several types or a better plan, implement <code>ScalarUDFImpl</code>. This is a <b>trait</b>, the Rust
+    word for an interface.</p>
   <p class="mute">A test compiled and ran this example with the version at the end of this page.</p>
 
   <h2>The code of a new optimizer rule</h2>
-  <p>A rule gets a plan and returns it, with or without changes. It runs after the built-in rules, one
-    time in each round.</p>
+  <p>An <a href="query-planning.html">optimizer rule</a> gets a plan and returns it, with or without changes.
+    Your rule runs after the built-in rules. The optimizer repeats its list of rules, so your rule can run
+    several times.</p>
 <pre>impl OptimizerRule for Watch {
   fn name(&amp;self) -&gt; &amp;str { "watch" }
   fn rewrite(&amp;self, plan: LogicalPlan, _: &amp;dyn OptimizerConfig)
@@ -92,7 +96,8 @@ ctx.add_optimizer_rule(Arc::new(Watch));</pre>
   <p class="mute">A test compiled and ran this example with the version at the end of this page.</p>
 
   <h2>A new type of operator</h2>
-  <p>To add a step that SQL does not have, you need three parts.</p>
+  <p>A <a href="query-planning.html#stages">logical plan</a> consists of nodes that say what to do. A physical
+    plan consists of operators that do it. To add a step that SQL does not have, you need three parts.</p>
   <div class="stages"><span class="box">logical node<br><small
     class="mute">UserDefinedLogicalNode</small></span><span class="mute">&rarr;</span><span
     class="box">translation<br><small class="mute">ExtensionPlanner</small></span><span
@@ -108,17 +113,18 @@ ctx.add_optimizer_rule(Arc::new(Watch));</pre>
       extension, and registers the extension at the start</td></tr>
     <tr><td><code>CREATE FUNCTION</code></td><td>the parser accepts it. It fails if the program does not
       supply a <code>FunctionFactory</code> that can use the text</td></tr>
-    <tr><td>FFI</td><td>a table, function or catalog from a separate library. The library can use
-      another DataFusion version. Python packages exchange objects with this method</td></tr>
+    <tr><td>FFI, an interface between libraries that are compiled separately</td><td>a table, function or
+      catalog from a separate library. A different Rust compiler can build the library, but use the same
+      DataFusion version on both sides. Python packages exchange objects with this method</td></tr>
   </table>
   <p class="mute">Source:
     <a href="https://github.com/apache/datafusion/tree/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/ffi">ffi</a>. Rust has no fixed binary layout for its own interfaces. This crate changes each interface into C functions, and back.</p>
 
-  <h2>Plans as bytes, for another machine</h2>
-  <p>DataFusion can write a plan as bytes, and another machine can read and run it. The crate
-    <code>datafusion-proto</code> keeps every detail, but both sides need the same version. The crate
-    <code>datafusion-substrait</code> uses Substrait, a format that other engines can also read. You
-    must supply the conversion for your own nodes.</p>
+  <h2 id="bytes">Plans as bytes, for another machine</h2>
+  <p>DataFusion can write a plan as bytes, and another machine can read and run it. Two Rust libraries, or
+    crates, do this. The crate <code>datafusion-proto</code> keeps every detail, but both sides need the same
+    version. The crate <code>datafusion-substrait</code> uses Substrait, a format that other engines can also
+    read. You must supply the conversion for your own nodes.</p>
   <p class="mute">Source:
     <a href="https://github.com/apache/datafusion/tree/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/proto">proto</a>,
     <a href="https://github.com/apache/datafusion/tree/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/substrait">substrait</a>.</p>

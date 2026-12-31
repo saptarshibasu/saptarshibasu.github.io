@@ -8,9 +8,10 @@ GitHub Pages and opened from disk.
 **First run `python tools/status.py`**, unless its output is already in this conversation. It shows unfinished
 work and the next step. Where `python` does not exist, use `python3` in every command.
 
-**Before you change a file, start a branch:** `python tools/branch.py start <name>`, then work only in
-the folder that it prints: the main folder, or a separate one if another session is at work there. `guides/branches.md` says
-how, and how to end with a pull request.
+**One conversation has one branch.** Every prompt adds commits to it. Open a pull request only when the owner asks.
+**Before your first change in a conversation:** `python tools/branch.py start <name>`, then work only in
+the folder that it prints: the main folder, or a separate one if work there is not finished. `guides/branches.md` says
+how.
 
 This file is a router. Find your task, open only the guide it names, and open the next guide when
 you reach that step. Do not read all the guides or a whole database folder up front.
@@ -109,9 +110,8 @@ The scripts in `tools/`. Each prints its full usage when started with `-h`: do n
   say they are mostly AI-generated and name no author. Keep the footer, `disclaimer.html` and each
   `NOTICE.txt`.
 - **Commit after each finished step** on the branch of the session, without asking: one commit for
-  the setup, then one per topic. When the work is done, push the branch and open a pull request, as
-  in `guides/branches.md`. Never push to the main branch and never merge: the owner does. If the
-  owner says "don't push", commit only. The commit author is the owner, from their git settings, and
+  the setup, then one per topic. Push the branch and open a pull request only when the owner
+  asks for it, as in `guides/branches.md`. Never push to the main branch and never merge: the owner does. The commit author is the owner, from their git settings, and
   the message ends with a `Co-Authored-By:` line for the coding assistant used, with the
   address that its maker gives for this. If you know none, write `Assisted-By: <assistant>`: do not invent one.
   First run `git var GIT_AUTHOR_IDENT`: the email must end in `@users.noreply.github.com`. If it

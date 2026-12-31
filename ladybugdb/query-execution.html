@@ -17,7 +17,8 @@
   <h1>How do threads share one query?</h1>
 </header>
 <main>
-  <p>The engine divides a table into pieces, and one piece is a <b>morsel</b>. Each thread takes a morsel,
+  <p>To run the <a href="query-journey.html">plan</a> of a query, the engine divides a table into pieces. One
+    piece is a <b>morsel</b>. Each thread takes a morsel,
     reads it, and then takes the next one. The threads work until no morsel is left.</p>
 
   <section class="figure" id="figure" aria-label="Interactive figure: three threads share eight pieces of a table">
@@ -26,7 +27,8 @@
         query.</li>
       <li><b>Each thread takes one morsel.</b> No other thread reads the same morsel.</li>
       <li><b>Thread 1 finishes first.</b> The other two threads still read.</li>
-      <li><b>Thread 1 takes the next morsel.</b> The threads share the position of the next morsel. So it does not wait, and it does not ask another thread.</li>
+      <li><b>Thread 1 takes the next morsel.</b> The threads share the position of the next morsel. So it does
+        not wait, and it does not ask another thread.</li>
       <li><b>Later, no morsel is left.</b> Thread 1 was fast and took four morsels. The other threads took two
         each.</li>
     </ol>
@@ -40,17 +42,29 @@
 
   <h2 id="morsel-sharing">How large one morsel is</h2>
   <p>Each thread takes small pieces of a table from a shared counter. A fast thread takes more pieces.
-    By default a node group holds 2<sup>17</sup> rows and a vector 2<sup>11</sup> (2048).</p>
-  <p>One morsel is usually one node group. If a table has fewer node groups than there are threads, the
+    By default one morsel is one <a href="storage.html">node group</a>, a part of a table with 131,072 rows.
+    The thread
+    does not work on all these rows at the same time. It reads the morsel in <b>vectors</b> of up to 2,048
+    rows, and sends each vector
+    through the steps of the plan.</p>
+  <p>There is one exception. If a table has fewer node groups than there are threads, the
     engine divides the node groups into smaller morsels. By default it does this only for statements that
-    only read. The setting <code>enable_sub_node_group_morsels</code> controls this.</p>
+    only read. The <a href="clients.html#private">setting</a> <code>enable_sub_node_group_morsels</code>
+    controls this.</p>
   <p class="mute">Source: <code>nextMorsel</code> in
     <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/processor/operator/scan/scan_node_table.cpp">scan_node_table.cpp</a>.</p>
 
   <h2 id="pipelines">Which part of a plan runs first: pipelines</h2>
-  <p>The engine divides a plan at its <b>sinks</b>. A sink is an operator that must read all its input
-    first, such as a hash join build. The parts are <b>pipelines</b>. Choose Play: the build pipeline ends
-    before the probe pipeline starts.</p>
+  <p>An <b>operator</b> is the code that does one step of the plan. Most operators can work on one vector and
+    give it to the next
+    operator immediately. A <b>sink</b> is an operator that must read all its input first. The engine divides a
+    plan at its sinks,
+    and the parts are <b>pipelines</b>.</p>
+  <p>This example is a <a href="query-planning.html">hash join</a>. It first puts all rows of b into a table in
+    memory, the
+    <b>build</b>. Then each row of a searches this table, the <b>probe</b>. The last operator, the result
+      collector, collects the rows
+    of the result. Choose Play: the build pipeline ends before the probe pipeline starts.</p>
   <div class="card">
     <div class="lane"><b>Build</b><span class="box" data-p="0">Scan
       b</span>&rarr;<span class="box" data-p="1">Filter</span>&rarr;<span class="box" data-p="2">Hash
@@ -63,7 +77,9 @@
   </div>
 
   <h2 id="selection-vectors">How a filter removes rows without copies: selection vectors</h2>
-  <p>A filter does not move values. It writes the positions of the rows that pass. Move the slider.</p>
+  <p>A filter does not move the values of a vector. It writes the positions of the rows that pass into a second
+    list, the
+    <b>selection vector</b>. The next operator uses only these positions. Move the slider.</p>
   <div class="card">
     <label>WHERE age &gt; <b id="ageVal"></b>
       <input type="range" id="age" min="10" max="60" value="30"></label>
@@ -72,14 +88,20 @@
   </div>
 
   <h2 id="factorization">Why the engine stores two lists and not all pairs: factorization</h2>
-  <p>A node with 3 followers and 3 followees has 9 (follower, followee) paths. The factorized form
-    stores the two lists once.</p>
+  <p>Take a person with 3 followers who follows 3 other people. A query that asks for each pair, a follower and
+    a followed person, gives
+    3 &times; 3 = 9 rows. The <b>flat</b> form writes all 9. The <b>factorized</b> form stores the two lists
+    once. The engine makes
+    single rows from them only when a later step needs these.</p>
   <div class="card">
     <div class="row"><button id="flatBtn">Flat</button><button id="factBtn">Factorized</button></div>
     <div id="fact"></div>
   </div>
 
   <h2>Documents in the source: morsels, vectors, packed extend, semi masks</h2>
+  <p>These documents of the project go further. <b>Packed extend</b> puts the neighbors of several nodes into
+    one vector. A <b>semi
+    mask</b> marks the nodes that a <a href="query-planning.html#rules">scan can use</a>.</p>
   <p>Read more:
     <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/docs/morsel_parallelism.md">morsel
       parallelism</a>,

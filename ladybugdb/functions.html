@@ -27,7 +27,8 @@
         is <b>NULL</b>.</li>
       <li><b>The first operation is <code>* 2</code>.</b> It computes all the rows, and then the next operation
         starts. Row 2 has a NULL.</li>
-      <li><b>The result is NULL</b>, because an unknown number times 2 is also unknown. The engine sees the NULL in the input. It does not call the function for
+      <li><b>The result is NULL</b>, because an unknown number times 2 is also unknown. The engine sees the
+        NULL in the input. It does not call the function for
         this row.</li>
       <li><b>The second operation is <code>&gt; 60</code>.</b> It gets the results of the first one. For each row, the
         result is true, false or NULL.</li>
@@ -45,9 +46,9 @@
     the filter does not keep the row.</p>
 
   <h2>The objects that compute an expression: evaluators</h2>
-  <p>An <b>expression</b> such as <code>p.age * 2 &gt; 60</code> becomes a tree of small objects with
-    the name <b>evaluators</b>. Each one computes up to 2,048 rows at a time. It gives a column of
-    results (a <a href="query-execution.html">vector</a>) to the evaluator above it.</p>
+  <p>The expression <code>p.age * 2 &gt; 60</code> becomes a tree of small objects with
+    the name <b>evaluators</b>. Each one computes up to 2,048 rows at a time. It gives a vector of results to
+    the evaluator above it.</p>
   <div class="card">
     <div class="tree"><b>&gt;</b> function evaluator: result is true, false or NULL for each row
       <div class="tree"><b>*</b> function evaluator
@@ -60,8 +61,8 @@
       &gt; 1)</code>.</p>
   </div>
   <p>In a filter, the top evaluator does not write true and false. It writes the positions of the rows
-    that passed. This is the <a href="query-execution.html#selection-vectors">selection vector</a> that the next operator
-    needs.</p>
+    that passed. This is the <a href="query-execution.html#selection-vectors">selection vector</a>. The next
+    step of the plan needs it.</p>
 
   <h2>NULL with AND and OR, and when the engine skips the right side</h2>
   <p>NULL means “no value is known”. Most functions never get a NULL. The loop around them checks the
@@ -86,10 +87,13 @@
     <table><tr><th>Kind</th><th>Example</th><th>Place of the definition</th></tr>
       <tr><td>Built in</td><td><code>upper</code>, <code>+</code></td><td>one line for each function in
         <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/function/function_collection.cpp">function_collection.cpp</a>. The database adds them to the catalog when it opens</td></tr>
-      <tr><td>Macro</td><td><code>CREATE MACRO twice(x) AS x * 2</code></td><td>the catalog. The binder
-        replaces the call with the expression, so the call has no extra cost at run time</td></tr>
-      <tr><td>Your own C++ function</td><td><code>createScalarFunction</code></td><td>a connection adds
-        it. It is only in memory</td></tr>
+      <tr><td>Macro</td><td><code>CREATE MACRO twice(x) AS x * 2</code></td><td>the
+        <a href="catalog.html">catalog</a>, the list of all tables and functions. The
+        <a href="parsing.html">binder</a>, which finds
+        the names of a query, replaces the call with the expression. So the call has no extra cost at run
+        time</td></tr>
+      <tr><td>Your own C++ function</td><td><code>createScalarFunction</code></td><td>your program calls this
+        function on a <a href="clients.html">connection</a>. The new function is only in memory</td></tr>
       <tr><td>From an extension</td><td><code>to_json</code></td><td>the <a
         href="extensions.html">extension</a> adds it when it loads</td></tr>
     </table>
@@ -97,8 +101,10 @@
   <p>Operators are also functions: <code>a + b</code> is a call of the function <code>+</code>.</p>
 
   <h2 id="choose">Which version of a function the binder chooses</h2>
-  <p>One name can have many versions with different input types. For each version, the binder adds the
-    costs to convert the inputs. It then uses the version with the lowest cost. Choose a call of a
+  <p>One name can have many versions with different input types. The binder can convert an input to another
+    type, and each conversion has
+    a cost, a number in the code. For each version, the binder adds the costs of its conversions. It then uses
+    the version with the lowest cost. Choose a call of a
     function that has the three versions below.</p>
   <div class="card">
     <div class="row" id="call"></div>
@@ -108,7 +114,7 @@
       <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/function/built_in_function_utils.cpp">built_in_function_utils.cpp</a>. The function is an invented example. The costs are the real ones.</p>
   </div>
   <p>Some conversions lose information, such as the fraction when a DOUBLE becomes INT64. The binder
-    never adds such a conversion. Write <code>CAST</code> if you want it.</p>
+    never adds such a conversion. Write <code>CAST(x AS INT64)</code> if you want it.</p>
 
   <h2>How an aggregate such as avg works on several threads</h2>
   <p>An <b>aggregate</b> such as <code>avg</code> makes one value from many rows. For each group it
@@ -126,10 +132,14 @@
       <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/include/function/aggregate/avg.h">avg.h</a>,
       <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/include/function/aggregate_function.h">aggregate_function.h</a>, <a href="https://github.com/LadybugDB/ladybug/tree/6dacef83c43dff8629d173f2462b7735c863b729/src/processor/operator/aggregate">aggregate</a>.</p>
   </div>
-  <p>Cypher uses the other columns that you return as <code>GROUP BY</code> keys. Each thread keeps a
-    hash table from key to state. The threads then merge the tables in parts, so different threads can
-    merge different keys at the same time. <code>DISTINCT</code> needs one more table, with the values
-    that the thread has already read.</p>
+  <p>Cypher has no <code>GROUP BY</code>. The other columns that you return decide the groups: <code>RETURN
+    p.city, avg(p.age)</code>
+    makes one group for each city. The city is then the <b>key</b> of the group. Each thread keeps a hash table
+    from key to state. The
+    threads then merge the tables in parts, so different threads can merge different keys at the same time.</p>
+  <p><code>avg(DISTINCT p.age)</code> counts each different value only once. For this, a thread needs one more
+    table, with the values
+    that it has already read.</p>
 </main>
 <script src="../assets/databases.js"></script>
 <script src="../assets/site.js"></script>

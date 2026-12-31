@@ -17,14 +17,14 @@
   <h1>How do many tasks share a few threads?</h1>
 </header>
 <main>
-  <p>The engine divides a query into <b>tasks</b>, small jobs that can run at the same time. A thread runs
-    one task until the task pauses, and then takes another task. For this reason, a query can have more
-    tasks than threads.</p>
+  <p>A query runs as a list of steps, the <b>operators</b>. The engine divides this work into <b>tasks</b>,
+    small jobs that can run at the same time. A thread runs one task until the task pauses, and then takes
+    another task. For this reason, a query can have more tasks than threads.</p>
 
   <section class="figure" id="figure" aria-label="Interactive figure: ten tasks on four threads">
     <ol class="steps">
-      <li><b>The program asks for the result.</b> The top operator of the plan runs in the task of the
-        program. This plan has 4 partitions.</li>
+      <li><b>The program asks for the result.</b> The top operator of the plan runs in the task of the program.
+        The engine divides the rows into 4 parts here, the <a href="partitioning.html">partitions</a>.</li>
       <li><b>The top operator starts one task for each partition.</b> Each task runs all operators down to
         the next point where partitions meet.</li>
       <li><b>At that point, 4 more tasks start.</b> They compute the first sums, and send each row to the
@@ -33,7 +33,8 @@
         query now has 10 tasks.</li>
       <li><b>The query has 4 threads here.</b> <b>Tokio</b>, the library that shares the threads, puts one
         task on each thread. The other six tasks have no thread.</li>
-      <li><b>The other six tasks wait.</b> A thread is free for another task only when its task pauses or ends. Tokio chooses the thread for each task.</li>
+      <li><b>The other six tasks wait.</b> A thread is free for another task only when its task pauses or ends.
+        Tokio chooses the thread for each task.</li>
       <li><b>A task pauses, and its thread takes another task.</b> The paused task waits for its next
         turn.</li>
     </ol>
@@ -54,10 +55,12 @@
         class="box">thread 3</span><span class="box">thread 4</span></div></div>
     <div class="tree"><b>SessionContext</b><span>one or many. Holds settings, catalogs and
       functions</span></div>
-    <div class="tree"><b>RuntimeEnv</b><span>shared by queries. Holds the memory pool, temporary
-      files, caches and object stores</span></div>
+    <div class="tree"><b>RuntimeEnv</b><span>shared by queries. Holds the
+      <a href="memory.html#pools-share">memory pool</a>, temporary files,
+      <a href="memory-caches.html">caches</a>, and <a href="data-sources.html#stores">stores of files</a></span></div>
   </div>
-  <p>Tokio is a Rust library that runs many small tasks on a few threads.</p>
+  <p>Tokio is a Rust library that runs many small tasks on a few threads. <a href="clients.html#session">A
+    session</a> is the object that your program calls.</p>
 
   <h2>What each of the 10 tasks does</h2>
   <p>Most operators have no task of their own. A request to the top operator causes a request to the
@@ -88,8 +91,9 @@
     of CPU cores. It is not the number of threads.</p>
 
   <h2>How an operator without a budget pauses</h2>
-  <p>The optimizer rule <b>EnsureCooperative</b> adds a <code>CooperativeExec</code> step above each
-    operator that has no budget.</p>
+  <p>An <a href="query-planning.html#stages">optimizer rule</a> is a function that changes a plan before it
+    runs. The rule <b>EnsureCooperative</b> adds a <code>CooperativeExec</code> step above each operator that
+    has no budget.</p>
   <p class="mute">Source:
     <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/coop.rs">coop.rs</a>.</p>
 
@@ -110,15 +114,17 @@
   <h2>How threads share data safely</h2>
   <table>
     <tr><th>Shared</th><th>Protection</th></tr>
-    <tr><td>Session state</td><td>a read-write lock, held only for a copy or a change</td></tr>
-    <tr><td>Greedy memory pool</td><td>one atomic counter, no lock</td></tr>
-    <tr><td>Fair memory pool</td><td>a mutex</td></tr>
+    <tr><td>Session state</td><td>a lock for many readers or one writer, held only for a copy or a change</td></tr>
+    <tr><td><a href="memory.html#pool-rules">Greedy memory pool</a></td><td>one counter that threads change
+      safely without a lock</td></tr>
+    <tr><td><a href="memory.html#pool-rules">Fair memory pool</a></td><td>a mutex: a lock that one thread can
+      hold</td></tr>
     <tr><td>List of files not yet read</td><td>a mutex, shared by the partitions of a scan</td></tr>
     <tr><td>Record batches</td><td>no protection. A batch never changes after its creation</td></tr>
   </table>
 
   <h2>What runs between queries</h2>
-  <p>No work occurs between queries. There is no checkpoint, no cleanup and no statistics task.</p>
+  <p>No work occurs between queries. DataFusion has no storage of its own, so it has nothing to save or to clean.</p>
 </main>
 <script src="../assets/databases.js"></script>
 <script src="../assets/site.js"></script>
