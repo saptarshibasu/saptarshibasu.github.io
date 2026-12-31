@@ -26,8 +26,10 @@
         the same letters share the first part of the path.</li>
       <li><b>You search for cow.</b> The engine follows c, o and w. There it finds the row
         number 2.</li>
-      <li><b>You want all keys after cat.</b> A hash index cannot answer this. This tree can, because its branches are in key order.</li>
-      <li><b>The engine reads the tree from left to right.</b> It skips car, which is before cat. It finds cat, continues to the right and collects the rows
+      <li><b>You want all keys after cat.</b> A hash index cannot answer this. This tree can, because its
+        branches are in key order.</li>
+      <li><b>The engine reads the tree from left to right.</b> It skips car, which is before cat. It finds cat,
+        continues to the right and collects the rows
         of cow and dog.</li>
     </ol>
   </section>
@@ -44,7 +46,8 @@
 
   <h2>Try it: add your own keys, and see the size of each node</h2>
   <p>An adaptive radix tree (ART) reads a key one byte at a time. The keys are in order, so it can also
-    answer range predicates. A node has one of four layouts, for up to 4, 16, 48 or 256 children. Add
+    answer filters on a range, such as <code>&gt;</code>. A node has one of four layouts, for up to 4, 16, 48
+    or 256 children. Add
     keys to see which prefixes they share.</p>
   <div class="card">
     <div class="row"><input type="text" id="artKey" placeholder="type a word" aria-label="Key to add" maxlength="10" style="width:200px;margin:0"><button id="artAdd">Add
@@ -59,8 +62,10 @@
     <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/index/art_index.cpp">art_index.cpp</a>.</p>
 
   <h2>How to use ART for the primary key or for another property</h2>
-  <p>By default, a table gets a hash index on its primary key, and it cannot have a second primary key
-    index. To use ART for the primary key, change this setting <b>before</b> you create the table:</p>
+  <p>By default, a table gets a <a href="indexes-hash.html">hash index</a> on its primary key, and it cannot
+    have a second primary key
+    index. To use ART for the primary key, change this default <b>before</b> you create the table. The first
+    line does this:</p>
   <pre>CALL enable_default_hash_index=false;
 CREATE NODE TABLE Person(ID INT64, PRIMARY KEY(ID));
 CREATE ART INDEX person_pk FOR (p:Person) ON (p.ID);</pre>
@@ -68,7 +73,8 @@ CREATE ART INDEX person_pk FOR (p:Person) ON (p.ID);</pre>
     <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/docs/art_index.md">ART index</a> (its section on storage is not current).</p>
 
   <h2>The ART index on disk</h2>
-  <p>The engine writes the whole tree to a continuous range of pages. The metadata records the start
+  <p>The engine writes the whole tree to a continuous range of pages. The
+    <a href="storage-metadata.html">metadata</a> records the start
     page, the page count and the size in bytes.</p>
   <div class="card">
     <div class="tree"><b>node</b>: shared prefix, then the row numbers of keys that end here

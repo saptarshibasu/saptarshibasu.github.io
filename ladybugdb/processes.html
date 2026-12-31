@@ -25,11 +25,13 @@
     <ol class="steps">
       <li><b>The database is open.</b> It started four workers, because this machine can run four threads at the
         same time. All workers sleep.</li>
-      <li><b>Your thread calls <code>query</code>.</b> It makes the plan and divides it into <b>tasks</b>. A
-        task is a part of the work.</li>
+      <li><b>Your thread calls <code>query</code>.</b> It makes the <a href="query-journey.html">plan</a>, the
+        list of steps that find the result. It divides the plan into
+        <b>tasks</b>. A task is a part of the work.</li>
       <li><b>Your thread puts a task in the queue.</b> The task reads a large table, and many threads can share
         it.</li>
-      <li><b>Your thread sleeps until the task ends.</b> The four workers take the same task and share its work. <code>query</code> returns only when the result is complete.</li>
+      <li><b>Your thread sleeps until the task ends.</b> The four workers take the same task and share its
+        work. <code>query</code> returns only when the result is complete.</li>
       <li><b>The task is complete.</b> Your thread wakes and returns the result. The workers sleep until the
         next task.</li>
     </ol>
@@ -45,22 +47,22 @@
 
   <h2>Several connections, one queue and one set of workers</h2>
   <p>LadybugDB runs inside the process of the application. When a database opens, it starts a fixed
-    number of worker threads. The default is one for each hardware thread. All connections share
-    them.</p>
+    number of worker threads. The default is the number of threads that the machine can run at the same time. All <a
+    href="clients.html">connections</a> share them.</p>
   <div class="card">
     <div class="lane"><b>Application threads</b><div class="row"><span class="box">connection
       1</span><span class="box">connection 2</span></div></div>
-    <div class="lane"><b>Task queue</b><div class="row"><span class="box">pipeline A</span><span
-      class="box">pipeline B</span><span class="box">pipeline C</span></div></div>
+    <div class="lane"><b>Task queue</b><div class="row"><span class="box">task A</span><span
+      class="box">task B</span><span class="box">task C</span></div></div>
     <div class="lane"><b>Worker threads</b><div class="row"><span class="box">1</span><span
       class="box">2</span><span class="box">3</span><span class="box">4</span></div></div>
     <p class="mute">Source:
       <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/common/task_system/task_scheduler.cpp">task_scheduler.cpp</a>,
       <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/processor/processor.cpp">processor.cpp</a>.</p>
   </div>
-  <p>The thread that calls <code>query</code> parses and plans the query, and divides the plan into
-    tasks, one for each <a href="query-execution.html">pipeline</a>. It puts a task in the queue
-    and sleeps until the task ends. A worker takes the first task in the queue that accepts another
+  <p>The thread that calls <code>query</code> makes the plan and divides it into tasks. Each task is one <a
+    href="query-execution.html#pipelines">pipeline</a>, a part of the plan whose steps run together. The thread puts a
+    task in the queue and sleeps until the task ends. A worker takes the first task in the queue that accepts another
     thread.</p>
 
   <h2>Which thread runs a task: four cases, and the limits</h2>
@@ -69,30 +71,41 @@
     <div class="list" id="who"></div>
     <p id="whoText"></p>
   </div>
-  <p>Two numbers limit the threads. The number of workers is constant after the database opens
-    (<code>maxNumThreads</code>). The <code>threads</code> setting of a connection limits how many
-    workers can work on one of its tasks.</p>
+  <p>Two numbers limit the threads:</p>
+  <ul>
+    <li><b>The number of workers.</b> The program can give it as the option <code>maxNumThreads</code> when it
+      opens the
+      database. After that, it is constant.</li>
+    <li><b>The number of workers for one task.</b> Each connection has a limit for its own tasks. Set it with <a
+      href="clients.html#private"><code>CALL threads=2</code></a>.</li>
+  </ul>
 
   <h2>What starts a checkpoint and other work, and which call waits</h2>
   <p>Other databases do this work in the background. Here it is a part of a call from the application:</p>
   <div class="card">
     <table><tr><th>Work</th><th>What starts it, and which call waits</th></tr>
       <tr><td><a href="recovery.html">Checkpoint</a></td><td>each of these causes a checkpoint, and its
-        caller waits. If <code>auto_checkpoint</code> is off, the first two do not
+        caller waits. If the setting <a href="clients.html#private"><code>auto_checkpoint</code></a> is off,
+        the first two
+        do not
         <ul>
-          <li>a commit that makes the log larger than 16 MB while no other transaction writes</li>
-          <li><code>COPY FROM</code></li>
-          <li>the creation of a large index</li>
+          <li>a commit that makes the <a href="recovery.html">log</a> of changes larger than 16 MB while no
+            other transaction
+            writes</li>
+          <li><a href="writes.html#copy"><code>COPY FROM</code></a>, which loads files into a table</li>
+          <li>the creation of an <a href="indexes-art.html">ART index</a> whose tree is larger than 256 MB</li>
           <li>the <code>CHECKPOINT</code> statement</li>
           <li>the close of the database</li>
         </ul></td></tr>
-      <tr><td>Removal of old row versions</td><td>the checkpoint. A database in memory has no
-        checkpoints. It removes them after a commit</td></tr>
-      <tr><td><a href="memory.html">Eviction</a> of cached pages</td><td>the thread that needs
+      <tr><td>Removal of old <a href="transactions.html#row-versions">row versions</a></td><td>the checkpoint. A <a
+        href="clients.html">database in memory</a> has no checkpoints. It removes them after a commit</td></tr>
+      <tr><td><a href="memory.html">Eviction</a>: the removal of cached pages from memory</td><td>the thread
+        that needs
         memory</td></tr>
-      <tr><td><a href="writes.html#statistics">Statistics</a></td><td>the plan of a query, or
-        <code>ANALYZE</code></td></tr>
-      <tr><td>Recovery</td><td>the call that opens the database</td></tr>
+      <tr><td><a href="writes.html#statistics">Statistics</a> about the neighbors in each relationship
+        table</td><td>the
+        first query whose plan needs them, or the statement <code>ANALYZE</code></td></tr>
+      <tr><td><a href="recovery.html">Recovery</a> after a crash</td><td>the call that opens the database</td></tr>
     </table>
   </div>
 
@@ -102,13 +115,16 @@
   <div class="card">
     <table><tr><th>Shared part</th><th>Protection</th></tr>
       <tr><td>Task queue</td><td>one mutex (a lock that only one thread can hold)</td></tr>
-      <tr><td>Cached pages</td><td>a state and a version number for each page. Atomic operations change
-        them</td></tr>
+      <tr><td>Cached pages</td><td>a <a href="memory.html#states">state and a version number</a> for each page.
+        A thread changes both in one step
+        that no other thread can interrupt (an atomic operation)</td></tr>
       <tr><td>Changed rows</td><td><a href="transactions.html">row versions</a>. A writer keeps its new
         rows private until commit</td></tr>
-      <tr><td>Catalog</td><td>versions of each entry, and one lock for each list</td></tr>
+      <tr><td><a href="catalog.html">Catalog</a>, the list of tables</td><td>versions of each entry, and one
+        lock for each of
+        its lists</td></tr>
       <tr><td>Transactions and commit order</td><td>one mutex. A thread does not hold it during the
-        write to the log</td></tr>
+        write to the <a href="recovery.html">log</a></td></tr>
     </table>
   </div>
 
@@ -128,8 +144,9 @@
       <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/wal/wal_replayer.cpp">wal_replayer.cpp</a>,
       <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/test/api/db_locking_test.cpp">db_locking_test.cpp</a>.</p>
   </div>
-  <p>A read-only database loads the log and the catalog once, when it opens. It does not see later
-    commits of the writer. To see them, open it again. A checkpoint of the writer also changes pages
+  <p>The program can ask for a read-only database when it opens the file. Such a database loads the log and the
+    catalog once, at this moment. It does not see later commits of the writer. To see them, open it again.</p>
+  <p>A checkpoint of the writer also changes pages
     that an open reader uses. If a writer is busy, do not keep a reader open for a long time. If you
     need several writers, use one process, one <code>Database</code> and many connections.</p>
 </main>

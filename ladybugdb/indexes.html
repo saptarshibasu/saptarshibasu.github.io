@@ -28,7 +28,8 @@
         persons, this is much work.</li>
       <li><b>With an index, the engine calculates.</b> Here it divides 93 by 4. The remainder is 1, so it
         reads only slot 1.</li>
-      <li><b>The slot holds the row number.</b> The engine compares the ids in the slot. Next to 93 it finds row 2. With this number, it can read the correct row of the table.</li>
+      <li><b>The slot holds the row number.</b> The engine compares the ids in the slot. Next to 93 it finds
+        row 2. With this number, it can read the correct row of the table.</li>
       <li><b>The engine reads row 2.</b> The person is Carol. The other slots and the other rows were not
         necessary.</li>
     </ol>
@@ -48,23 +49,27 @@
     <tr><td><b>Made</b></td><td>by default, for the primary key</td>
       <td>with <code>CREATE ART INDEX</code>, or for a <a href="#unique">UNIQUE constraint</a></td></tr>
     <tr><td><b>Can index</b></td><td>the primary key</td><td>the primary key or another property</td></tr>
-    <tr><td><b>Answers</b></td><td>equality</td><td>equality. The optimizer uses it for ranges only if it is the primary key index</td></tr>
+    <tr><td><b>Answers</b></td><td>equality</td><td>equality. The optimizer uses it for ranges only if it is
+      the primary key index</td></tr>
   </table>
-  <p>An extension can add more index types.</p>
+  <p>The <b>optimizer</b> is the part of the engine that <a href="query-planning.html#rules">improves the
+    plan</a> of a query. An <a
+    href="extensions.html">extension</a> can add more index types.</p>
 
   <h2>Which index the engine uses for each query filter</h2>
   <table><tr><th>Query filter</th><th>What the engine does</th></tr>
-    <tr><td><code>p.ID = 7</code></td><td>if the pattern has only one node table, the optimizer uses
-      its primary key index for a primary key scan</td></tr>
+    <tr><td><code>p.ID = 7</code></td><td>if the pattern names only one node table, the optimizer replaces the
+      read of the table with a search in its primary key
+      index</td></tr>
     <tr><td><code>p.ID IN [1, 2]</code></td><td>index lookups or a table scan. The optimizer uses the
-      one with the lower estimated cost</td></tr>
+      one with the lower <a href="query-planning.html">estimated cost</a></td></tr>
     <tr><td><code>p.ID &gt; 10</code></td><td>only an ART index can do this. The optimizer uses it
       only if its estimated cost is lower</td></tr>
     <tr><td>another property <code>=</code> a value</td><td>the optimizer searches the catalog for an
       ART index on the property. It uses the index if its estimated cost is lower</td></tr>
     <tr><td><code>=</code> or <code>IN</code> on a primary key with no stored index</td><td>the engine
-      can build a hash index in memory for the query (<code>enable_in_memory_hash_index</code>, on by
-      default)</td></tr>
+      can build a hash index in memory. Later queries can use it too. The setting <a
+      href="clients.html#private"><code>enable_in_memory_hash_index</code></a> is on by default</td></tr>
     <tr><td>no suitable index</td><td>the engine scans the table and applies the filter</td></tr>
   </table>
   <p class="mute">Source:
@@ -74,7 +79,9 @@
   <p>For the primary key index and indexes made with <code>CREATE INDEX</code>:</p>
   <table><tr><th>When</th><th>Hash index</th><th>ART index</th></tr>
     <tr><td><b>Insert, before commit</b></td><td colspan="2">the new row and its key stay in the
-      private memory of the transaction (<code>COPY</code> is different, see below)</td></tr>
+      private memory of the <a href="transactions.html">transaction</a> (the bulk load <code>COPY FROM</code>
+      is different, see
+      below)</td></tr>
     <tr><td><b>Commit</b></td><td>the engine adds the keys to a part of the index in memory. A search
       checks this part before the slots</td><td>the first change loads the whole tree into memory. The
       engine then adds the keys</td></tr>
@@ -83,22 +90,28 @@
     <tr><td><b>Update of an indexed property</b></td><td>none. You cannot change a primary
       key</td><td>on a committed row, the new key goes into the index before commit, and the old key
       stays. Rollback does not remove the new key. A search checks the row and skips the key</td></tr>
-    <tr><td><b>Delete</b></td><td colspan="2">the entry stays in the index. Row versions hide the
-      deleted row</td></tr>
-    <tr><td><b>Checkpoint</b></td><td>the engine removes the entries of deleted rows and merges new
-      keys into the slots, through shadow pages</td><td>the engine removes the entries of deleted rows
+    <tr><td><b>Delete</b></td><td colspan="2">the entry stays in the index. The
+      <a href="transactions.html#row-versions">versions of the row</a> say that it is
+      deleted, so a search skips it</td></tr>
+    <tr><td><b><a href="writes.html">Checkpoint</a></b>, the step that writes changes to the data
+      file</td><td>the engine removes the
+      entries of deleted rows and merges new keys into the slots. It writes the changed pages through the <a
+      href="recovery.html">shadow file</a></td><td>the engine removes the entries of deleted rows
       and old values. It writes a changed tree completely to new pages, and the old pages become
       free</td></tr>
   </table>
-  <p>A checkpoint keeps entries that an open reader still needs. <code>COPY</code> adds keys to a hash
-    index during the load, before commit.</p>
-  <p>When you create an ART index, the engine also writes the tree to the write-ahead
-    log. For a large tree it runs a checkpoint instead.</p>
+  <p>A checkpoint keeps entries that an open reader still needs. <a href="writes.html#copy"><code>COPY
+    FROM</code></a> adds keys to a hash index during the load, before commit.</p>
+  <p>When you create an ART index, the engine also writes the tree to the <a href="recovery.html">write-ahead
+    log</a>. If the tree is
+    larger than 256 MB, it runs a checkpoint instead.</p>
   <p class="mute">Source:
     <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/table/node_table.cpp">node_table.cpp</a>.</p>
 
   <h2 id="unique">Indexes for UNIQUE constraints</h2>
-  <p>Each <code>UNIQUE</code> constraint has its own ART index. This index only prevents duplicates.
+  <p>A <code>UNIQUE</code> constraint is a rule: no two rows can have the same value in a property. You add it
+    with <code>CREATE
+    CONSTRAINT</code>. Each one has its own ART index. This index only prevents duplicates.
     Query filters do not use it.</p>
   <table><tr><th></th><th>Index for a UNIQUE constraint</th></tr>
     <tr><td><b>Covers</b></td><td>one or more properties of a node table or a relationship table. For
@@ -115,7 +128,11 @@
     <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/docs/unique_constraints.md">unique constraints</a>.</p>
 
   <h2>Where the engine records an index</h2>
-  <p>Two places record the details of an index.</p>
+  <p>Two places record the details of an index. The <a href="catalog.html">catalog</a> is the list of all
+    tables, and the <a
+    href="storage-metadata.html">metadata</a> says where their data is in the file. <code>_PK</code> is the
+    name that the engine
+    gives to a default index.</p>
   <table><tr><th></th><th>Catalog</th><th>Metadata</th></tr>
     <tr><td><b>Holds</b></td><td>type, table, name, indexed property</td><td>the same information, and
       the key type, a mark for the primary key, and the positions of its pages</td></tr>

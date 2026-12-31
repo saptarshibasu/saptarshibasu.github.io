@@ -17,8 +17,9 @@
   <h1>What survives a crash?</h1>
 </header>
 <main>
-  <p>A committed change survives a crash. The commit first writes its changes to a <b>log</b> on the
-    disk. After a crash, the database reads the log and restores these changes. This is
+  <p>A change that a <a href="transactions.html">transaction</a> committed survives a crash. The commit first
+    writes its changes to
+    a <b>log</b> on the disk. After a crash, the database reads the log and restores these changes. This is
     <b>recovery</b>.</p>
 
   <section class="figure" id="figure" aria-label="Interactive figure: the log, the memory and the data file in a crash">
@@ -40,8 +41,9 @@
     them. If the record is not there, recovery applies none.</p>
   <p><b>The commit waits for the disk.</b> The program gets its answer only after the records are on the
     disk. Thus a commit that succeeded is safe, although the data file did not change.</p>
-  <p><b>One exception:</b> rows from a bulk load are not in the log. They are safe after a <a
-    href="writes.html">checkpoint</a>.</p>
+  <p><b>One exception:</b> rows from a <a href="writes.html#copy">bulk load</a> with <code>COPY FROM</code> are
+    not in the log. They
+    are safe after a <a href="writes.html">checkpoint</a>, which moves the changes into the data file.</p>
   <p><b>A crash during a checkpoint is a normal case.</b> The new pages are still in a separate file. Recovery copies
     them again, and a second copy causes no damage.</p>
 
@@ -51,13 +53,15 @@
     and restores the committed changes.</p>
   <div class="card">
     <div class="tree"><b>shop.db.wal</b>
-      <div class="tree"><b>header</b>: ID of the database, and a mark that says if checksums are on</div>
+      <div class="tree"><b>header</b>: ID of the database, and a mark that says if the records have checksums</div>
       <div class="tree"><b>BEGIN</b></div>
       <div class="tree"><b>one record for each change</b>: for example the values of 100 new
         rows</div>
       <div class="tree"><b>COMMIT</b></div>
       <div class="tree"><b>BEGIN</b>, the next transaction, and so on</div></div>
-    <p class="mute">Each record has a length and, by default, a checksum. Source:
+    <p class="mute">Each record has a length and, by default, a checksum: a number computed from its bytes,
+      which shows if they are
+      damaged. Source:
       <a href="https://github.com/LadybugDB/ladybug/tree/6dacef83c43dff8629d173f2462b7735c863b729/src/include/storage/wal/record">record</a>, <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/wal/wal.cpp">wal.cpp</a>.</p>
   </div>
   <p>Records describe rows and tables, not pages. While a transaction runs, it writes its records to a
@@ -69,8 +73,11 @@
         FROM</code>. They go directly to the data file, and the commit usually runs a <a
         href="writes.html">checkpoint</a></td></tr>
       <tr><td><code>CREATE</code>, <code>ALTER</code> and <code>DROP</code> of tables and other catalog
-        entries</td><td>The contents of a large new index, for the same reason</td></tr>
-      <tr><td>Sequences, and loads of extensions</td><td>Transactions that rolled back</td></tr>
+        entries</td><td>The contents of a new <a href="indexes-art.html">ART index</a> with a tree larger than
+        256 MB. The commit runs a checkpoint
+        instead</td></tr>
+      <tr><td>New numbers from a <a href="catalog.html">sequence</a>, and the <code>LOAD</code> of an <a
+        href="extensions.html">extension</a></td><td>Transactions that rolled back</td></tr>
     </table>
   </div>
 
@@ -113,12 +120,14 @@
     <p class="mute">Source:
       <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/wal/wal_replayer.cpp">wal_replayer.cpp</a>.</p>
   </div>
-  <p><code>throwOnWalReplayFailure</code> is off by default. If it is on, the database also refuses to
-    open in the first case. If a write to the log fails, for example because the disk is full, the
+  <p><code>throwOnWalReplayFailure</code> is an option that the program can set when it opens the database. It
+    is off by default. If it
+    is on, the database also refuses to open in the first case. If a write to the log fails, for example
+    because the disk is full, the
     database refuses all further writes until you open it again. The exact rules are in
     <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/docs/checkpoint_recovery.md">checkpoint recovery</a>.</p>
 
-  <h2>How to make a backup</h2>
+  <h2 id="backup">How to make a backup</h2>
   <div class="card">
     <table><tr><th>Way</th><th>How to use it</th></tr>
       <tr><td><code>EXPORT DATABASE 'folder'</code></td><td>writes the data to files, with scripts that
@@ -126,7 +135,8 @@
         can have a newer version</td></tr>
       <tr><td>Copy of the database file</td><td>only while the database is closed. A normal close
         usually runs a checkpoint. If a <code>.wal</code> file still exists, copy it too. Also copy the
-        files of <a href="partitioning.html">partitions</a> and named graphs</td></tr>
+        files of <a href="partitioning.html">partitions</a> and of the
+        <a href="clients.html#private">graphs</a> that you made</td></tr>
     </table>
   </div>
   <p>A checkpoint usually deletes the log. If a transaction that started earlier is still open, the log

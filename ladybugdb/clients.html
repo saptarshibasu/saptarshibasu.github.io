@@ -70,9 +70,9 @@
   <p>One connection runs one call at a time. It has a lock: if a second thread uses the same connection, that thread waits
     until the first call ends. To run queries in parallel, open one connection for each thread.</p>
 
-  <h2>What is private to a connection, and what all connections share</h2>
+  <h2 id="private">What is private to a connection, and what all connections share</h2>
   <p>Each connection has its own state, for example its open <a href="transactions.html">transaction</a> and its
-    <a href="#stop">time limit</a> for a query. This state
+    <a href="clients-queries.html#stop">time limit</a> for a query. This state
     is a <b>session</b>. It starts when the program makes the <code>Connection</code> object, and ends when the
     program closes it.</p>
   <p>Two queries are in the same session only if the program runs them with the same <code>Connection</code>
@@ -85,9 +85,9 @@
     <table><tr><th>Private to the connection</th><th>Shared by all connections</th></tr>
       <tr><td>the open transaction, if any</td><td>the data, the list of tables (<a
         href="catalog.html">catalog</a>) and the memory for pages (<a href="memory.html">buffer pool</a>)</td></tr>
-      <tr><td><a href="#prepared">prepared statements</a></td><td><a href="data-sources.html#attach">attached
+      <tr><td><a href="clients-queries.html#prepared">prepared statements</a></td><td><a href="data-sources.html#attach">attached
         databases</a></td></tr>
-      <tr><td>limits for each query: the number of threads (<code>threads</code>), the <a href="#stop">time</a>
+      <tr><td>limits for each query: the number of threads (<code>threads</code>), the <a href="clients-queries.html#stop">time</a>
         (<code>timeout</code>) and the <a href="query-execution-paths.html">length of a path</a>
         (<code>var_length_extend_max_depth</code>)</td><td>the default database, which <code>USE</code> selects, and
           the default graph, which <code>USE GRAPH</code> selects</td></tr>
@@ -111,79 +111,6 @@
   <p>Without <code>BEGIN TRANSACTION</code>, every statement runs in its own transaction. The
     transaction commits if the statement succeeds, and rolls back if it fails. If you close a
     connection, its open transaction rolls back. See <a href="transactions.html">Transactions</a>.</p>
-
-  <h2 id="prepared">Prepared statements, and when the engine plans them again</h2>
-  <p>Before a query runs, the engine makes a <b>plan</b>: the list of steps that find the result. The page <a
-    href="query-journey.html">Query journey</a> shows how. For a <b>prepared statement</b>, the engine makes the plan
-    once and stores it. The statement can then run many times with different values for its parameters.</p>
-  <p>A stored plan can become wrong, for example after a change to a table. To find this, the database has a
-    <b>version number</b>. A change to the definition of a table increases it. Each stored plan keeps the number from
-    the time when it was made. Before each run, the engine compares the two numbers and makes a few other checks. Choose
-    what changed after the last run.</p>
-  <div class="card">
-    <div class="list" id="prep"></div>
-    <p id="prepText"></p>
-    <p class="mute">Source: <code>executeWithParams</code> in
-      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/main/client_context.cpp">client_context.cpp</a>.</p>
-  </div>
-  <p>A statement belongs to the connection that prepared it. A prepared statement is one statement. The
-    <code>query</code> call accepts several, with semicolons between them.</p>
-
-  <h2>The two forms of a result: rows and Arrow</h2>
-  <p>In both forms, the complete result is in memory before the call returns. The program selects the form with the
-    call that it uses. The form decides how the program reads the values.</p>
-  <p>This example has a result with three rows and two columns, <code>name</code> and <code>age</code>.</p>
-  <div class="card panes">
-    <div><p class="label"><b>Rows</b>, with <code>query</code>: one row for each <code>getNext()</code></p>
-      <div class="cells"><div class="cell"><b>Alice</b></div><div class="cell"><b>25</b></div></div>
-      <div class="cells"><div class="cell"><b>Bob</b></div><div class="cell"><b>41</b></div></div>
-      <div class="cells"><div class="cell"><b>Carol</b></div><div class="cell"><b>33</b></div></div></div>
-    <div><p class="label"><b>Arrow</b>, with <code>queryAsArrow</code>: all values of a column together</p>
-      <div class="cells"><div class="cell"><b>Alice</b></div><div class="cell"><b>Bob</b></div><div class="cell"><b>Carol</b></div></div>
-      <div class="cells"><div class="cell"><b>25</b></div><div class="cell"><b>41</b></div><div class="cell"><b>33</b></div></div></div>
-  </div>
-  <p><b>Rows</b> are for a program that uses the result one row at a time, for example to print it. Each
-    <code>getNext()</code> writes the next row into the same row object. If you want to keep a row, copy it before
-    the next call.</p>
-  <p><b>Arrow</b> is a standard format for columns in memory. Use it to give the result to a data tool that reads
-    Arrow. The tool then gets complete columns, and your program does not copy the values row by row.</p>
-  <p>The rows of an Arrow result are in groups. A group is a <b>chunk</b>. You give the maximum number of rows in a chunk to
-    <code>queryAsArrow</code>. The program reads the chunks with <code>getNextArrowChunk()</code>. On an Arrow result,
-    <code>getNext()</code> gives an error.</p>
-  <p class="mute">Source:
-    <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/main/query_result/materialized_query_result.cpp">materialized_query_result.cpp</a> for rows,
-    <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/main/query_result/arrow_query_result.cpp">arrow_query_result.cpp</a> for Arrow.</p>
-  <p>After an error, the result has <code>isSuccess()</code> equal to false and contains the message.</p>
-
-  <h2 id="stop">How to stop a query</h2>
-  <p>The thread that calls <code>query</code> waits until the query ends, so it cannot stop the query itself. There
-    are two ways to stop it.</p>
-  <ul>
-    <li><b>Another thread calls <code>interrupt()</code>.</b> It uses the same <code>Connection</code> object. This
-      call does not wait for the lock of the connection, so it works while the query runs. The command-line program
-      does this when you press Ctrl+C.</li>
-    <li><b>You set a time limit before the query.</b> The setting <code>timeout</code> is the maximum time for one
-      query, in milliseconds. It applies to all later queries of this connection. The default is 0, which means no
-      limit. This example sets 5 seconds:</li>
-  </ul>
-  <pre>CALL timeout=5000;</pre>
-  <p>Both ways use the same mechanism. Each connection has a true or false value in memory, with the name
-    <code>interrupted</code>.</p>
-  <ol>
-    <li>The start of a query sets <code>interrupted</code> to false. An <code>interrupt()</code> before this moment has
-      no effect on the query.</li>
-    <li>A call to <code>interrupt()</code> sets it to true. If there is a time limit, the thread that waits for the query
-      measures the time, and sets it to true at the limit.</li>
-    <li>An <a href="query-execution.html">operator</a> is one step of the plan. Each operator reads <code>interrupted</code> before it makes
-      its next batch of rows. If the value is true, the operator stops with an error.</li>
-    <li>The call to <code>query</code> returns a result with the error <code>Interrupted.</code> The connection can then
-      run another query.</li>
-  </ol>
-  <p>A query does not stop immediately, because an operator first completes the batch that it works on.</p>
-  <p class="mute">Source:
-    <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/include/main/client_context.h">client_context.h</a>,
-    <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/common/task_system/task_scheduler.cpp">task_scheduler.cpp</a>,
-    <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/processor/operator/physical_operator.cpp">physical_operator.cpp</a>.</p>
 
   <h2>Who can read the data: no users and no passwords</h2>
   <p>LadybugDB has no users, passwords or permissions. Any person who can open the file can read all of

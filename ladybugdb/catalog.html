@@ -18,7 +18,8 @@
 </header>
 <main>
   <p>The <b>catalog</b> is the list of all tables, with their columns and types. While the database is open,
-    the whole catalog is in memory. If a table changes, its entry gets a new version, so each transaction
+    the whole catalog is in memory. If a table changes, its entry gets a new version, so each
+    <a href="transactions.html">transaction</a>
     sees the columns that are correct for it.</p>
 
   <section class="figure" id="figure" aria-label="Interactive figure: versions of one catalog entry">
@@ -27,8 +28,10 @@
         its two columns.</li>
       <li><b>Transaction A adds a column</b> with <code>ALTER TABLE Person ADD age INT64</code>. The engine
         does not edit the entry. It puts a new version in front, and only A sees it.</li>
-      <li><b>A commits at time 9.</b> B is still open. It started before the <code>ALTER</code>.</li>
-      <li><b>B still sees the old version</b>, with <code>id</code> and <code>name</code>. The new version has the commit time 9, and B started before that. C started after 9, so it sees the new
+      <li><b>A commits at time 9.</b> The time is a counter in the database, and each commit increases it. B is
+        still open. It started before the <code>ALTER</code>.</li>
+      <li><b>B still sees the old version</b>, with <code>id</code> and <code>name</code>. The new version has
+        the commit time 9, and B started before that. C started after 9, so it sees the new
         version.</li>
       <li><b>A can also roll back.</b> Then the engine removes the new version, and every transaction sees the
         old one.</li>
@@ -43,20 +46,46 @@
 
   <h2>What is in the catalog</h2>
   <div class="card">
-    <p>The catalog has its own pages. It consists of 11 lists, one after another:</p>
+    <p>The catalog has its own pages. It consists of 11 lists, one after another. The table below says what
+      each list is for:</p>
     <div class="row"><span class="box">tables</span><span class="box">sequences</span><span
       class="box">functions</span><span class="box">types</span><span
       class="box">indexes</span><span class="box">constraints</span><span
       class="box">macros</span><span class="box">internal tables</span><span class="box">internal
       sequences</span><span class="box">internal functions</span><span
       class="box">graphs</span></div>
-    <div class="tree"><b>each list</b>: next object ID, number of entries, then the entries
+    <div class="tree"><b>each list</b>: next object ID (a number that identifies an entry), number of entries,
+      then the entries
       <div class="tree"><b>each entry</b>: type, name, object ID, and a mark if it belongs to another entry
         <div class="tree">table entries add: comment, properties (name, type, default)
-          <div class="tree">node table adds: primary key name, sort and storage settings,
-            partitioning</div>
-          <div class="tree">relationship table adds: multiplicities, storage direction, the pairs of
+          <div class="tree">node table adds: name of the primary key, sort order and place of the data if you
+            set them, <a
+            href="partitioning.html">partitions</a></div>
+          <div class="tree">relationship table adds: multiplicity and storage direction (see below), and the pairs of
             node tables that it connects</div></div></div></div>
+    <table><tr><th>List</th><th>What makes an entry</th></tr>
+      <tr><td>Tables</td><td><code>CREATE NODE TABLE</code> and <code>CREATE REL TABLE</code></td></tr>
+      <tr><td>Sequences</td><td><code>CREATE SEQUENCE</code>. A sequence gives a new number each time that a
+        statement asks
+        for one. The engine also makes one for each column of the type <code>SERIAL</code>, whose values it
+        counts up itself</td></tr>
+      <tr><td>Functions, macros</td><td>the functions of the engine and of <a href="extensions.html">extensions</a>. A
+        macro is a <a href="functions.html">function that you write in Cypher</a></td></tr>
+      <tr><td>Types</td><td><code>CREATE TYPE</code></td></tr>
+      <tr><td>Indexes, constraints</td><td>an <a href="indexes.html">index</a> that you create, and a <a
+        href="indexes.html#unique"><code>UNIQUE</code> rule</a></td></tr>
+      <tr><td>Graphs</td><td><code>CREATE GRAPH</code>. A <a href="clients.html#private">graph</a> is a
+        separate set of
+        tables</td></tr>
+      <tr><td>Internal tables, sequences, functions</td><td>objects that the engine or an extension makes for
+        itself. An
+        ordinary query cannot use their names</td></tr>
+    </table>
+    <p><b>Multiplicity</b> says how many relationships a node can have in a table. With <code>MANY_ONE</code>,
+      for example,
+      a node has at most one relationship that starts at it. <b>Storage direction</b> says if the table keeps lists of
+      relationships for both end nodes, which is the default, or for only one of them. See
+      <a href="storage-csr.html">Relationships (CSR)</a>.</p>
     <p class="mute">Source:
       <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/catalog/catalog.cpp">catalog.cpp</a> and <a href="https://github.com/LadybugDB/ladybug/tree/6dacef83c43dff8629d173f2462b7735c863b729/src/catalog/catalog_entry">catalog_entry</a>.</p>
   </div>
@@ -98,7 +127,8 @@
   </div>
 
   <h2>How a string is stored</h2>
-  <p>In memory, a string uses 16 bytes: 4 for the length and 12 for text. Type a string to see its layout.</p>
+  <p>In memory, the engine keeps 16 bytes for each string: 4 for the length and 12 for text. Type a string to
+    see its layout.</p>
   <div class="card">
     <label class="chk">Text <input type="text" id="str" value="Ladybug" maxlength="40"></label>
     <div class="row" id="strOut"></div>

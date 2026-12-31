@@ -26,7 +26,8 @@
         Choose a person.</li>
       <li><b>Who does Dan follow?</b> In Cypher you write the pattern as you draw it: <code>( )</code> is a
         node and <code>-[ ]-&gt;</code> is an arrow.</li>
-      <li><b>The query returns one name for each arrow that starts at Dan.</b> There is one, and it goes to Alice. Choose a person to change the
+      <li><b>The query returns one name for each arrow that starts at Dan.</b> There is one, and it goes to
+        Alice. Choose a person to change the
         query.</li>
     </ol>
   </section>
@@ -47,11 +48,22 @@
     <tr><th>Query language</th><td>Cypher</td></tr>
     <tr><th>Runs as</th><td>Library in your program</td></tr>
     <tr><th>Written in</th><td>C++</td></tr>
-    <tr><th>Storage</th><td>Columnar node groups. Relationships in CSR. 4 KB pages</td></tr>
-    <tr><th>Transactions</th><td>MVCC</td></tr>
-    <tr><th>Durability</th><td>Write-ahead log and shadow files</td></tr>
-    <tr><th>Execution</th><td>Vectorized, morsel-driven, factorized</td></tr>
-    <tr><th>Indexes</th><td>Hash (default) and ART</td></tr>
+    <tr><th>Storage</th><td>In columns, for each <a href="storage.html">node group</a> of 131,072 rows. The
+      neighbors of a node are together
+      (<a href="storage-csr.html">CSR</a>). The file has pages of 4 KB</td></tr>
+    <tr><th>Transactions</th><td><a href="transactions.html">MVCC</a>: a writer keeps the old version of a row
+      for the readers that need it</td></tr>
+    <tr><th>Durability</th><td>A commit writes its changes to a <a href="recovery.html">write-ahead log</a>
+      first. Later, a <a
+      href="writes.html">checkpoint</a> moves them into the data file, through a separate shadow file</td></tr>
+    <tr><th>Execution</th><td><a href="functions.html">Vectorized</a>: an operation computes up to 2,048 values
+      at a time.<br><a
+      href="query-execution.html">Morsel-driven</a>: threads share a table piece by piece.<br><a
+      href="query-execution.html#factorization">Factorized</a>: lists of neighbors stay lists, and not all
+      pairs</td></tr>
+    <tr><th>Indexes</th><td><a href="indexes-hash.html">Hash</a> by default.
+      <a href="indexes-art.html">ART</a>, a tree with its keys in order,
+      if you ask for it</td></tr>
     <tr><th>License</th><td>MIT</td></tr>
   </table>
 </main>

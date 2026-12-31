@@ -16,16 +16,16 @@ const fig = steps($('figure'), {
   }
 });
 const rows = el('div', {}, fig.picture);
-el('p', {className: 'label', textContent: 'Simplified: an insert of one node. The transaction also has a private log.'}, fig.picture);
+el('p', {className: 'label', textContent: 'Simplified: an insert of one node. The transaction first keeps its log records in private memory.'}, fig.picture);
 fig.show(0);
 
 
 /* path of a change */
 const kinds = {
-  'Insert a node': ['The row goes into the private LocalStorage of the transaction. The engine compares its primary key with the keys of the table and of its other new rows.', 'The engine adds the row to the last node group in memory, and the row gets its final position. The indexes get its primary key.', 'The engine compresses the rows in memory and writes them to pages.'],
-  'Insert a relationship': ['The row goes into LocalStorage once, with an index for each direction.', 'The engine copies the row to the forward table and the backward table in memory. Each table adds it to the list of its node.', 'The engine writes each changed CSR region again, with the new neighbors.'],
-  'Update a property': ['UpdateInfo holds the new value, next to the column. Other readers still see the old value. If this transaction inserted the row, the value changes in LocalStorage.', 'The new value gets the commit timestamp and becomes visible.', 'If the new value fits the compression of its segment, the engine changes the segment on its page. If it does not fit, the engine writes the segment to new pages.'],
-  'Delete': ['The row gets a delete version with the ID of this transaction. If this transaction inserted the row, the engine removes it from LocalStorage.', 'The delete version changes to the commit timestamp.', 'The engine saves the delete mark. The box about space explains it.']
+  'Insert a node': ['The row goes into LocalStorage, the private memory of the transaction for new rows. The engine compares its primary key with the keys of the table and of its other new rows.', 'The engine adds the row to the last node group in memory, and the row gets its final position. The indexes get its primary key.', 'The engine compresses the rows in memory and writes them to pages.'],
+  'Insert a relationship': ['The row goes into LocalStorage, the private memory of the transaction, once. It has an index for each direction.', 'The engine copies the row to the forward table and the backward table in memory. Each table adds it to the list of its node.', 'The engine writes each changed region of the neighbor lists again, with the new neighbors.'],
+  'Update a property': ['A list next to the column (UpdateInfo) holds the new value. Other readers still see the old value. If this transaction inserted the row, the value changes in its private memory (LocalStorage).', 'The new value gets the commit timestamp and becomes visible.', 'If the new value fits the compression of its segment, the engine changes the segment on its page. If it does not fit, the engine writes the segment to new pages.'],
+  'Delete': ['The row gets a delete version with the ID of this transaction. If this transaction inserted the row, the engine removes it from its private memory (LocalStorage).', 'The delete version changes to the commit timestamp.', 'The engine saves the delete mark. The section about space explains it.']
 };
 choices($('kind'), Object.keys(kinds), i => {
   Object.values(kinds)[i].forEach((text, j) => { $('w' + j).textContent = text; });

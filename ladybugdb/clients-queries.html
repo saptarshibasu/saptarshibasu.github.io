@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en" data-db="ladybugdb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How does a program control its queries? - LadybugDB internals</title>
+<meta name="description" content="Prepared statements, the two forms of a result in LadybugDB, and how to stop a query.">
+<link rel="icon" href="../assets/icon.svg">
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/theme.js"></script>
+</head>
+<body>
+<noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All
+  databases</a></p></noscript>
+<nav aria-label="Topics"><div id="tabs"></div></nav>
+<header>
+  <h1>How does a program control its queries?</h1>
+</header>
+<main>
+  <p>A program can prepare a query once and run it many times. It can read the result by rows or by columns. It
+    can also stop a query that takes too long. For this, it needs a second thread or a time limit.</p>
+
+  <section class="figure" id="figure" aria-label="Interactive figure: one thread runs a query and another thread stops it">
+    <ol class="steps">
+      <li><b>Thread 1 of your program calls <code>query</code>.</b> Each <a href="clients.html">connection</a> has a
+        value with the name <code>interrupted</code>. The start of a query sets it to false.</li>
+      <li><b>Thread 1 waits, and a thread of the database does the work.</b> This <a href="processes.html">worker</a>
+        reads the table in batches of rows. Before each batch, it reads the value.</li>
+      <li><b>Thread 2 of your program calls <code>interrupt()</code></b> on the same connection. The call only
+        sets the
+        value to true, and then it returns.</li>
+      <li><b>The worker first completes its batch.</b> Then it reads the value before the next batch. The value is
+        true, so the worker stops with an error.</li>
+      <li><b>The call to <code>query</code> returns.</b> The result has the error <code>Interrupted.</code> and
+        no rows.
+        The connection can run another query.</li>
+    </ol>
+  </section>
+
+  <h2>Why does it work this way?</h2>
+  <p><b>The thread that called <code>query</code> cannot stop it.</b> It waits until the query ends. For this
+    reason, a
+    different thread must do it.</p>
+  <p><b>Nothing stops a worker in the middle of a batch.</b> The worker stops itself, and only between two
+    batches. So a stop can need a moment.</p>
+  <p><b>A plan is work too.</b> If the program runs the same query many times, a prepared statement does the work of
+    the plan only once.</p>
+
+  <h2 id="stop">How to stop a query</h2>
+  <p>The thread that calls <code>query</code> waits until the query ends, so it cannot stop the query itself. There
+    are two ways to stop it.</p>
+  <ul>
+    <li><b>Another thread calls <code>interrupt()</code>.</b> It uses the same <code>Connection</code> object. This
+      call does not wait for the lock of the connection, so it works while the query runs. The command-line program
+      does this when you press Ctrl+C.</li>
+    <li><b>You set a time limit before the query.</b> The setting <code>timeout</code> is the maximum time for one
+      query, in milliseconds. It applies to all later queries of this connection. The default is 0, which means no
+      limit. This example sets 5 seconds:</li>
+  </ul>
+  <pre>CALL timeout=5000;</pre>
+  <p>The figure shows the first way. Both ways use the same mechanism:</p>
+  <ol>
+    <li>The start of a query sets <code>interrupted</code> to false. An <code>interrupt()</code> before this
+      moment has
+      no effect on the query.</li>
+    <li>A call to <code>interrupt()</code> sets it to true. If there is a time limit, the thread that waits for
+      the query
+      measures the time, and sets it to true at the limit.</li>
+    <li>An <a href="query-execution.html">operator</a> is one step of the plan. Each operator reads
+      <code>interrupted</code> before it makes
+      its next batch of rows. If the value is true, the operator stops with an error.</li>
+    <li>The call to <code>query</code> returns a result with the error <code>Interrupted.</code> The connection
+      can then
+      run another query.</li>
+  </ol>
+  <p>A query does not stop immediately, because an operator first completes the batch that it works on.</p>
+  <p class="mute">Source:
+    <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/include/main/client_context.h">client_context.h</a>,
+    <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/common/task_system/task_scheduler.cpp">task_scheduler.cpp</a>,
+    <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/processor/operator/physical_operator.cpp">physical_operator.cpp</a>.</p>
+
+  <h2 id="prepared">Prepared statements, and when the engine plans them again</h2>
+  <p>Before a query runs, the engine makes a <b>plan</b>: the list of steps that find the result. The page <a
+    href="query-journey.html">Query journey</a> shows how. For a <b>prepared statement</b>, the engine makes the plan
+    once and stores it. The statement can then run many times with different values for its parameters.</p>
+  <p>A stored plan can become wrong, for example after a change to a table. To find this, the database has a
+    <b>version number</b>. A change to the definition of a table increases it. Each stored plan keeps the number from
+    the time when it was made. Before each run, the engine compares the two numbers and makes a few other
+    checks. Choose
+    what changed after the last run.</p>
+  <div class="card">
+    <div class="list" id="prep"></div>
+    <p id="prepText"></p>
+    <p class="mute">Source: <code>executeWithParams</code> in
+      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/main/client_context.cpp">client_context.cpp</a>.</p>
+  </div>
+  <p>A statement belongs to the connection that prepared it. A prepared statement is one statement. The
+    <code>query</code> call accepts several, with semicolons between them.</p>
+
+  <h2>The two forms of a result: rows and Arrow</h2>
+  <p>In both forms, the complete result is in memory before the call returns. The program selects the form with the
+    call that it uses. The form decides how the program reads the values.</p>
+  <p>This example has a result with three rows and two columns, <code>name</code> and <code>age</code>.</p>
+  <div class="card panes">
+    <div><p class="label"><b>Rows</b>, with <code>query</code>: one row for each <code>getNext()</code></p>
+      <div class="cells"><div class="cell"><b>Alice</b></div><div class="cell"><b>25</b></div></div>
+      <div class="cells"><div class="cell"><b>Bob</b></div><div class="cell"><b>41</b></div></div>
+      <div class="cells"><div class="cell"><b>Carol</b></div><div class="cell"><b>33</b></div></div></div>
+    <div><p class="label"><b>Arrow</b>, with <code>queryAsArrow</code>: all values of a column together</p>
+      <div class="cells"><div class="cell"><b>Alice</b></div><div class="cell"><b>Bob</b></div><div class="cell"><b>Carol</b></div></div>
+      <div class="cells"><div class="cell"><b>25</b></div><div class="cell"><b>41</b></div><div class="cell"><b>33</b></div></div></div>
+  </div>
+  <p><b>Rows</b> are for a program that uses the result one row at a time, for example to print it. Each
+    <code>getNext()</code> writes the next row into the same row object. If you want to keep a row, copy it before
+    the next call.</p>
+  <p><b>Arrow</b> is a standard format for columns in memory. Use it to give the result to a data tool that reads
+    Arrow. The tool then gets complete columns, and your program does not copy the values row by row.</p>
+  <p>The rows of an Arrow result are in groups. A group is a <b>chunk</b>. You give the maximum number of rows
+    in a chunk to
+    <code>queryAsArrow</code>. The program reads the chunks with <code>getNextArrowChunk()</code>. On an Arrow result,
+    <code>getNext()</code> gives an error.</p>
+  <p class="mute">Source:
+    <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/main/query_result/materialized_query_result.cpp">materialized_query_result.cpp</a> for rows,
+    <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/main/query_result/arrow_query_result.cpp">arrow_query_result.cpp</a> for Arrow.</p>
+  <p>After an error, the result has <code>isSuccess()</code> equal to false and contains the message.</p>
+</main>
+<script src="../assets/databases.js"></script>
+<script src="../assets/site.js"></script>
+<script src="../assets/lesson.js"></script>
+<script src="clients-queries.js"></script>
+</body>
+</html>

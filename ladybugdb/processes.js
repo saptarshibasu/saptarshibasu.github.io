@@ -33,8 +33,8 @@ fig.show(0);
 
 /* who runs a task */
 const who = [
-  ['A large scan, up to 8 threads', 'Workers join the task until 8 work on it or no worker is free. The thread that called query sleeps.'],
-  ['A task for only one thread', 'The thread that called query runs the task itself, so it does not have to wake a worker. This needs a free position in the pool. It does not apply if there is a timeout, because the caller must then measure the time.'],
+  ['A read of a large table, up to 8 threads', 'Workers join the task until 8 work on it or no worker is free. The thread that called query sleeps.'],
+  ['A task for only one thread', 'The thread that called query runs the task itself, so it does not have to wake a worker. This is possible only if fewer threads work than there are workers. If the connection has a time limit for its queries, a worker runs the task, because the caller must then measure the time.'],
   ['A task that another task started', 'The worker that started the task also works on it. Without this rule, all workers could wait for tasks that no worker is free to run.'],
   ['A task that fails', 'The task stores the error, and its other threads stop. The thread that called query receives the error.']
 ];
