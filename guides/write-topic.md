@@ -1,0 +1,70 @@
+# Write or change a topic
+
+## 1. Load only this
+
+For a new page, run `python tools/new_topic.py <id> <topic.html>`. It creates the page, takes it off
+`planned`, adds its section to `SOURCES.md`, and prints items 2 and 3 below. (`index.html` exists
+already.)
+
+1. The database's entry in `assets/databases.js`: commit, `planned`, `parts`.
+2. The topic's section in `guides/topics.md` (search for its file name).
+3. The topic's section in `<id>/SOURCES.md`.
+4. When changing a page: that page and its `.js` file. When writing a new one: its `_template/`
+   page, and one finished `ladybugdb/` page on the same topic as an example of depth and form.
+5. `<id>/data.js`, if it exists and the topic needs the running example.
+
+If the source folder is missing, see step 2 of `add-database.md`.
+
+## 2. Research
+
+- Start at the files in `SOURCES.md`. They were found by name, so some will be wrong. If none fits,
+  search for the "Look for" words in `topics.md`.
+- Follow the code path that runs, not only a declaration. A format or option that exists but is
+  never used must not be described as what happens.
+- Documentation and comments can be out of date. When they disagree with the code, follow the code
+  and say so on the page.
+- Check defaults. An example statement must work with default settings, or say which setting to
+  change. A test case in the repository is good evidence;
+  running it is better: `run-database.md`.
+- Note the file behind each fact as you go. Say what was not verified. Never guess a number, byte
+  offset or limit.
+
+## 3. Write
+
+- Keep the standard file name. The `<h1>` is the title in `<title>`; the page starts with
+  the first `<h2>` after it.
+- Show it before telling it: a diagram or table first, then at most a short paragraph.
+- Draw what has a shape: file and page layouts, trees, before and after. Label every part and
+  explain its notation next to it. Use one running example across the database's pages.
+- Interactive only when stepping or changing a value teaches something a picture cannot.
+- Short, plain sentences. One idea per paragraph. Define a term where it first appears.
+- Do not repeat a diagram in text, or another page: link to it. Put new facts in the existing
+  diagram when they fit there.
+- Write in your own words and draw your own diagrams. Never copy documentation text, figures,
+  screenshots or logos. Keep code quotes short.
+- Link claims to the source at the recorded commit.
+
+**Size.** Keep a page and a script under about 10,000 characters and HTML lines near 100. Move a
+script over 50 lines to `<page>.js`. Split a page with two subjects into parts named after the
+topic, such as `indexes-hash.html`, and list them under `parts` in the database's entry; the first
+part keeps the topic's own file name.
+
+**Material specific to one kind of database**, such as graph path queries, goes inside the standard
+topic it belongs to. Add a topic with `extra` (`[file, title, group, what it answers]`) only when
+none fits.
+
+**Building blocks.** Boxes: `card` (a tinted panel; a card that
+starts with a table is drawn without one), `two` (side by side), `cells` / `cell`, `tree`, `file` (with
+`tag` for a short label), `table`, `list` (choices, one per line). `box` is a label and never
+clickable; anything clickable is a `button`.
+Script helpers in `assets/site.js`: `$`, `el`, `only`, `choices(box, labels, onPick)`. Ids must be
+unique on a page, including heading anchors. Take spacing, text sizes and colours from the top of
+`assets/style.css`; add no new ones in a page. Wide tables scroll on phones; give a table of short
+values `class="compact"` to stop that. Example data goes in `<id>/data.js`.
+
+## 4. Record and check
+
+1. In `SOURCES.md`, list in the page's section the files its claims came from, and remove the
+   `CHANGE-ME` line there. Every file the page links to must be listed.
+2. Follow `review-and-test.md`.
+3. Report what was written, what was checked and what was not. Then take the next topic, or stop.

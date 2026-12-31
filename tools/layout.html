@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>Layout test</title>
+</head>
+<body>
+<p>Opens every page at four widths and in both themes, and uses every control. Run it with
+  <code>python tools/layout.py [database id] [page.html ...]</code>, or open this page from a local
+  server as <code>tools/layout.html?db=ladybugdb</code>.</p>
+<pre id="out">running</pre>
+<script src="../assets/databases.js"></script>
+<script>
+const WIDTHS = [320, 390, 768, 1280];
+const query = new URLSearchParams(location.search);
+const problems = [], $out = document.getElementById('out');
+const note = text => { if (!problems.includes(text)) problems.push(text); };
+
+function pagesToTest() {
+  const wanted = query.getAll('page');
+  const dbs = DATABASES.filter(d => !query.get('db') || d.id === query.get('db'));
+  const list = dbs.flatMap(d => d.pages.filter(p => !p[4])
+    .flatMap(([file]) => ((d.parts || {})[file] || [[file]]).map(([f]) => `${d.id}/${f}`)));
+  return (wanted.length ? list.filter(f => wanted.includes(f.split('/')[1])) : [...list, 'index.html']);
+}
+
+// Writes the page into an empty frame, so that errors are caught from its first script on.
+async function open(path, width) {
+  const url = new URL('../' + path, location.href).href;
+  const reply = await fetch(url, {cache: 'reload'});
+  if (!reply.ok) throw new Error(`${path}: ${reply.status}`);
+  const html = await reply.text();
+  const frame = document.createElement('iframe');
+  frame.style.cssText = `position:absolute;left:0;top:0;width:${width}px;height:900px;border:0;visibility:hidden`;
+  document.body.append(frame);
+  const w = frame.contentWindow, errors = [];
+  w.reportProblem = text => errors.push(text);
+  const loaded = new Promise(done => { w.reportLoaded = done; });
+  const first = `<script>history.replaceState(null,'',${JSON.stringify(url)});
+    addEventListener('error', e => reportProblem(e.message || 'cannot load ' + (e.target.src || e.target.href)), true);
+    addEventListener('unhandledrejection', e => reportProblem(String(e.reason)));
+    addEventListener('load', () => reportLoaded());<\/script>`;
+  w.document.open();
+  w.document.write(html.replace('<head>', '<head>' + first));
+  w.document.close();
+  await Promise.race([loaded, new Promise(done => setTimeout(done, 10000))]);
+  return {frame, w, d: w.document, errors};
+}
+
+const light = colour => {
+  const [r, g, b] = colour.match(/[\d.]+/g).map(Number)
+    .map(v => (v /= 255) <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
+  return .2126 * r + .7152 * g + .0722 * b;
+};
+function checkContrast(name, {w, d}, theme) {
+  for (const e of d.querySelectorAll('body *')) {
+    if (!e.getClientRects().length || e.closest(':disabled, noscript, option')) continue;
+    if (![...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) continue;
+    let back = 'rgb(255, 255, 255)';
+    for (let x = e; x; x = x.parentElement) {
+      const c = w.getComputedStyle(x).backgroundColor;
+      if (!/^rgba\(.*, 0\)$|transparent/.test(c)) { back = c; break; }
+    }
+    const a = light(w.getComputedStyle(e).color), b = light(back);
+    const ratio = (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
+    if (ratio < 4.5) note(`${name}: contrast ${ratio.toFixed(1)} in the ${theme} theme, "${e.textContent.trim().slice(0, 30)}"`);
+  }
+}
+// Turns the rules for one theme on and the other off, whatever the browser prefers.
+function setTheme(d, theme) {
+  for (const sheet of d.styleSheets) for (const rule of sheet.cssRules) {
+    if (!rule.media) continue;
+    rule.was ??= rule.media.mediaText;
+    if (/prefers-color-scheme/.test(rule.was)) rule.media.mediaText = rule.was.includes(theme) ? 'all' : 'not all';
+  }
+}
+
+async function test(path, width) {
+  const page = await open(path, width), {d, w} = page, main = d.querySelector('main');
+  let reported = false;
+  const wide = when => {
+    if (reported || d.documentElement.scrollWidth <= width) return;
+    reported = true;
+    // the innermost element that reaches furthest right
+    const right = e => e.getBoundingClientRect().right;
+    const far = [...main.querySelectorAll('*')].reduce((a, e) => right(e) > width + 1 && (!a || right(e) >= right(a)) ? e : a, null);
+    note(`${path}: ${d.documentElement.scrollWidth}px wide at ${width}px ${when}` + (far ? `, "${far.textContent.trim().slice(0, 40)}"` : ''));
+  };
+  // elements that a script should fill: empty all the time means nothing fills them
+  const empty = new Set([...main.querySelectorAll('[id]')].filter(e => !/^(INPUT|SELECT|TEXTAREA|CANVAS)$/.test(e.tagName)));
+  const look = when => {
+    empty.forEach(e => { if (e.childElementCount || e.textContent.trim()) empty.delete(e); });
+    wide(when);
+  };
+  look('at the start');
+  for (const b of [...main.querySelectorAll('button')]) {
+    for (let i = 0; i < 4 && b.isConnected && !b.disabled; i++) { b.click(); look(`after "${b.textContent.trim().slice(0, 30)}"`); }
+  }
+  for (const i of main.querySelectorAll('input, select')) {
+    const values = i.type === 'range' ? [i.min, i.max] : i.tagName === 'SELECT' ? [...i.options].map(o => o.value)
+      : i.type === 'checkbox' ? [null, null] : ['a', 'zzzz', ''];
+    for (const v of values) {
+      if (v === null) i.click(); else { i.value = v; ['input', 'change'].forEach(t => i.dispatchEvent(new w.Event(t, {bubbles: true}))); }
+      look(`with ${i.id || i.type} at "${v}"`);
+    }
+  }
+  empty.forEach(e => note(`${path}: #${e.id} is never filled`));
+  if (width === WIDTHS[WIDTHS.length - 1]) for (const theme of ['light', 'dark']) {
+    setTheme(d, theme);
+    checkContrast(path, page, theme);
+  }
+  page.errors.forEach(e => note(`${path}: ${e}`));
+  page.frame.remove();
+}
+
+(async () => {
+  const pages = pagesToTest();
+  if (!pages.length) note('no such page');
+  for (const path of pages) for (const width of WIDTHS) {
+    $out.textContent = `${path} at ${width}px`;
+    try { await test(path, width); } catch (e) { note(`${path}: ${e.message}`); document.querySelectorAll('iframe').forEach(f => f.remove()); }
+  }
+  const result = [`${pages.length} pages at ${WIDTHS.join(', ')} px, ${problems.length} problems`, ...problems].join('\n');
+  $out.textContent = result;
+  if (query.has('report')) fetch('/layout-result', {method: 'POST', body: result});
+})();
+</script>
+</body>
+</html>

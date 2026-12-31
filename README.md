@@ -6,46 +6,27 @@ Plain HTML, CSS and JavaScript: no build step.
 ```
 index.html          landing page, lists the databases
 assets/             shared styles, helpers, navigation
-  databases.js      the list of databases and their pages
+  databases.js      the topics, and the list of databases with their pages
 ladybugdb/          one folder per database
+  SOURCES.md        the source files behind each page
   data.js           example data used by its diagrams
-_template/          the standard pages, empty, for a new database
+_template/          an empty page for each topic
+guides/             how to add a database, write a topic, run it, review and update
+tools/              scripts that set up, look for sources and check; Python only
 ```
 
-## Add a database
+A long topic is split into parts that share one tab: see `parts` in `assets/databases.js`.
 
-1. Copy `_template/` to a folder named after the database, for example `duckdb/`.
-2. In each page, set `data-db` to the folder name and replace `CHANGE-ME`.
-3. Add an entry to `assets/databases.js`: `id` (folder name), `name`, `repo` (GitHub owner/name,
-   optional), `summary` (shown if GitHub cannot be read), `version`, `source` link, and
-   `pages: TOPICS`.
-4. Replace each dashed `todo` box with content. A database may add its own pages to `pages`.
+## Add or change content
 
-## Licence check, before adding a database
+Start with `guides/add-database.md` for a new database, or `guides/write-topic.md` for one topic.
+AI assistants start with `AGENTS.md`: naming a database is enough. Each database's source code is
+expected in a sibling folder of this repository.
 
-- Read its licence, any `NOTICE` or trademark policy, and the licence of its documentation, which
-  can differ from the code's.
-- Put the required notice in `<folder>/NOTICE.txt`. The footer and disclaimer page link to it.
-- Write in your own words and draw your own diagrams. Do not copy documentation text, figures,
-  screenshots or logos.
-- Keep code quotes short. For source-available, copyleft or proprietary software, check what may be
-  quoted before writing. Never use leaked or confidential material.
-
-## Page rules
-
-- Keep the standard file names and the "At a glance" rows, so databases can be compared.
-- Show it before telling it: a diagram or table first, then at most a short paragraph.
-- One idea per paragraph. Explain a term where it first appears.
-- State only what was checked in the source, and link to it at a fixed commit.
-
-## Building blocks
-
-- Boxes: `card`, `two` (side by side), `cells` / `cell`, `tree`, `file`, `table`.
-- Script helpers (`assets/site.js`): `$`, `el`, `choices(box, labels, onPick)` for step-through buttons.
-- Keep a database's example data in its own `data.js`.
-
-## Preview locally
+## Check and preview
 
 ```
+python tools/check.py
+python tools/layout.py
 python -m http.server 8000
 ```
