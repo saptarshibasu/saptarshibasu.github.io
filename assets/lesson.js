@@ -123,16 +123,18 @@ document.querySelectorAll('.term').forEach(b => {
 });
 
 // details: open all, open for print, and open the one that a link points into
-const boxes = [...document.querySelectorAll('main>details')];
-if ($('openAll')) $('openAll').onclick = e => {
-  const open = boxes.some(d => !d.open);
-  boxes.forEach(d => { d.open = open; });
-  e.currentTarget.textContent = open ? 'Close all' : 'Open all';
-};
-addEventListener('beforeprint', () => boxes.forEach(d => { d.open = true; }));
-const reveal = () => {
-  const target = location.hash && $(location.hash.slice(1)), box = target && target.closest('details');
-  if (box) { box.open = true; target.scrollIntoView(); }
-};
-addEventListener('hashchange', reveal);
-reveal();
+{
+  const boxes = [...document.querySelectorAll('main>details')];
+  if ($('openAll')) $('openAll').onclick = e => {
+    const open = boxes.some(d => !d.open);
+    boxes.forEach(d => { d.open = open; });
+    e.currentTarget.textContent = open ? 'Close all' : 'Open all';
+  };
+  addEventListener('beforeprint', () => boxes.forEach(d => { d.open = true; }));
+  const reveal = () => {
+    const target = location.hash && $(location.hash.slice(1)), box = target && target.closest('details');
+    if (box) { box.open = true; target.scrollIntoView(); }
+  };
+  addEventListener('hashchange', reveal);
+  reveal();
+}
