@@ -7,8 +7,7 @@ const work = [
   [[[1, 4, 5, 7], 3], [[2, 6], 1], [[3, 8], 1]]
 ];
 const fig = steps($('figure'), {
-  names: ['Next: the threads start', 'Next: one finishes', 'Show me', 'Next: later'],
-  notes: {3: 'It takes the next morsel from the table, because the threads share the position of the next morsel.'},
+  names: ['Next: the threads start', 'Next: one finishes', 'Next: the next morsel', 'Next: later'],
   draw: i => {
     const taken = k => k < 0 ? [] : work[k].flatMap(([list]) => list);
     left.innerHTML = '';

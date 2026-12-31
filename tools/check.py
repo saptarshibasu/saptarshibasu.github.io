@@ -71,11 +71,24 @@ def check_page(page):
         elif anchor and f'id="{anchor}"' not in read(target):
             errors.append(f'{name}: no such anchor {link}')
 
-    # the color theme changes from visit to visit
-    if page.parent not in (ROOT, ROOT / 'tools'):
-        code = page.with_suffix('.js')
-        whole = re.sub(r'href=(["\']).*?\1', '', text + (read(code) if code.exists() else ''))
-        for found in re.findall(r'''(?<=[:"'\s(])(?:#[0-9a-fA-F]{3,8}\b|(?:rgb|hsl)a?\([^)]*\))''', whole):
+    # a figure explains: it does not ask the reader
+    for step in re.findall(r'<li>((?:(?!</li>).)*\?)\s*</li>', ''.join(re.findall(r'<ol class="steps">.*?</ol>', text, re.S)), re.S):
+        errors.append(f'{name}: a step ends with a question: "{" ".join(step.split())[-50:]}"')
+    if page.parent != ROOT / 'tools':
+        check_colors(page, text)
+
+
+COLOR = 'white|black|blue|navy|cyan|amber|yellow|gold|green|lime|olive|purple|violet|magenta|orange|teal|gr[ae]y|silver|pink|brown|red'
+
+
+def check_colors(page, text):
+    """The color theme changes from visit to visit, so a page has no colors of its own."""
+    name, code = page.relative_to(ROOT).as_posix(), page.with_suffix('.js')
+    for name, whole in [(name, text)] + ([(name[:-5] + '.js', read(code))] if page.suffix == '.html' and code.exists() else []):
+        whole = re.sub(r'href=(["\']).*?\1', '', whole)
+        fixed = re.findall(r'''(?<=[:"'\s(])(?:#[0-9a-fA-F]{3,8}\b|(?:rgb|hsl)a?\([^)]*\))''', whole)
+        fixed += re.findall(rf'''(?:color|background|border[\w-]*|fill|stroke)["']?\s*[:=]\s*["']?[^;"'<>]*?\b(?:{COLOR})\b''', whole, re.I)
+        for found in fixed:
             errors.append(f'{name}: the color {found} is fixed. Use a variable of assets/style.css')
         for found in re.findall(r'\b(?:blue|amber|yellow|green|purple|violet|orange|teal|gr[ae]y|pink|red(?!-black))\b.{0,30}', whole, re.I):
             warnings.append(f'{name}: names a color, but each theme has others: "{found}"')
@@ -282,6 +295,9 @@ for f in topics:
 for page in sorted(p for p in ROOT.glob('**/*.html') if '.claude' not in p.relative_to(ROOT).parts):
     if not only or page.parent.name in (only, ROOT.name, '_template'):
         check_page(page)
+for script in ROOT.glob('*/data*.js'):
+    if (script.parent / 'index.html').exists() and script.parent.name != 'assets':
+        check_colors(script, read(script))
 errors += problems()
 if contents.old():
     errors.append(f'assets: {", ".join(contents.old())} out of date: run python tools/contents.py')

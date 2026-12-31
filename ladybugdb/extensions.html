@@ -29,10 +29,8 @@
         database does not have the new functions yet.</li>
       <li><b>You load the extension.</b> The database opens the file and starts it. The extension registers its
         functions, and all connections can use them.</li>
-      <li><b>Your program closes the database and opens it again.</b> What must you do before you can use
-        <code>fts</code>?</li>
-      <li><b>You load it again.</b> The file is still on the disk, so you do not install it again. The
-        database that you opened again started without it.</li>
+      <li><b>Your program closes the database and opens it again.</b> Now <code>fts</code> is not loaded.</li>
+      <li><b>You load it again.</b> The file is still on the disk, so you do not install it again. A database starts without the extension each time that you open it.</li>
     </ol>
   </section>
 

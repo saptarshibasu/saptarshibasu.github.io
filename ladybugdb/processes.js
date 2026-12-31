@@ -8,8 +8,7 @@ const phases = [
   ['has the result', '', 'asleep']
 ];
 const fig = steps($('figure'), {
-  names: ['Next: a query', 'Next: a task', 'Show me', 'Next: the end'],
-  notes: {3: 'It sleeps until the task ends. <code>query</code> returns only when the result is complete.'},
+  names: ['Next: a query', 'Next: a task', 'Next: the workers', 'Next: the end'],
   draw: i => {
     const [own, task, work] = phases[i], before = phases[i - 1] || phases[0];
     const cell = (box, name, state, old) => el('div', {

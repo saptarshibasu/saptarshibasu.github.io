@@ -29,10 +29,9 @@ WHERE amount &gt; 20 LIMIT 2;</pre>
       <li><b>Each operator asks the next one.</b> Limit has no rows, so it asks Filter. Filter has no rows, so it asks
         Scan.</li>
       <li><b>Scan returns one batch</b>, the orders 1 to 3.</li>
-      <li><b>Filter tests the batch and keeps two rows.</b> It gives them to Limit, which needs two rows. How
-        many more orders does Scan return?</li>
+      <li><b>Filter tests the batch and keeps two rows.</b> It gives them to Limit, which needs two rows.</li>
       <li><b>Scan returns no more orders.</b> Limit gives its two rows to the program and does not ask again.
-        Nobody requests the orders 4 to 8.</li>
+        Without a request, Scan does nothing, so it never returns the orders 4 to 8.</li>
     </ol>
   </section>
 

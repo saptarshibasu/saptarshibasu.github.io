@@ -29,7 +29,7 @@
       <li><b>Each group has smaller parts, the pages.</b> They also have a smallest and largest value. The engine
         reads one page of the <code>id</code> column in group 3 and skips four.</li>
       <li><b>Now the query wants <code>k = 'k7919'</code>.</b> The column <code>k</code> holds text in random
-        order. Compare the values. How many groups can the engine skip with them?</li>
+        order. The engine compares the value with the smallest and the largest value of each group.</li>
       <li><b>It can skip none.</b> In each group, <code>k7919</code> is between the smallest and the largest
         value. These values help only if similar values are near each other in the file.</li>
     </ol>

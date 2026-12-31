@@ -3,8 +3,7 @@ const rows = [[40, 'Alice'], [17, 'Bob'], [93, 'Carol'], [62, 'Dan']];
 const wanted = 93;
 const notes = ['Which row has the id 93?', 'The engine compares four ids', '93 ÷ 4 = 23, remainder 1', '93 is in row 2', 'One slot and one row were sufficient'];
 const fig = steps($('figure'), {
-  names: ['Next: without an index', 'Next: with an index', 'Show me', 'Next: read the row'],
-  notes: {3: 'The number of the row. With it, the engine reads the correct row of the table.'},
+  names: ['Next: without an index', 'Next: with an index', 'Next: the row number', 'Next: read the row'],
   draw: i => {
     slots.innerHTML = table.innerHTML = '';
     // the index is not used in the first two steps

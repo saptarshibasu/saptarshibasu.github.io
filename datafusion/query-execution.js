@@ -7,8 +7,7 @@ const moments = [
   {notes: ['gives 2 rows to the program', 'no new request', 'no new request'], rows: [[0, 2], [], []]}
 ];
 const fig = steps($('figure'), {
-  names: ['Next: the request', 'Next: the first batch', 'Next: filter', 'Show me'],
-  notes: {4: 'None. Limit has its two rows, so it does not ask again. Without a request, Scan does nothing.'},
+  names: ['Next: the request', 'Next: the first batch', 'Next: filter', 'Next: Limit has enough'],
   draw: i => {
     const {notes, rows = [[], [], []]} = moments[i];
     plan.innerHTML = '';

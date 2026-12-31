@@ -7,8 +7,7 @@ const moments = [
   [['a', 'b', 'c', 'd'], ['a', 'b', 'c', 'd'], ['a', 'b', 'c', 'd']]
 ];
 const fig = steps($('figure'), {
-  names: ['Next: run it again', 'Next: a new file', 'Show me', 'Next: an insert'],
-  notes: {3: 'No. The engine uses its stored list, and the new file is not in it.'},
+  names: ['Next: run it again', 'Next: a new file', 'Next: the stored list', 'Next: an insert'],
   draw: i => {
     const [folder, list, read] = moments[i];
     picture.innerHTML = '';

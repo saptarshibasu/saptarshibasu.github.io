@@ -26,9 +26,8 @@
         file. The next query can use them without a read from the disk.</li>
       <li><b>A query starts.</b> It makes a hash table, and this also needs memory from the pool. Now the pool
         is full.</li>
-      <li><b>The query needs two more places.</b> What does the engine do?</li>
-      <li><b>It removes two copies of pages.</b> The data file still has these pages, so no data is
-        lost. The query uses the two places.</li>
+      <li><b>The query needs two more places.</b> No place is free.</li>
+      <li><b>The engine removes two copies of pages.</b> The data file still has these pages, so the engine can read them again. No data is lost. The query uses the two places.</li>
       <li><b>The query has all places and needs one more.</b> The engine cannot remove the memory of the query.
         The query fails with an error, but the database continues to run.</li>
     </ol>

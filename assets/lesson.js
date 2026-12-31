@@ -1,8 +1,8 @@
 /* For pages with a figure in steps. Load it after site.js. steps: a figure with Back and Next.
    The rest shows the meaning of terms, and opens the text of the steps for print. */
 
-// names: the label of the Next button in each step. notes: {step: the reason, below the text of the step}.
-function steps(box, {names, notes = {}, draw}) {
+// names: the label of the Next button in each step.
+function steps(box, {names, draw}) {
   const list = box.querySelector('.steps');
   const texts = [...list.children].map(li => li.innerHTML);
   const progress = el('div', {className: 'progress'});
@@ -16,11 +16,9 @@ function steps(box, {names, notes = {}, draw}) {
   const next = el('button', {className: 'main'}, bar);
   const again = el('button', {className: 'again', textContent: 'Start again'}, bar);
   const count = el('span', {}, bar);
-  const below = el('div', {className: 'below'});
   box.classList.add('stepped');
-  below.setAttribute('aria-live', 'polite');
   // the buttons stay in place when the picture above them changes: a page sets the height of .picture
-  box.prepend(progress, say, picture, bar, below);
+  box.prepend(progress, say, picture, bar);
   // the same steps stay available as text
   const all = el('details', {}, box);
   el('summary', {textContent: 'All steps as text'}, all);
@@ -39,13 +37,25 @@ function steps(box, {names, notes = {}, draw}) {
     next.disabled = i === last;
     next.textContent = i === last ? 'Done' : names[i];
     bar.classList.toggle('end', i === last);
-    below.innerHTML = '';
-    if (notes[i]) el('p', {className: 'reply', innerHTML: notes[i]}, below);
     draw(i);
     if (focused && focused.disabled) (i === 0 ? next : back).focus({preventScroll: true});
     // the new text can be above the visible part, or the picture behind the buttons
     if (!first && (say.getBoundingClientRect().top < 56 || picture.getBoundingClientRect().bottom > bar.getBoundingClientRect().top + 1)) box.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth'});
   }
+  // the text has the height of its longest step, so that the picture below it does not move
+  let width = 0;
+  const fit = () => {
+    if (!say.offsetWidth) return;
+    const probe = say.cloneNode();
+    probe.removeAttribute('aria-live');
+    probe.style.cssText = `position:absolute;visibility:hidden;margin:0;width:${width = say.offsetWidth}px`;
+    box.append(probe);
+    say.style.minHeight = Math.max(...texts.map(text => { probe.innerHTML = text; return probe.offsetHeight; })) + 'px';
+    probe.remove();
+  };
+  new ResizeObserver(() => { if (say.offsetWidth !== width) fit(); }).observe(say);
+  document.fonts.ready.then(fit);
+  fit();
   next.onclick = () => show(at + 1);
   back.onclick = () => show(at - 1);
   again.onclick = () => show(0);

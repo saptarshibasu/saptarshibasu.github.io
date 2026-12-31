@@ -29,9 +29,8 @@
         read an order.</li>
       <li><b>It makes the hash table.</b> For each city, the table has the number of the first shop. If a city
         has more shops, each shop has the number of the next one.</li>
-      <li><b>Now the orders arrive.</b> The first one is from Berlin. How many shops does the join read for this
-        order?</li>
-      <li><b>It reads two shops.</b> The hash table leads to row 0, and row 0 leads to row 2. Each match gives one
+      <li><b>Now the orders arrive.</b> The first one is from Berlin. The join searches the hash table for this city.</li>
+      <li><b>The join reads two shops for this order.</b> The hash table leads to row 0, the first shop in Berlin. Row 0 leads to row 2, the second one. Each match gives one
         row of the result.</li>
     </ol>
   </section>

@@ -6,8 +6,7 @@ const objects = [['Your program', 'runs', 'runs', 0], ['Database', 'not open', '
   ['Connection', 'not open', 'one session', 2]];
 const rows = ['Bob', 'Carol', 'Dan'];
 const fig = steps($('figure'), {
-  names: ['Next: open the database', 'Next: open a connection', 'Next: run a query', 'Show me', 'Next: read a row'],
-  notes: {4: 'All three rows. The call returns only when the result is complete.'},
+  names: ['Next: open the database', 'Next: open a connection', 'Next: run a query', 'Next: the call returns', 'Next: read a row'],
   draw: i => {
     call.textContent = calls[i];
     process.innerHTML = result.innerHTML = '';

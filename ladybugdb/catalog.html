@@ -27,9 +27,8 @@
         its two columns.</li>
       <li><b>Transaction A adds a column</b> with <code>ALTER TABLE Person ADD age INT64</code>. The engine
         does not edit the entry. It puts a new version in front, and only A sees it.</li>
-      <li><b>A commits at time 9.</b> B is still open. It started before the <code>ALTER</code>. Which columns
-        does B see now?</li>
-      <li><b>B still sees the old version.</b> It started before 9. C started after 9, so it sees the new
+      <li><b>A commits at time 9.</b> B is still open. It started before the <code>ALTER</code>.</li>
+      <li><b>B still sees the old version</b>, with <code>id</code> and <code>name</code>. The new version has the commit time 9, and B started before that. C started after 9, so it sees the new
         version.</li>
       <li><b>A can also roll back.</b> Then the engine removes the new version, and every transaction sees the
         old one.</li>

@@ -27,8 +27,7 @@
         tables.</li>
       <li><b>The parser checks the grammar</b> and makes a <b>syntax tree</b>. The tree shows which word is a
         column, a table or a number. The parser does not check that <code>City</code> is a column.</li>
-      <li><b>The planner gets the table from the catalog</b>, the list of all tables. The query says
-        <code>City</code>, but the table has <code>city</code>. What does the planner do?</li>
+      <li><b>The planner gets the table from the catalog</b>, the list of all tables. The query says <code>City</code>. A name without double quotes becomes lower case, so this is the column <code>city</code>.</li>
       <li><b>The planner made the logical plan.</b> It found the table and both columns, and gave the number a
         type. The last line of the plan runs first.</li>
     </ol>

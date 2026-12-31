@@ -25,7 +25,10 @@ function pagesToTest() {
   const dbs = DATABASES.filter(d => !query.get('db') || d.id === query.get('db'));
   const list = dbs.flatMap(d => d.pages.filter(p => !p[4])
     .flatMap(([file]) => ((d.parts || {})[file] || [[file]]).map(([f]) => `${d.id}/${f}`)));
-  return (wanted.length ? list.filter(f => wanted.includes(f.split('/')[1])) : [...list, 'index.html', 'disclaimer.html']);
+  const main = ['index.html', 'disclaimer.html'];
+  if (!wanted.length) return folder ? list : [...list, ...main];
+  // without a database, index.html is the front page
+  return [...list.filter(f => wanted.includes(f.split('/')[1]) && (folder || !main.includes(f.split('/')[1]))), ...(folder ? [] : main.filter(f => wanted.includes(f)))];
 }
 
 // Writes the page into an empty frame, so that errors are caught from its first script on.
@@ -162,6 +165,15 @@ async function test(path, width, font) {
     if (left < 0 || right > w.innerWidth) note(`${path}: the list "${box.firstChild.title}" does not fit at ${width}px`);
     box.open = false;
   }
+  // the picture stays in place from step to step
+  if (!font) for (const box of main.querySelectorAll('.stepped')) {
+    const [next, again] = ['.main', '.again'].map(name => box.querySelector('.bar ' + name)), picture = box.querySelector('.picture');
+    if (!again.disabled) again.click();
+    const top = picture.offsetTop;
+    let far = 0;
+    while (!next.disabled) { next.click(); far = Math.max(far, Math.abs(picture.offsetTop - top)); }
+    if (far > 2) note(`${path}: the picture moves by ${far}px between steps at ${width}px`);
+  }
   // the button that continues the figure is in view when the page opens, also in the low window of a laptop
   const next = main.querySelector('.stepped>.bar');
   if (next && !font && width >= 768) {
@@ -220,26 +232,34 @@ async function remembers() {
   const theme = () => frame.contentDocument.documentElement.dataset.theme;
   const view = () => frame.contentDocument.querySelector('.views [aria-pressed=true]').value;
   const press = (box, value) => [...frame.contentDocument.querySelectorAll(`${box} button`)].find(b => b.value === value).click();
-  localStorage.clear();
-  await loads(() => { frame.src = '../index.html'; document.body.append(frame); });
-  const names = [...frame.contentDocument.querySelectorAll('.themes button')].map(b => b.value);
-  for (const name of names.filter(Boolean)) {
-    press('.themes', name);
+  try {
+    localStorage.clear();
+    await loads(() => { frame.src = '../index.html'; document.body.append(frame); });
+    const names = [...frame.contentDocument.querySelectorAll('.themes button')].map(b => b.value);
+    for (const name of names.filter(Boolean)) {
+      press('.themes', name);
+      await reload();
+      if (theme() !== name) note(`index.html: the theme ${name} was chosen, but after a reload it is ${theme()}`);
+    }
+    press('.themes', '');
+    const last = theme();
     await reload();
-    if (theme() !== name) note(`index.html: the theme ${name} was chosen, but after a reload it is ${theme()}`);
+    if (theme() === last) note('index.html: without a chosen theme, a reload does not show the next one');
+    for (const name of ['list', 'grid']) {
+      press('.views', name);
+      await reload();
+      if (view() !== name) note(`index.html: the view ${name} was chosen, but after a reload it is ${view()}`);
+    }
+    // a visit in another tab takes the next theme, but this tab keeps its own
+    const here = theme();
+    localStorage.setItem('theme-last', names.find(name => name && name !== here));
+    await loads(() => frame.contentDocument.querySelector('main a[href$="/index.html"]').click());
+    if (theme() !== here) note('index.html: a visit in another tab changes the theme of this one');
+  } finally {
+    frame.remove();
+    localStorage.clear();
+    mine.forEach(([name, value]) => localStorage.setItem(name, value));
   }
-  press('.themes', '');
-  const last = theme();
-  await reload();
-  if (theme() === last) note('index.html: without a chosen theme, a reload does not show the next one');
-  for (const name of ['list', 'grid']) {
-    press('.views', name);
-    await reload();
-    if (view() !== name) note(`index.html: the view ${name} was chosen, but after a reload it is ${view()}`);
-  }
-  frame.remove();
-  localStorage.clear();
-  mine.forEach(([name, value]) => localStorage.setItem(name, value));
 }
 
 // ?shot=<path>&top=<px>&theme=<name>: the page at two widths, side by side, for a picture of what a reader sees
@@ -265,7 +285,7 @@ async function shot(path) {
 (async () => {
   if (query.has('shot')) return shot(query.get('shot'));
   const pages = pagesToTest();
-  query.getAll('page').filter(f => !pages.some(p => p.endsWith('/' + f))).forEach(f => note(`${f}: no such page, or not written yet`));
+  query.getAll('page').filter(f => !pages.some(p => p === f || p.endsWith('/' + f))).forEach(f => note(`${f}: no such page, or not written yet`));
   if (!pages.length) note('no page to test');
   for (const path of pages) for (const width of WIDTHS) for (const font of ['', 'Verdana, "DejaVu Sans"']) {
     $out.textContent = `${path} at ${width}px`;

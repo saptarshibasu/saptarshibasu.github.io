@@ -7,8 +7,7 @@ const moments = [
   [true, true, 'two rows']
 ];
 const fig = steps($('figure'), {
-  names: ['Next: write it', 'Next: register it', 'Next: the query', 'Show me'],
-  notes: {4: 'The planner converts the column. The function gives its types to the engine, as a built-in function does.'},
+  names: ['Next: write it', 'Next: register it', 'Next: the query', 'Next: convert'],
   draw: i => {
     const [written, known, result] = moments[i];
     picture.innerHTML = '';

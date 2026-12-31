@@ -27,9 +27,8 @@
       <li><b>Without an index, the engine scans.</b> It compares 93 with the id in each row. With a million
         persons, this is much work.</li>
       <li><b>With an index, the engine calculates.</b> Here it divides 93 by 4. The remainder is 1, so it
-        reads only slot 1. What is next to the id in this slot?</li>
-      <li><b>The slot holds the row number.</b> The engine compares the ids in the slot. Next to 93 it finds
-        row 2.</li>
+        reads only slot 1.</li>
+      <li><b>The slot holds the row number.</b> The engine compares the ids in the slot. Next to 93 it finds row 2. With this number, it can read the correct row of the table.</li>
       <li><b>The engine reads row 2.</b> The person is Carol. The other slots and the other rows were not
         necessary.</li>
     </ol>

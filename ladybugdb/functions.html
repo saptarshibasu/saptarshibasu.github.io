@@ -26,8 +26,8 @@
       <li><b>The input is one vector.</b> It has only four rows here. The age in row 2 is not known, so its value
         is <b>NULL</b>.</li>
       <li><b>The first operation is <code>* 2</code>.</b> It computes all the rows, and then the next operation
-        starts. What is the result for row 2?</li>
-      <li><b>The result is NULL.</b> The engine sees the NULL in the input. It does not call the function for
+        starts. Row 2 has a NULL.</li>
+      <li><b>The result is NULL</b>, because an unknown number times 2 is also unknown. The engine sees the NULL in the input. It does not call the function for
         this row.</li>
       <li><b>The second operation is <code>&gt; 60</code>.</b> It gets the results of the first one. For each row, the
         result is true, false or NULL.</li>

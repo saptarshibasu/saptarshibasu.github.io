@@ -28,8 +28,8 @@
         page 90.</li>
       <li><b>Then it reads the metadata.</b> There it finds the table Person, the group of the row, and the
         column age. The ages start at page 40.</li>
-      <li><b>Each of these pages holds 512 ages.</b> Which page must the engine read for row 1,000?</li>
-      <li><b>It reads only page 41.</b> 1,000 ÷ 512 is 1, remainder 488. So the age is one page after the
+      <li><b>Each of these pages holds 512 ages.</b> Page 40 holds the rows 0 to 511, and page 41 holds the rows 512 to 1,023. The query needs row 1,000.</li>
+      <li><b>The engine reads only page 41.</b> 1,000 ÷ 512 is 1, remainder 488. So the age is one page after the
         start, at position 488.</li>
     </ol>
   </section>

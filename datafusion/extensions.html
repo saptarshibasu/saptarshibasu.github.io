@@ -30,8 +30,8 @@
       <li><b>The program registers the function.</b> Its name is now in the same list as the built-in
         functions.</li>
       <li><b>The same query runs again.</b> The column has 32-bit numbers (<code>INT</code>), but your function
-        accepts only 64-bit numbers (<code>BIGINT</code>). What happens?</li>
-      <li><b>The planner adds the conversion.</b> Your function then gets the column and returns the new
+        accepts only 64-bit numbers (<code>BIGINT</code>).</li>
+      <li><b>The planner adds the conversion.</b> It can do this because your function gives its types to the engine, as a built-in function does. Your function then gets the column and returns the new
         amounts. A NULL stays NULL.</li>
     </ol>
   </section>

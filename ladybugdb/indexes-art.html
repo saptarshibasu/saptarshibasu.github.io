@@ -26,9 +26,8 @@
         the same letters share the first part of the path.</li>
       <li><b>You search for cow.</b> The engine follows c, o and w. There it finds the row
         number 2.</li>
-      <li><b>You want all keys after cat.</b> A hash index cannot answer this. What must the engine do with this
-        tree?</li>
-      <li><b>It reads the tree from left to right.</b> It skips car, which is before cat. It collects the rows
+      <li><b>You want all keys after cat.</b> A hash index cannot answer this. This tree can, because its branches are in key order.</li>
+      <li><b>The engine reads the tree from left to right.</b> It skips car, which is before cat. It finds cat, continues to the right and collects the rows
         of cow and dog.</li>
     </ol>
   </section>

@@ -29,10 +29,8 @@
         this file.</li>
       <li><b>The program makes a query.</b> It gets a <b>DataFrame</b>, here <code>df1</code>: a plan and
         its own copy of the session. The query does not run yet.</li>
-      <li><b>The program changes a setting of the session.</b> Which <code>batch_size</code> does
-        <code>df1</code> use when it runs?</li>
-      <li><b>The query keeps the settings from the time when the program made it.</b> The next query uses
-        1024.</li>
+      <li><b>The program changes a setting of the session.</b> The <code>batch_size</code> was 8192 and is now 1024.</li>
+      <li><b>The query keeps the settings from the time when the program made it.</b> So <code>df1</code> still uses 8192, and the next query uses 1024.</li>
       <li><b>The program asks for the result.</b> Now the query runs, inside the program. It returns all
         rows in memory, in batches.</li>
     </ol>

@@ -25,8 +25,8 @@
       <li><b>A query must read one table.</b> The table has eight morsels here. Three threads can work on the
         query.</li>
       <li><b>Each thread takes one morsel.</b> No other thread reads the same morsel.</li>
-      <li><b>Thread 1 finishes first.</b> The other two threads still read. What does thread 1 do?</li>
-      <li><b>It takes the next morsel.</b> It does not wait, and it does not ask another thread.</li>
+      <li><b>Thread 1 finishes first.</b> The other two threads still read.</li>
+      <li><b>Thread 1 takes the next morsel.</b> The threads share the position of the next morsel. So it does not wait, and it does not ask another thread.</li>
       <li><b>Later, no morsel is left.</b> Thread 1 was fast and took four morsels. The other threads took two
         each.</li>
     </ol>

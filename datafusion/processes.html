@@ -32,8 +32,8 @@
       <li><b>One more task reads the file.</b> The file is one input here, so one task is sufficient. The
         query now has 10 tasks.</li>
       <li><b>The query has 4 threads here.</b> <b>Tokio</b>, the library that shares the threads, puts one
-        task on each thread. What happens to the other six tasks?</li>
-      <li><b>They wait.</b> Tokio chooses the thread for each task.</li>
+        task on each thread. The other six tasks have no thread.</li>
+      <li><b>The other six tasks wait.</b> A thread is free for another task only when its task pauses or ends. Tokio chooses the thread for each task.</li>
       <li><b>A task pauses, and its thread takes another task.</b> The paused task waits for its next
         turn.</li>
     </ol>

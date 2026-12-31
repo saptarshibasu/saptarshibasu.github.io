@@ -24,8 +24,7 @@
     <ol class="steps">
       <li>This table is in a file on your disk, <code>orders.parquet</code>. It has eight orders. You give
         the engine the name of the file.</li>
-      <li><b>What is the total of the orders above 20 in each city?</b> The SQL query asks for this. How many
-        rows does the result have?</li>
+      <li><b>What is the total of the orders above 20 in each city?</b> The SQL query asks for this. <code>GROUP BY city</code> makes one row from all orders of a city.</li>
       <li><b>The result has three rows, one for each city.</b> The engine used the marked orders. It did not
         read the column <code>order_id</code>, because the query does not need it.</li>
     </ol>

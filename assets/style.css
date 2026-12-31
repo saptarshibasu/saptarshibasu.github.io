@@ -13,20 +13,20 @@
 @font-face{font-family:"IBM Plex Sans";src:url(fonts/ibm-plex-sans.woff2) format("woff2");font-weight:100 700;font-display:swap}
 @font-face{font-family:"IBM Plex Mono";src:url(fonts/ibm-plex-mono.woff2) format("woff2");font-display:swap}
 :root,[data-theme=harbor]{
-  --bg:#e9eef2;--side:#f8fafb;--card:#ffffff;--panel:#f2f6f8;--ink:#2f3e4d;--text:#465564;--mute:#586674;--line:#dde4e9;--edge:#8d9ba8;
+  --bg:#e9eef2;--side:#f8fafb;--card:#ffffff;--panel:#f2f6f8;--ink:#2f3e4d;--text:#465564;--mute:#586674;--line:#dde4e9;--edge:#818e9a;
   --acc:#2b6a6b;--accSoft:#e3f0ef;--main:#35787a;--hi:#f8e8c0;--hiEdge:#a87c2c;--ok:#35704f;--bad:#9c4a43;--fwd:#735696;--bwd:#35704f;--shadow:#2f3e4d;
   --t0:#3a668c;--t1:#2b6a6b;--t2:#8a5340;--t3:#6d558d;--f1:#35787a;--f2:#9c604b}
 @media screen{
 [data-theme=meadow]{
-  --bg:#ecf0e6;--side:#fafbf7;--card:#ffffff;--panel:#f4f7ef;--ink:#35402f;--text:#4c5846;--mute:#5c6755;--line:#e0e6d8;--edge:#97a38c;
+  --bg:#ecf0e6;--side:#fafbf7;--card:#ffffff;--panel:#f4f7ef;--ink:#35402f;--text:#4c5846;--mute:#5c6755;--line:#e0e6d8;--edge:#86917c;
   --acc:#41693f;--accSoft:#eaf2e5;--main:#4d7a4b;--hi:#fae3b4;--hiEdge:#b07a24;--ok:#35704f;--bad:#9c4a43;--fwd:#735696;--bwd:#35704f;--shadow:#35402f;
   --t0:#41693f;--t1:#7d5a1e;--t2:#2f6675;--t3:#8c4f5f;--f1:#8b6728;--f2:#38717f}
 [data-theme=clay]{
-  --bg:#f4ebe4;--side:#fdfaf7;--card:#ffffff;--panel:#faf4ef;--ink:#47372f;--text:#604f46;--mute:#6d5b52;--line:#ebdfd6;--edge:#b09c8f;
+  --bg:#f4ebe4;--side:#fdfaf7;--card:#ffffff;--panel:#faf4ef;--ink:#47372f;--text:#604f46;--mute:#6d5b52;--line:#ebdfd6;--edge:#9b897e;
   --acc:#5a6428;--accSoft:#eff1e4;--main:#6b7633;--hi:#f8e3bd;--hiEdge:#b0782a;--ok:#35704f;--bad:#9c4a43;--fwd:#735696;--bwd:#35704f;--shadow:#47372f;
   --t0:#96482f;--t1:#5a6428;--t2:#7a4b72;--t3:#2d6a68;--f1:#6b7633;--f2:#8a5a81}
 [data-theme=dusk]{
-  --bg:#1f1f2b;--side:#252533;--card:#2b2c3b;--panel:#242532;--ink:#dcdcea;--text:#bcbccd;--mute:#a2a3b8;--line:#3a3b4d;--edge:#72748c;
+  --bg:#1f1f2b;--side:#252533;--card:#2b2c3b;--panel:#242532;--ink:#dcdcea;--text:#bcbccd;--mute:#a2a3b8;--line:#3a3b4d;--edge:#73758d;
   --acc:#86c3c4;--accSoft:#29434a;--main:#33777a;--hi:#57452a;--hiEdge:#d0a45c;--ok:#8cc8a8;--bad:#e2a8a2;--fwd:#c3addf;--bwd:#8cc8a8;--shadow:#000000;
   --t0:#b7abec;--t1:#86c3c4;--t2:#e0ae97;--t3:#dda6c0;--f1:#33777a;--f2:#9a5c48}
 :root[data-theme=dusk]{color-scheme:dark}}
@@ -190,14 +190,10 @@ button[aria-pressed=true]{background:var(--hi);border-color:var(--hiEdge);color:
 .bar i{font-style:normal}
 /* the reason for a step is below its text. The buttons stay in view at the bottom of the window */
 .stepped{display:flex;flex-direction:column;padding-bottom:0}
-.stepped .below{order:1}
 .stepped .picture{order:2}
 .stepped .bar{order:3;position:sticky;bottom:0;z-index:2;margin:16px -24px 0;padding:8px 24px;background:var(--card);border-top:1px solid var(--line);border-radius:0 0 6px 6px}
 .stepped>details{order:4;margin:4px 0 8px}
-.stepped .below:not(:empty){margin:0 0 16px}
-.below .label{margin-bottom:8px}
 .graph button:disabled[aria-pressed=false]{color:var(--mute)}
-.reply{margin:14px 0 0}
 .figure details{margin-top:12px;font-size:14px}
 .figure summary{color:var(--mute)}
 .figure .steps li{margin:6px 0}
@@ -440,10 +436,18 @@ svg text{fill:var(--ink);font-size:15px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 @media (max-width:479px){.matrix{display:block;overflow-x:auto}}
 @media (max-width:359px){.compact{display:block;overflow-x:auto}}
+/* Windows can replace all colors: then lines and frames show what the colors showed */
+@media (forced-colors:active){
+  .drop i{forced-color-adjust:none}
+  .menu a[aria-current],.drop :is([aria-current],[aria-pressed=true]),.views button[aria-pressed=true]{outline:2px solid Highlight;outline-offset:-2px}
+  .figure>.say,.drop div,.progress i{border:1px solid CanvasText}
+  .progress .on{background:Highlight;forced-color-adjust:none}
+  :is(.cell,.box,.bars i).on{outline:3px solid Highlight;outline-offset:-3px}
+}
 /* paper is white, and the strip of a figure needs no ink */
 @media print{
   body,.figure>.say{background:#fff;box-shadow:none}
   .figure>.say{color:var(--ink)}
-  .sitebar,.skip,nav,.toc,.view,.next,.bar{display:none!important}
+  .sitebar,.skip,nav,.toc,.view,.views,.next,.bar{display:none!important}
   .shell body{display:block}
 }

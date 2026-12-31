@@ -27,8 +27,8 @@
       <li><b>You search for key 9.</b> 9 ÷ 4 has the remainder 1. The engine reads only slot 1 and finds
         row 4.</li>
       <li><b>You insert key 3.</b> It goes into slot 3. Now 6 of 8 places are in use, more than 70%, and the
-        index needs one more slot. Which keys can move?</li>
-      <li><b>Slot 0 splits, because it is the next in order.</b> The engine divides its keys by 8. For 12 and
+        index needs one more slot. The slots split in a fixed order.</li>
+      <li><b>Slot 0 splits, because it is the next in order.</b> It is not important which slot is full. The engine divides its keys by 8. For 12 and
         20 the remainder is 4, so both go to the new slot 4. No other key moves.</li>
       <li><b>You search for key 20.</b> 20 ÷ 4 has the remainder 0, but slot 0 is split. So the engine divides
         by 8 and reads slot 4. The next split is at slot 1.</li>

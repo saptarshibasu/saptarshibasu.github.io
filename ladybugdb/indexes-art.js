@@ -9,8 +9,7 @@ const reads = [
   [[0, 1], [0, 1, 2], [1, 2, 3], [2, 3], 'The result is rows 2 and 1']
 ];
 const fig = steps($('figure'), {
-  names: ['Next: a search', 'Next: a range', 'Show me'],
-  notes: {3: 'It finds cat and continues to the right. The branches are in key order.'},
+  names: ['Next: a search', 'Next: a range', 'Next: read the branches'],
   draw: i => {
     tree.innerHTML = '';
     letters.forEach((line, depth) => line.forEach(([letter, width], c) => {

@@ -8,8 +8,7 @@ const parts = [
   ['Segment 0, in the file', [['page 1', 'ids 0 to 1,926'], ['…', ''], ['page 52', 'ids 98,277 to 100,203', 'on'], ['…', ''], ['page 64', 'the last 199 ids']], 'Page 1 + 51 = page 52, position 1,723']
 ];
 const fig = steps($('figure'), {
-  names: ['Next: node groups', 'Next: segments', 'Next: one segment', 'Show me', 'Next: find a value'],
-  notes: {4: 'With only the bits that the largest id needs. Each id gets the same number of bits.'},
+  names: ['Next: node groups', 'Next: segments', 'Next: one segment', 'Next: fewer bits', 'Next: find a value'],
   draw: i => {
     const [name, list, text] = parts[i];
     title.innerHTML = `<b>${name}</b>`;

@@ -28,8 +28,8 @@
       <li><b>It cuts the ids of a group into segments.</b> By default, the engine splits a
         <b>segment</b> that needs more than 64 pages. So this group has two.</li>
       <li><b>Look at the first segment.</b> In memory, each id has 8 bytes, so a page of 4 KB has space
-        for 512. How does the engine store these ids in the file?</li>
-      <li><b>It uses only the bits that the values need.</b> The largest id here needs 17 bits. So one page
+        for 512.</li>
+      <li><b>The file uses only the bits that the values need.</b> The largest id here needs 17 bits, so each id gets 17 bits. So one page
         holds 1,927 ids, and the segment has 64 pages, not 238.</li>
       <li><b>You want the id in row 100,000.</b> 100,000 ÷ 1,927 is 51, remainder 1,723. The engine reads only
         the page that is 51 pages after the start.</li>

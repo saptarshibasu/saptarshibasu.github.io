@@ -8,8 +8,7 @@ const forms = [
   ['The checked query', 'tables that p can be:       Person\ntypes still undecided:      none']
 ];
 const fig = steps($('figure'), {
-  names: ['Next: Parse', 'Show me', 'Next: Bind', 'Next: Rewrite'],
-  notes: {2: 'Only that the order of the words is correct. The parser does not check the names.'},
+  names: ['Next: Parse', 'Next: Transform', 'Next: Bind', 'Next: Rewrite'],
   draw: i => {
     name.innerHTML = `<b>Result:</b> ${forms[i][0]}`;
     out.textContent = forms[i][1] || ' ';

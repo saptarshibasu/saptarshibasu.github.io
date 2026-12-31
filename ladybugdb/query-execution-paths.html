@@ -29,9 +29,8 @@ RETURN b.name, length(p) ORDER BY b.name;</pre>
       <li><b>One hop.</b> The engine follows the arrow from Bob. It reaches Carol, and she is the new
         frontier.</li>
       <li><b>Two hops.</b> The engine follows the arrows from Carol. It reaches Alice and Dan.</li>
-      <li><b>Three hops.</b> The arrows from Alice and Dan lead to Bob, Carol, Dan and Alice. What does the
-        search do?</li>
-      <li><b>It stops.</b> It already reached all these people with fewer hops, so the new frontier is empty.
+      <li><b>Three hops.</b> The arrows from Alice and Dan lead to Bob, Carol, Dan and Alice.</li>
+      <li><b>The search stops.</b> It already reached all these people with fewer hops, so the new frontier is empty.
         The result has Alice, Carol and Dan.</li>
     </ol>
   </section>

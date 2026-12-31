@@ -9,7 +9,8 @@ this form, and there is only one way to read it: nothing is closed or hidden, an
 1. **The question** as the title, the same words in `<title>` and `<h1>`.
 2. **The answer** in two or three sentences.
 3. **The figure**: a `<section class="figure">` with an `<ol class="steps">`, one item for each step. The
-   script shows one step at a time. Each step changes one thing, and its sentence says what changed.
+   script shows one step at a time. Each step changes one thing, and its sentence says what changed and why. A step never asks the
+   reader a question: `check.py` finds it.
 4. **Why it works this way**: a few short paragraphs, also with the mistakes that readers often make.
 5. **One section for each mechanism**: an `<h2>` directly in `<main>`, with the text, table or drawing below it. The
    heading names exactly what is inside. The last section or the text links to the source.
@@ -44,9 +45,9 @@ short answer. The list, the search or the steps to follow come next. A figure is
 
 Load `assets/lesson.js` after `site.js`. In the script of the page:
 
-- `steps(box, {names, notes, draw})` returns `{picture, show}`. Fill `picture`, then call `show(0)`.
+- `steps(box, {names, draw})` returns `{picture, show}`. Fill `picture`, then call `show(0)`.
   `draw(i)` draws step `i`.
-- `notes` is `{step: reason}`: a sentence below the text of that step.
+- `names` are the labels of the Next button. Each says what comes next, such as "Next: commit".
 - `<button class="term" data-means="...">` shows the meaning of a word below its paragraph.
 - Drawings: `cells` with `cell` (`on`, `changed`, `free`), `panes`, `bars`, `tree`, `label`.
 

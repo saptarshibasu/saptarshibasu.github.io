@@ -36,8 +36,7 @@ step(0);
 /* the figure: some of the plans above. The numbers are the lines that the rule changed */
 const moments = [[0, []], [2, [1]], [3, [1, 2]], [4, [3, 4]], [4, []], [5, [1, 3, 6]]];
 const fig = steps($('figure'), {
-  names: ['Next: the constant', 'Next: the subquery', 'Next: the filter', 'Next: the columns', 'Show me'],
-  notes: {5: '<code>city</code> and <code>amount</code>. The result and the join need <code>city</code>, and the filter needs <code>amount</code>.'},
+  names: ['Next: the constant', 'Next: the subquery', 'Next: the filter', 'Next: the columns', 'Next: two columns'],
   draw: i => {
     const [n, changed] = moments[i];
     planLabel.innerHTML = '<b>The logical plan</b>' + (changed.length ? '. Bold lines are new, changed or moved.' : '');

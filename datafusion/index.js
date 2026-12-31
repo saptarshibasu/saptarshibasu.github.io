@@ -4,8 +4,7 @@ const totals = {};
 orders.filter(passes).forEach(([, city, amount]) => { totals[city] = (totals[city] || 0) + amount; });
 const result = Object.entries(totals).sort((a, b) => b[1] - a[1]);
 const fig = steps($('figure'), {
-  names: ['Next: ask a question', 'Show me'],
-  notes: {2: '<code>GROUP BY city</code> makes one row from all orders of a city.'},
+  names: ['Next: ask a question', 'Next: the result'],
   draw: i => {
     table.innerHTML = side.innerHTML = '';
     el('p', {className: 'label', innerHTML: '<b>orders.parquet</b>'}, table);

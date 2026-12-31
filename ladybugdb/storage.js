@@ -8,8 +8,7 @@ const cell = (box, text, small, cls = '') => el('div', {className: 'cell ' + cls
 const row = box => el('div', {className: 'cells'}, box);
 
 const fig = steps($('figure'), {
-  names: ['Next: open the data file', 'Next: open a table', 'Next: the relationships', 'Show me'],
-  notes: {4: 'The engine has a second set of lists. It is sorted by the person at the end of the arrow.'},
+  names: ['Next: open the data file', 'Next: open a table', 'Next: the relationships', 'Next: both directions'],
   draw: i => { step = i; if (i > 2) who = 0; draw(); }
 });
 fig.picture.style.minHeight = '250px';
