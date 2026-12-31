@@ -42,6 +42,25 @@ labels, buttons, and text in scripts. The footer and `disclaimer.html` are fixed
 - A rewrite must not change a fact. Compare each "only", "never", "all", "can" and number with the
   old sentence. If they are different, read the source again.
 
+## Write for a reader who cannot see the code
+
+A sentence can be correct, short and simple, and still not clear. This occurs if it is a note for a person who
+knows the code. For each sentence, ask what such a reader asks next, and answer it there:
+
+| Not clear | The reader asks | Write |
+|---|---|---|
+| `interrupt()` sets a flag | Who calls it, if the thread waits for the query? Which flag? | Name the thread that calls it, the value that changes, and the part that reads the value |
+| A timeout does the same | Which timeout? How do I set it? | Give the setting, its unit, its default and one example statement |
+| Connection: one session | What is a session? When are two queries in the same one? | Explain the term, then say how to know it |
+| They share some things that you can expect to be private | Which things? What occurs to me? | Name one thing, and what the other connections see after a change |
+| a file on disk, or in memory | One of them, or both? | Say which one applies, and what decides it |
+| Set with `CALL name=value` | Is this an exact command? | A real statement with a real value |
+| Two forms: A and B | What is different? Which one do I use? | One small example in both forms, and when to use each |
+
+- Explain each term on the page that uses it, also if another page explains it. One sentence with a link is sufficient.
+- A label in a drawing or a table follows the same rule. If it needs a sentence, put the sentence below it.
+- This makes a page longer. Clear text is more important than short text.
+
 ## Text that looks generated
 
 Remove these. They give the reader no information:
@@ -60,5 +79,6 @@ Run `python tools/prose.py <id>/<page.html>`. Correct each finding. A "look" lin
 decide with the rules. The git hook refuses a commit with findings. If a technical term causes a
 finding, add the term to `TERMS` in `tools/prose.py`.
 
-The script cannot find synonyms, two meanings of one word, or more than three nouns together. Read
+The script cannot find a sentence that is correct but not clear: use the questions above.
+It also cannot find synonyms, two meanings of one word, or more than three nouns together. Read
 the page with `python tools/prose.py --text <id>/<page.html>` and check these yourself.

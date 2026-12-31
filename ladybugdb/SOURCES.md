@@ -184,7 +184,9 @@ A summary: see the pages it links to.
 ## clients.html
 
 - `src/c_api`
+- `src/common/task_system/task_scheduler.cpp`
 - `src/include/main/client_config.h`
+- `src/include/main/client_context.h`
 - `src/include/main/connection.h`
 - `src/include/main/database.h`
 - `src/main/client_context.cpp`
@@ -195,6 +197,7 @@ A summary: see the pages it links to.
 - `src/main/query_result/arrow_query_result.cpp`
 - `src/main/query_result/materialized_query_result.cpp`
 - `src/main/settings.cpp`
+- `src/processor/operator/physical_operator.cpp`
 - `tools`
 
 ## processes.html

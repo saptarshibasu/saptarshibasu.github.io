@@ -25,6 +25,9 @@ page. Try to disprove each one:
 10. **Language.** Read each sentence against `writing.md`: one name for each thing, one meaning for each
     word, no text that looks generated. After a rewrite, run `python tools/claims.py --lost`: it lists
     numbers, code terms and words such as "only" that are no longer there.
+11. **Clear to a reader who cannot see the code.** For each sentence, ask: who does this, which one exactly, how do I
+    do it, and what changes for me? If the page does not answer, use "Write for a reader who cannot see the code" in
+    `writing.md`.
 
 Fix what you find in your own new text.
 

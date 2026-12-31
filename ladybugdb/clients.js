@@ -37,6 +37,7 @@ const prep = [
   ['A parameter has a different type', 'The engine binds and plans the statement again for the new types, and stores the new plan.'],
   ['The schema of a table changed', 'Every catalog change increases a version number. The stored plan has an older number, so the engine plans the statement again.'],
   ['The statement has a parameter in SKIP or LIMIT', 'The number is a part of the plan, so the engine plans the statement again for every run.'],
-  ['The statement uses an attached database', 'The other database can change without the knowledge of this one, so the engine plans the statement again for every run.']
+  ['The statement uses a table of another database',
+    'The program opened a second database from this one with <code>ATTACH</code>. The version number does not show all changes there: another program can change that database. So the engine plans the statement again for every run.']
 ];
-choices($('prep'), prep.map(p => p[0]), i => { $('prepText').textContent = prep[i][1]; });
+choices($('prep'), prep.map(p => p[0]), i => { $('prepText').innerHTML = prep[i][1]; });
