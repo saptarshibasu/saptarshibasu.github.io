@@ -363,14 +363,11 @@ async function openSearch(root, id) {
   }, {passive: true});
   ['wheel', 'touchmove', 'keydown', 'pointerdown'].forEach(type => addEventListener(type, () => { chosen = null; }, {passive: true}));
 
-  // the end of the page: the next topic, and the same topic in the other databases
+  // the end of the page: the next topic
   const next = files[files.findIndex(([file]) => file === current) + 1];
-  const ends = el('div', {className: 'next'}, main);
-  const card = (label, href, text) => {
-    const a = el('a', {href}, ends);
-    el('small', {textContent: label}, a);
-    el('b', {textContent: text}, a);
-  };
-  if (next) card('Next topic', next[0], next[1]);
-  if (entry) DATABASES.filter(d => d !== db && same(d)).slice(0, 2).forEach(d => card('Compare', `../${d.id}/${same(d)}`, `${entry[1]} in ${d.name}`));
+  if (next) {
+    const a = el('a', {href: next[0]}, el('div', {className: 'next'}, main));
+    el('small', {textContent: 'Next topic'}, a);
+    el('b', {textContent: next[1]}, a);
+  }
 })();

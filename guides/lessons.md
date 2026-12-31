@@ -15,8 +15,9 @@ this form, and there is only one way to read it: nothing is closed or hidden, an
 5. **One section for each mechanism**: an `<h2>` directly in `<main>`, with the text, table or drawing below it. The
    heading names exactly what is inside. The last section or the text links to the source.
 
-`assets/site.js` adds the menus, the list of sections, and the links to the next page and to the same topic of
-another database. Do not write how many pages, sections or files there are, or how long a page takes to read.
+`assets/site.js` adds the menus, the list of sections, and the link to the next page. The menu of databases
+opens the same topic in each database, so do not add links that compare two of them. Do not write how many
+pages, sections or files there are, or how long a page takes to read.
 Version, commit and date are the only facts about the pages themselves.
 
 A reader with experience must see at once that a page goes further than its figure. Write each heading for a
