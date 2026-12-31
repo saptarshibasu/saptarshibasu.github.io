@@ -119,7 +119,7 @@ const DATABASES = [
     date: '2026-12-31', // of that commit
     deep: [
       ['query-execution-joins.html#dynamic', 'Dynamic filters'],
-      ['query-execution-joins.html#joins', 'Seven join algorithms'],
+      ['query-execution-joins.html#joins', 'The join algorithms'],
       ['data-sources-parquet.html', 'Parquet pruning'],
       ['partitioning.html', 'Repartition and backpressure'],
       ['memory.html', 'Memory pools and spills'],

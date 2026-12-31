@@ -70,7 +70,8 @@ WHERE amount &gt; 10 + 10
     <tr><th>Stage</th><th>Works on</th><th>How</th></tr>
     <tr><td>Analyzer</td><td>logical plan</td><td>2 rules that make the plan valid. One adds casts. The other
       processes <code>GROUPING</code>, a function that says if a result row combines all values of a column</td></tr>
-    <tr><td>Logical optimizer</td><td>logical plan</td><td>26 rules in a fixed order. The optimizer
+    <tr><td>Logical optimizer</td><td>logical plan</td><td>28 rules in a fixed order. Two of them do
+      nothing until you enable their settings. The optimizer
       repeats the list until nothing changes, at most 3 times</td></tr>
     <tr><td>Physical planner</td><td>makes the physical plan</td><td>chooses an algorithm for each step,
       such as a hash join</td></tr>
@@ -98,8 +99,8 @@ WHERE amount &gt; 10 + 10
   <p><a href="query-execution-joins.html#joins">Group by and joins</a> explains how each one works.</p>
   <table>
     <tr><th>Condition</th><th>Plan</th></tr>
-    <tr><td>no equal keys, no filter</td><td>cross join</td></tr>
-    <tr><td>no equal keys, but a filter such as <code>a.x &gt; b.y</code></td><td>nested loop join</td></tr>
+    <tr><td>no equal keys: a filter such as <code>a.x &gt; b.y</code>, or no condition, as in <code>CROSS
+      JOIN</code></td><td>nested loop join</td></tr>
     <tr><td>equal keys</td><td>hash join</td></tr>
     <tr><td>equal keys, <code>prefer_hash_join = false</code>, more than one partition</td><td>sort merge
       join</td></tr>

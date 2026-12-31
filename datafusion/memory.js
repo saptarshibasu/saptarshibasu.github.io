@@ -43,18 +43,18 @@ function draw(text) {
 }
 const room = i => {
   const used = held.reduce((a, b) => a + b), fixed = held[2];
-  return fair && users[i][1] ? (size - fixed) / 2 - held[i] : size - used;
+  return fair && users[i][1] ? Math.min((size - fixed) / 2 - held[i], size - used) : size - used;
 };
 function grow(i) {
   const [name, can] = users[i];
   if (room(i) >= piece) { held[i] += piece; return draw(`Granted to ${name}.`); }
-  const why = fair && can ? 'this is more than its equal share' : 'the pool is full';
+  const why = fair && can && held.reduce((a, b) => a + b) < size ? 'this is more than its equal share' : 'the pool is full';
   if (!can) { failed = true; return draw(`Refused: ${why}. ${name} cannot spill, so the query fails. Choose Reset to try again.`); }
   if (!held[i]) { failed = true; return draw(`Refused: ${why}. ${name} has no data to spill, so the query fails. Choose Reset to try again.`); }
   spilled[i] += held[i];
   held[i] = 0;
   // after the spill it asks again, and even that can be too much
-  if (room(i) < piece) { failed = true; return draw(`Refused: ${why}. ${name} wrote its data to disk and asked again. Its share is now less than ${piece} MB, so the query fails. Choose Reset to try again.`); }
+  if (room(i) < piece) { failed = true; return draw(`Refused: ${why}. ${name} wrote its data to disk and asked again. It can now get less than ${piece} MB, so the query fails. Choose Reset to try again.`); }
   held[i] = piece;
   draw(`Refused: ${why}. ${name} wrote its data to disk, freed the memory and asked again.`);
 }

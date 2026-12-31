@@ -75,8 +75,15 @@ WHERE amount &gt; 20 LIMIT 2;</pre>
 
   <h2>Operators that need much memory</h2>
   <p>Operators that need all input hold data in memory. <a href="memory.html">Memory and
-    buffers</a> explains what happens if the data does not fit. A sort with a limit keeps only the
-    best rows that it has read.</p>
+    buffers</a> explains what happens if the data does not fit. A sort with a limit keeps only the best rows that it
+    has read.</p>
+  <p>A similar case is the largest order of each city. This query gives each row a number in its city, and keeps
+    number 1:</p>
+  <pre>SELECT * FROM (SELECT *, row_number() OVER
+  (PARTITION BY city ORDER BY amount DESC) AS n FROM orders) WHERE n &lt;= 1</pre>
+  <p>The operator <code>PartitionedTopKExec</code> does this without a sort of all rows. For each city it keeps only
+    the best rows that it has read. Source:
+    <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/physical-plan/src/sorts/partitioned_topk.rs">partitioned_topk.rs</a>.</p>
 
   <h2>How a group by and a join work inside</h2>
   <p><a href="query-execution-joins.html">Group by and joins</a> shows the hash tables of both. It also shows

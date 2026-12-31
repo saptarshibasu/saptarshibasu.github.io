@@ -114,11 +114,14 @@ ctx.add_optimizer_rule(Arc::new(Watch));</pre>
     <tr><td><code>CREATE FUNCTION</code></td><td>the parser accepts it. It fails if the program does not
       supply a <code>FunctionFactory</code> that can use the text</td></tr>
     <tr><td>FFI, an interface between libraries that are compiled separately</td><td>a table, function or
-      catalog from a separate library. A different Rust compiler can build the library, but use the same
-      DataFusion version on both sides. Python packages exchange objects with this method</td></tr>
+      catalog from a separate library. A different version of the Rust compiler can build the library. But both
+      sides must use the same major version of DataFusion, the first number of its version. Python packages
+      exchange objects with this method</td></tr>
   </table>
   <p class="mute">Source:
-    <a href="https://github.com/apache/datafusion/tree/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/ffi">ffi</a>. Rust has no fixed binary layout for its own interfaces. This crate changes each interface into C functions, and back.</p>
+    <a href="https://github.com/apache/datafusion/tree/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/ffi">ffi</a>. Rust has no fixed binary layout for its own interfaces. This crate changes each interface into C functions, and back. It does not check the versions when the program
+    runs, and different ones can cause a crash or a wrong result. Your program can compare them with its function
+    <code>version</code>.</p>
 
   <h2 id="bytes">Plans as bytes, for another machine</h2>
   <p>DataFusion can write a plan as bytes, and another machine can read and run it. Two Rust libraries, or

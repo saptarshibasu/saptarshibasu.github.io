@@ -7,33 +7,6 @@ Read it with `python tools/source.py datafusion`.
 Each section lists the files a page links to or that were read for it; it is not a complete record.
 Add a file when a claim comes from it. Paths are from the top of the source repository.
 
-## Still to check after the move from `f473f56dcbd4247c8c1ce38c42f674e1d58a5496`
-
-Take a page off this list when it agrees with the new commit. Delete the section at the end.
-
-- `index.html`
-- `source-map.html`
-- `query-journey.html`
-- `clients.html`
-- `processes.html`
-- `memory.html`
-- `memory-caches.html`
-- `catalog.html`
-- `writes.html`
-- `parsing.html`
-- `query-planning.html`
-- `query-execution.html`
-- `query-execution-joins.html`
-- `functions.html`
-- `data-sources.html`
-- `data-sources-parquet.html`
-- `extensions.html`
-- `partitioning.html`
-- `contribute.html`
-- commits that touch no listed file
-- examples run again on the new version
-- `core-ideas.html`
-
 ## Running it
 
 Built from the recorded commit with `cargo build -p datafusion-cli --locked`, with build output in a
@@ -97,6 +70,11 @@ The crate folders and the files listed in `source-map.js`, all checked to exist.
 - `datafusion/execution/src/disk_manager.rs`
 - `datafusion/physical-plan/src/spill/in_progress_spill_file.rs`
 - `datafusion/physical-plan/src/sorts/multi_level_merge.rs`
+- `datafusion/physical-plan/src/coalesce_partitions.rs`
+- `datafusion/physical-plan/src/repartition/mod.rs`
+- `datafusion/physical-plan/src/windows/window_agg_exec.rs`
+- `datafusion/physical-plan/src/windows/bounded_window_agg_exec.rs`
+- `datafusion/core/src/execution/context/mod.rs`
 
 ## memory-caches.html
 
@@ -135,12 +113,15 @@ The crate folders and the files listed in `source-map.js`, all checked to exist.
 - `datafusion/core/src/physical_planner.rs`
 - `datafusion/physical-optimizer/src/optimizer.rs`
 - `datafusion/physical-optimizer/src/join_selection.rs`
+- `datafusion/optimizer/src/existence_join_to_aggregate.rs`
+- `datafusion/optimizer/src/replace_filter_top1.rs`
 
 ## query-execution.html
 
 - `datafusion/physical-plan/src/execution_plan.rs`
 - `datafusion/physical-plan/src/filter.rs`
 - `datafusion/physical-plan/src/recursive_query.rs`
+- `datafusion/physical-plan/src/sorts/partitioned_topk.rs`
 
 ## query-execution-joins.html
 
@@ -149,6 +130,9 @@ The crate folders and the files listed in `source-map.js`, all checked to exist.
 - `datafusion/physical-plan/src/joins`
 - `datafusion/physical-plan/src/joins/join_hash_map.rs`
 - `datafusion/physical-expr/src/expressions/dynamic_filters`
+- `datafusion/physical-plan/src/joins/join_index/directory.rs`
+- `datafusion/physical-plan/src/joins/join_index/matches.rs`
+- `datafusion/physical-plan/src/joins/nested_loop_join.rs`
 
 ## functions.html
 
@@ -174,6 +158,7 @@ The crate folders and the files listed in `source-map.js`, all checked to exist.
 - `datafusion/datasource-parquet/src/opener/mod.rs`
 - `datafusion/datasource-parquet/src/row_group_filter.rs`
 - `datafusion/datasource-parquet/src/page_filter.rs`
+- `datafusion/catalog-listing/src/table.rs`
 
 ## extensions.html
 
@@ -184,6 +169,7 @@ The crate folders and the files listed in `source-map.js`, all checked to exist.
 - `datafusion/ffi`
 - `datafusion/proto`
 - `datafusion/substrait`
+- `datafusion/ffi/README.md`
 
 ## partitioning.html
 

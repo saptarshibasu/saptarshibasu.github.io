@@ -47,8 +47,8 @@ Arrow error: Divide by zero error
 +---+---+
 | function_type | count(DISTINCT information_schema.routines.routine_name) |
 +---+---+
-| AGGREGATE | 46 |
-| SCALAR | 262 |
+| AGGREGATE | 47 |
+| SCALAR | 263 |
 | TABLE | 8 |
 | WINDOW | 11 |
 +---+---+

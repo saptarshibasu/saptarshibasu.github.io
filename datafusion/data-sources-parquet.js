@@ -45,7 +45,7 @@ const preds = [
   ["k = 'k7919'", [['Files', 1, 1], ['Row groups, by statistics', 10, 10], ['Row groups, by bloom filter', 1, 10], ['Pages, by page index', 5, 5]], '1,910 KB read',
     'k is in random order, so every row group can hold the value. The bloom filter proves that 9 of them do not have it.'],
   ['v = 5000', [['Files', 0, 1]], 'nothing read',
-    'v has values from 0 to 999. The statistics of the whole file already exclude 5000.']
+    'v has values from 0 to 999. The planner compares this with the statistics of the file and drops the file, so the plan has no scan.']
 ];
 choices($('preds'), preds.map(p => p[0]), i => {
   $('funnel').innerHTML = '';

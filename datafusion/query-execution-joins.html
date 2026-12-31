@@ -27,40 +27,44 @@
         reads the smaller table first.</li>
       <li><b>The join reads all shops into memory.</b> This table is the <b>build side</b>. The join has not
         read an order.</li>
-      <li><b>It makes the hash table.</b> For each city, the table has the number of the first shop. If a city
-        has more shops, each shop has the number of the next one.</li>
+      <li><b>It makes the hash table.</b> For each city, the table leads to the row numbers of all
+        its shops. Berlin has two.</li>
       <li><b>Now the orders arrive.</b> The first one is from Berlin. The join searches the hash table for this
         city.</li>
-      <li><b>The join reads two shops for this order.</b> The hash table leads to row 0, the first shop in
-        Berlin. Row 0 leads to row 2, the second one. Each match gives one
-        row of the result.</li>
+      <li><b>The join reads two shops for this order.</b> The hash table leads to rows 0 and 2, the
+        shops in Berlin. Each match gives one row of the result.</li>
     </ol>
   </section>
 
   <h2>Why does it work this way?</h2>
   <p><b>The join does not compare each order with each shop.</b> A
     <button class="term" data-means="Hash: a number that the engine computes from a value. Equal values have equal hashes.">hash</button>
-    of the city leads directly to the first shop.</p>
+    of the city leads directly to its shops.</p>
   <p><b>The table must be complete before the first search.</b> Without a shop that arrives late, an order
     would lose a
     match. The complete build side must also <a href="memory.html">fit in memory</a>.</p>
   <p><b>For this reason, the smaller table is the better build side.</b> The planner
     <a href="query-planning.html">chooses it</a> if it knows the sizes.</p>
-  <p>If the hash of a city is not in the hash table, there is no match. The join then reads no shop.</p>
+  <p>If a city is not in the hash table, there is no match. The join then reads no shop.</p>
 
-  <h2>Inside the hash table: row numbers and chains</h2>
-  <p>The join reads the complete <b>build side</b> and makes one large batch from it. The table does not
-    store rows. It stores only row numbers. Rows with equal hashes form a chain. Choose a city.</p>
+  <h2>Inside the hash table: row numbers and groups</h2>
+  <p>The join reads the complete <b>build side</b> and makes one large batch from it. The hash table does not
+    store rows. It has one entry for each different key.</p>
+  <p>If one row has the key, the entry holds the number of
+    this row. If several rows have it, the entry holds the number of a <b>group</b>. The row numbers of a group
+    are next to each other in one array, so the join can read them quickly. Choose a city.</p>
   <div class="card">
     <div class="row" id="probes"></div>
     <div class="two">
-      <div><b>Map</b><div id="jmap"></div></div>
-      <div><b>Build rows and next</b><div id="jrows"></div></div>
+      <div><b>Hash table</b><div id="jmap"></div></div>
+      <div><b>Row numbers of the groups</b><div id="jrows"></div></div>
     </div>
     <p id="jText"></p>
-    <p class="mute">The table stores each number plus 1, so that 0 can mean "end". Source:
-      <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/physical-plan/src/joins/join_hash_map.rs">join_hash_map.rs</a>. For one integer key with a
-      small range, the join uses a simple array and no map.</p>
+    <p class="mute">Source:
+      <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/physical-plan/src/joins/join_index/directory.rs">directory.rs</a>. For one integer key
+      with a small range, the join uses a simple array and computes no hash. A join that only asks if a match
+      exists, such as <code>EXISTS</code>, uses an older table. There, each row has the number of the next one:
+      <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/physical-plan/src/joins/join_hash_map.rs">join_hash_map.rs</a>.</p>
   </div>
   <p>The figure is simplified. It shows one order at a time, but the join searches for a whole batch.</p>
 
@@ -95,17 +99,18 @@
     two</code> every row of <code>big</code> must stay. There is no filter, and the scan reads all
     1,000,000 rows.</p>
   <p>A sort with a limit also sends a filter. For <code>ORDER BY id DESC LIMIT 2</code> the scan of this
-    file starts with the last row group. The sort then sends the filter <code>id &gt; 999999</code>, and
+    file starts with the last row group. The sort then sends the filter
+    <code>id IS NULL OR id &gt; 999999</code>, because NULL comes first in this order. With it,
     the scan skips the other nine row groups.</p>
 
-  <h2 id="joins">All seven join algorithms</h2>
+  <h2 id="joins">The join algorithms</h2>
   <div class="card"><table>
     <tr><th>Operator</th><th>How</th></tr>
     <tr><td>HashJoinExec</td><td>puts one side in a hash table, then searches it for each row of the
       other side</td></tr>
     <tr><td>SortMergeJoinExec</td><td>reads two sorted inputs together, in the order of the key</td></tr>
-    <tr><td>NestedLoopJoinExec</td><td>tests every pair of rows, in batches</td></tr>
-    <tr><td>CrossJoinExec</td><td>returns every pair</td></tr>
+    <tr><td>NestedLoopJoinExec</td><td>tests every pair of rows, in batches. Without a condition, as in
+      <code>CROSS JOIN</code>, it returns every pair</td></tr>
     <tr><td>SymmetricHashJoinExec</td><td>a hash table for each side, for
       <a href="data-sources.html#providers">streams that never end</a></td></tr>
     <tr><td>AsOfJoinExec</td><td>finds the nearest right row for each left row, such as the last price

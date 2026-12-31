@@ -86,13 +86,13 @@
     built-in function, it replaces that function.</p>
   <table>
     <tr><th>Kind</th><th>Input &rarr; output</th><th>Built in</th></tr>
-    <tr><td>Scalar</td><td>row &rarr; value</td><td>262 names</td></tr>
-    <tr><td>Aggregate</td><td>group &rarr; value</td><td>46</td></tr>
+    <tr><td>Scalar</td><td>row &rarr; value</td><td>263 names</td></tr>
+    <tr><td>Aggregate</td><td>group &rarr; value</td><td>47</td></tr>
     <tr><td>Window</td><td>row and its neighbors &rarr; value</td><td>11, and every aggregate</td></tr>
     <tr><td>Table</td><td>arguments &rarr; table</td><td>8 in <code>datafusion-cli</code></td></tr>
   </table>
   <p class="mute">Source of the numbers: <code>information_schema.routines</code> in
-      <code>datafusion-cli</code> 56.1.0.</p>
+      <code>datafusion-cli</code> 57.0.0-dev.</p>
   <p>The object of a function has one name and accepts one or more sets of types. Its <b>signature</b> names
     these types, and the planner casts the arguments, which means that it changes them to these types.
     <code>abs('x')</code> fails here, before the query runs. The function then chooses the loop for the type of
