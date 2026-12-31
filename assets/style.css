@@ -66,9 +66,6 @@ pre{background:var(--card);color:var(--ink);border:0;box-shadow:var(--rise);bord
 /* the frame: bar, menu, page, list of the page */
 .sitebar{position:sticky;top:0;z-index:5;display:flex;gap:8px 16px;align-items:center;height:56px;padding:0 24px;font-size:14px;background:var(--bg);border-bottom:1px solid var(--line)}
 .home{display:flex;gap:10px;align-items:center;font-weight:600;color:var(--ink);text-decoration:none;white-space:nowrap}
-.sitebar label::before{content:"/";color:var(--edge);margin-right:12px}
-select{font:inherit;font-weight:500;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:5px;height:34px;padding:0 8px;cursor:pointer}
-select:hover{border-color:var(--edge)}
 .tools{display:flex;gap:8px;margin-left:auto}
 .sitebar svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .sitebar button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:34px;padding:0 10px;font-size:14px;font-weight:400;color:var(--mute);border-color:var(--line)}
@@ -95,16 +92,21 @@ kbd{font:12px/1 var(--code);color:var(--mute);border:1px solid var(--line);borde
 .locked{overflow:hidden}
 .skip{position:fixed;left:12px;top:-60px;z-index:9;padding:10px 16px;border-radius:5px;background:var(--main);color:#fff;font-weight:600;text-decoration:none}
 .skip:focus{top:8px}
-/* the color themes: a button and its list */
-.themes{position:relative}
-.themes summary{display:flex;align-items:center;justify-content:center;gap:4px;height:34px;padding:0 10px;border:1px solid var(--line);border-radius:5px;background:var(--card)}
-.themes summary::before{display:none}
-.themes summary:hover{border-color:var(--edge)}
+/* a button in the bar with a list: the databases, and the color themes */
+.drop{position:relative}
+.drop summary{display:flex;align-items:center;gap:4px;height:34px;padding:0 10px;border:1px solid var(--line);border-radius:5px;color:var(--ink);background:var(--card)}
+.drop summary::before{display:none}
+.drop summary:hover,.drop[open] summary{border-color:var(--main)}
+.drop div{position:absolute;top:calc(100% + 6px);width:max-content;min-width:100%;max-width:calc(100vw - 24px);max-height:70vh;overflow:auto;padding:8px;border-radius:6px;background:var(--card);box-shadow:0 12px 32px -8px color-mix(in srgb,var(--shadow) 50%,transparent),var(--rise)}
+.drop :is(a,button){display:flex;align-items:center;justify-content:flex-start;gap:4px;width:100%;min-height:34px;padding:3px 12px;border:0;border-radius:5px;background:none;color:var(--text);font-size:14px;font-weight:400;text-decoration:none}
+.drop :is(a,button):hover{color:var(--ink);background:var(--accSoft)}
+.drop :is([aria-current],[aria-pressed=true]),.drop :is([aria-current],[aria-pressed=true]):hover{color:#fff;background:var(--main)}
+.databases summary{font-weight:500}
+.databases summary span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.databases summary::after{content:"";flex:none;width:6px;height:6px;margin:-4px 2px 0 8px;border:solid var(--mute);border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+.themes div{right:0;min-width:230px}
 .themes i{width:12px;height:12px;border-radius:50%}
-.themes div{position:absolute;right:0;top:calc(100% + 6px);width:230px;padding:8px;border-radius:6px;background:var(--card);box-shadow:0 12px 32px -8px color-mix(in srgb,var(--shadow) 50%,transparent),var(--rise)}
-.themes div button{width:100%;justify-content:flex-start;gap:4px;border-color:transparent;background:none;box-shadow:none;color:var(--text)}
-.themes span[data-theme]{display:flex;gap:4px;margin-right:8px}
-.themes div button[aria-pressed=true]{background:var(--accSoft);border-color:transparent;color:var(--ink)}
+.themes [data-theme]{display:flex;gap:4px;margin-right:8px;padding:4px 6px;border-radius:9px;background:var(--bg)}
 main:focus{outline:0}
 aside.toc{display:none}
 .toc b{display:block;font-size:13px;margin-bottom:8px}
@@ -396,8 +398,8 @@ svg text{fill:var(--ink);font-size:15px}
 @media (max-width:699px){
   header,main,footer{padding-left:16px;padding-right:16px}
   .sitebar{padding:0 12px;gap:8px}
-  .shell .home span,.sitebar label::before{display:none}
-  select{max-width:46vw}
+  .shell .home span{display:none}
+  .databases summary{max-width:44vw}
   .themes summary i+i{display:none}
   header{padding-top:20px}
   h1{font-size:28px}
