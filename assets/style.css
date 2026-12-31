@@ -129,6 +129,7 @@ footer p{max-width:none;margin:8px 0 0}
 .picture :is(td,th){padding:4px 12px 4px 0}
 /* five parts in one line, or two on a phone */
 .fifths{display:grid;grid-template-columns:repeat(5,1fr)}
+.fourths{display:grid;grid-template-columns:repeat(4,1fr)}
 .label{font-size:14px;color:var(--mute);margin:0}
 .label b{color:var(--ink)}
 .side pre{background:var(--card);font-size:14px;margin:0 0 12px;white-space:pre-wrap}

@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en" data-db="datafusion">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>File caches - Apache DataFusion internals</title>
+<meta name="description" content="What DataFusion remembers about files between queries, and when this can be old.">
+<link rel="icon" href="../assets/icon.svg">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All
+  databases</a></p></noscript>
+<nav aria-label="Topics"><div id="tabs"></div></nav>
+<header>
+  <h1>File caches</h1>
+</header>
+<main>
+  <p>DataFusion does not cache table data. It caches what it knows about files, so the next query does
+    not read the same information again.</p>
+  <div class="card"><table class="compact">
+    <tr><th>Cache</th><th>Limit</th><th>When an entry becomes old</th></tr>
+    <tr><td>File metadata, such as Parquet footers</td><td>50 MB</td><td>the size or time of the file
+      changes</td></tr>
+    <tr><td>File statistics</td><td>20 MB</td><td>the size or time of the file changes</td></tr>
+    <tr><td>Lists of files in folders</td><td>1 MB</td><td>the engine does not notice a change</td></tr>
+  </table>
+    <p class="mute">A full cache removes the entry with the oldest last use. If another program adds a
+      file to a folder, a query can miss that file. <code>INSERT</code> into the table and <code>DROP
+      TABLE</code> remove the stored list. The setting <code>list_files_cache_ttl</code> gives the list
+      a maximum age. By default there is no maximum.</p>
+    <p class="mute">In <code>datafusion-cli</code>, <code>SELECT * FROM
+      metadata_cache()</code> shows the first cache. Source:
+      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/execution/src/cache/cache_manager.rs">cache_manager.rs</a>.</p></div>
+</main>
+<script src="../assets/databases.js"></script>
+<script src="../assets/site.js"></script>
+</body>
+</html>

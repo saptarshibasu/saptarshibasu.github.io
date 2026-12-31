@@ -112,7 +112,7 @@
       <li>Read the pages.</li>
     </ol>
     <p>The reader first gets the last 512 KB of the file, because the footer is at the end and its size
-      is not known. It then keeps the footer in a <a href="memory.html">cache</a>. If the filter is a
+      is not known. It then keeps the footer in a <a href="memory-caches.html">cache</a>. If the filter is a
       <a href="query-execution-joins.html#dynamic">dynamic filter</a>, the reader checks it again before each
       row group. The scan can then stop early.</p>
     <p>Source: <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/datasource-parquet/src/opener/mod.rs">opener/mod.rs</a>,

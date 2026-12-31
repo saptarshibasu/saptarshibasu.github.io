@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Memory and buffers - Apache DataFusion internals</title>
-<meta name="description" content="Memory and buffers in Apache DataFusion: What is kept in memory, and what if it runs out?">
+<title>What happens if a query reaches its memory limit? - Apache DataFusion internals</title>
+<meta name="description" content="How a DataFusion sort continues on the disk when it reaches the memory limit, and why a hash join fails.">
 <link rel="icon" href="../assets/icon.svg">
 <link rel="stylesheet" href="../assets/style.css">
 </head>
@@ -13,119 +13,169 @@
   databases</a></p></noscript>
 <nav aria-label="Topics"><div id="tabs"></div></nav>
 <header>
-  <h1>Memory and buffers</h1>
+  <h1>What happens if a query reaches its memory limit?</h1>
+  <p class="meta"><span>About 4 minutes</span> <span>You need: <a href="query-execution.html">How
+    do rows move through a plan?</a></span> <a href="#details">Go to the details</a></p>
 </header>
 <main>
-  <h2>What is in memory</h2>
-  <p>There is no buffer manager, because there are no database pages. Data moves through a query as
-    Arrow batches. The engine frees a batch when no operator needs it. There are three types of memory.</p>
-  <div class="card"><table>
-    <tr><th>Kind</th><th>Examples</th><th>Does the limit count it?</th></tr>
-    <tr><td>Batches between operators</td><td>output of a scan or a filter</td><td>no. The engine
-      expects them to be small</td></tr>
-    <tr><td>State that grows with the input</td><td>hash tables, rows before a sort</td>
-      <td>yes, if the operator reserves it. Window functions do not reserve memory</td></tr>
-    <tr><td>File caches</td><td>Parquet footers, file statistics, file lists</td><td>no. Each cache has
-      its own limit</td></tr>
+  <p>You can give the engine a memory limit. An operator asks for permission before it uses more memory. If the
+    answer is no, some operators continue on the disk, and others fail.</p>
+
+  <section class="figure" id="figure" aria-label="Interactive figure: a sort with a limit of 100 MB">
+    <ol class="steps">
+      <li><b>A sort collects rows in memory.</b> It must have all rows before it can return the first one. The
+        limit is 100 MB here, and the sort uses 40 MB.</li>
+      <li><b>More rows arrive.</b> The sort asks for more memory each time, and the answer is yes. It now uses
+        all 100 MB.</li>
+      <li><b>The sort asks for 20 MB more, and the answer is no.</b> What does the sort do?</li>
+      <li><b>It writes its rows to the disk.</b> First it sorts them. The name of this write is a <b>spill</b>.
+        The memory is free again, so the sort can continue with the next rows.</li>
+      <li><b>All rows are here, in three sorted files.</b> The sort now <b>merges</b> them: it reads all files
+        from the start, and always returns the smallest row next.</li>
+    </ol>
+  </section>
+
+  <h2>Why does it work this way?</h2>
+  <p><b>A sorted file is easy to merge.</b> The smallest row of each file is at its start. The merge needs only
+    a small part of each file in memory.</p>
+  <p><b>The disk is slower than memory.</b> For this reason, the sort uses it only after a refusal.</p>
+  <p>By default there is no limit, and the answer is always yes. Set one with
+    <code>SET datafusion.runtime.memory_limit = '2G'</code>.</p>
+
+  <h2>Which operators can continue on the disk?</h2>
+  <table>
+    <tr><th>They continue</th><th>They fail</th></tr>
+    <tr><td>sort, final step of a group by, sort merge join</td><td>hash join, cross join, recursive
+      query</td></tr>
   </table>
-    <p class="mute">The limit does not count all memory. For this reason, a comment in the source
-      recommends a limit below the memory of the machine, for example 10% below.</p></div>
+  <p>A hash join must keep one complete side in memory, because each row of the other side can match any row
+    of it.</p>
 
-  <h2>Reserve first, then allocate</h2>
-  <p>A <b>MemoryPool</b> gives permission to use memory. It does not allocate memory. An operator asks
-    for a number of bytes before it grows. If the pool refuses, the operator writes its data to disk (a
-    <b>spill</b>) and asks again, or the query fails. There is no limit by default. Give memory to each
-    operator to see the result.</p>
-  <div class="card">
-    <div class="row" id="pools"></div>
-    <div class="row" id="asks"></div>
-    <div id="bars"></div>
-    <p id="poolText"></p>
-    <p class="mute">Simplified: a pool of 100 MB. Sources:
-      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/execution/src/memory_pool/mod.rs">memory_pool/mod.rs</a>,
-      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/execution/src/memory_pool/pool.rs">pool.rs</a>.</p>
-  </div>
-  <div class="card"><table>
-    <tr><th>Pool</th><th>Rule</th><th>Used when</th></tr>
-    <tr><td>Unbounded</td><td>always yes</td><td>by default</td></tr>
-    <tr><td>Greedy</td><td>the first operator that asks gets the memory</td>
-      <td><code>SET datafusion.runtime.memory_limit = '2G'</code>, or <code>datafusion-cli -m
-      2g</code></td></tr>
-    <tr><td>Fair</td><td>each operator that can spill gets at most an equal share of the memory that the
-      other operators do not use</td><td>chosen in code, or with <code>--mem-pool-type fair</code></td></tr>
-  </table></div>
+  <h2>Check yourself</h2>
+  <div class="check" id="check1"><p>You set no memory limit. When does a sort write to the disk?</p></div>
+  <div class="check" id="check2"><p>A hash join gets a refusal. Its table is not complete. What
+    happens?</p></div>
 
-  <h2>Who can spill</h2>
-  <div class="card"><table>
-    <tr><th>Operator</th><th>If there is not enough memory</th></tr>
-    <tr><td>Sort</td><td>sorts its rows, writes them as one file and continues. It merges all files at
-      the end</td></tr>
-    <tr><td>Aggregation, final or single step</td><td>sorts its groups by key and writes their partial
-      results. It merges them at the end</td></tr>
-    <tr><td>Aggregation, partial step</td><td>does not spill. It sends its groups to the next operator
-      early</td></tr>
-    <tr><td>Repartition</td><td>writes the batches in its queues to disk</td></tr>
-    <tr><td>Sort merge join</td><td>writes rows that share one key</td></tr>
-    <tr><td>Nested loop join</td><td>reads one side in parts, and reads the other side again for each
-      part</td></tr>
-    <tr><td><code>WITH</code> result with <code>AS MATERIALIZED</code></td><td>writes the rest of it to
-      disk</td></tr>
-    <tr><td>Hash join</td><td><b>fails</b>. The build side must fit in memory</td></tr>
-    <tr><td>Cross join, as-of join, recursive query</td><td><b>fails</b> if its rows do not fit in
-      memory</td></tr>
-  </table></div>
-  <p>A join of 2 million rows with a limit of 5 MB fails with this message:</p>
-<pre>Resources exhausted: Additional allocation failed for HashJoinInput ...
-  HashJoinInput#3(can spill: false) consumed 4.9 MB, peak 4.9 MB</pre>
-  <p>With <code>SET datafusion.optimizer.prefer_hash_join = false</code>, the planner uses a sort merge
-    join. The sorts of this join can spill.</p>
-  <p class="mute">Source:
-    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/sorts/sort.rs">sort.rs</a>,
-    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/aggregates/hash_stream.rs">hash_stream.rs</a>,
-    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/joins/hash_join/exec.rs">hash_join/exec.rs</a>,
-    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/joins/nested_loop_join.rs">nested_loop_join.rs</a>.</p>
-
-  <h2>Spill files</h2>
-  <div class="two">
-    <div class="file main"><b>&lt;temp dir&gt;/</b><span>the first spill creates it. The engine removes
-      it after use</span>
-      <div class="tree"><span class="box">run 1, sorted</span></div>
-      <div class="tree"><span class="box">run 2, sorted</span></div>
-      <div class="tree"><span class="box">run 3, sorted</span></div></div>
-    <div class="file"><b>One run</b><span>Arrow IPC stream format</span>
-      <div class="parts"><span class="box">schema</span><span class="box">batch</span><span
-        class="box">batch</span><span class="box">&hellip;</span><span class="box">end</span></div></div>
-  </div>
-  <p>A batch in a file has the same layout as in memory, so a read needs little work. The files have no
-    compression by default. To compress them, set <code>spill_compression</code> to
-    <code>lz4_frame</code> or <code>zstd</code>. All files together can use 100 GB. Above this limit the
-    query fails. If the memory is too small to merge all files together, the engine first merges some of
-    them into larger files.</p>
-  <p class="mute">Source:
-    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/execution/src/disk_manager.rs">disk_manager.rs</a>,
-    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/spill/in_progress_spill_file.rs">in_progress_spill_file.rs</a>,
-    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/sorts/multi_level_merge.rs">multi_level_merge.rs</a>.</p>
-
-  <h2>Caches</h2>
-  <p>DataFusion does not cache table data. It caches what it knows about files, so the next query does
-    not read the same information again.</p>
-  <div class="card"><table class="compact">
-    <tr><th>Cache</th><th>Limit</th><th>When an entry becomes old</th></tr>
-    <tr><td>File metadata, such as Parquet footers</td><td>50 MB</td><td>the size or time of the file
-      changes</td></tr>
-    <tr><td>File statistics</td><td>20 MB</td><td>the size or time of the file changes</td></tr>
-    <tr><td>Lists of files in folders</td><td>1 MB</td><td>the engine does not notice a change</td></tr>
-  </table>
-    <p class="mute">A full cache removes the entry with the oldest last use. If another program adds a
-      file to a folder, a query can miss that file. <code>INSERT</code> into the table and <code>DROP
-      TABLE</code> remove the stored list. The setting <code>list_files_cache_ttl</code> gives the list
-      a maximum age. By default there is no maximum.</p>
-    <p class="mute">In <code>datafusion-cli</code>, <code>SELECT * FROM
-      metadata_cache()</code> shows the first cache. Source:
-      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/execution/src/cache/cache_manager.rs">cache_manager.rs</a>.</p></div>
+  <h2 id="details">Details</h2>
+  <p>You do not need these to understand the idea. <button id="openAll">Open all</button></p>
+  <details>
+    <summary>A real sort, with and without a limit</summary>
+    <p>This sort has 2 million rows. <code>EXPLAIN ANALYZE</code> shows how often it wrote to the disk:</p>
+    <table class="compact">
+      <tr><th>Limit</th><th>spill_count</th></tr>
+      <tr><td>none</td><td>0</td></tr>
+      <tr><td>30 MB</td><td>4</td></tr>
+    </table>
+  </details>
+  <details>
+    <summary>Several operators share one limit</summary>
+    <p>A <b>MemoryPool</b> gives permission to use memory. It does not allocate memory. An operator asks
+      for a number of bytes before it grows. If the pool refuses, the operator writes its data to disk (a
+      <b>spill</b>) and asks again, or the query fails. There is no limit by default. Give memory to each
+      operator to see the result.</p>
+    <div class="card">
+      <div class="row" id="pools"></div>
+      <div class="row" id="asks"></div>
+      <div id="bars"></div>
+      <p id="poolText"></p>
+      <p class="mute">Simplified: a pool of 100 MB. Sources:
+        <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/execution/src/memory_pool/mod.rs">memory_pool/mod.rs</a>,
+        <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/execution/src/memory_pool/pool.rs">pool.rs</a>.</p>
+    </div>
+  </details>
+  <details>
+    <summary>The three rules for the answer</summary>
+    <table>
+      <tr><th>Pool</th><th>Rule</th><th>Used when</th></tr>
+      <tr><td>Unbounded</td><td>always yes</td><td>by default</td></tr>
+      <tr><td>Greedy</td><td>the first operator that asks gets the memory</td>
+        <td><code>SET datafusion.runtime.memory_limit = '2G'</code>, or <code>datafusion-cli -m
+        2g</code></td></tr>
+      <tr><td>Fair</td><td>each operator that can spill gets at most an equal share of the memory that the
+        other operators do not use</td><td>chosen in code, or with <code>--mem-pool-type fair</code></td></tr>
+    </table></div>
+  </details>
+  <details>
+    <summary>What each operator does if there is not enough memory</summary>
+    <table>
+      <tr><th>Operator</th><th>If there is not enough memory</th></tr>
+      <tr><td>Sort</td><td>sorts its rows, writes them as one file and continues. It merges all files at
+        the end</td></tr>
+      <tr><td>Aggregation, final or single step</td><td>sorts its groups by key and writes their partial
+        results. It merges them at the end</td></tr>
+      <tr><td>Aggregation, partial step</td><td>does not spill. It sends its groups to the next operator
+        early</td></tr>
+      <tr><td>Repartition</td><td>writes the batches in its queues to disk</td></tr>
+      <tr><td>Sort merge join</td><td>writes rows that share one key</td></tr>
+      <tr><td>Nested loop join</td><td>reads one side in parts, and reads the other side again for each
+        part</td></tr>
+      <tr><td><code>WITH</code> result with <code>AS MATERIALIZED</code></td><td>writes the rest of it to
+        disk</td></tr>
+      <tr><td>Hash join</td><td><b>fails</b>. The build side must fit in memory</td></tr>
+      <tr><td>Cross join, as-of join, recursive query</td><td><b>fails</b> if its rows do not fit in
+        memory</td></tr>
+    </table></div>
+    <p class="mute">Source:
+      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/sorts/sort.rs">sort.rs</a>,
+      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/aggregates/hash_stream.rs">hash_stream.rs</a>,
+      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/joins/hash_join/exec.rs">hash_join/exec.rs</a>,
+      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/joins/nested_loop_join.rs">nested_loop_join.rs</a>.</p>
+  </details>
+  <details>
+    <summary>The error of a hash join, and what you can change</summary>
+    <p>A join of 2 million rows with a limit of 5 MB fails with this message:</p>
+  <pre>Resources exhausted: Additional allocation failed for HashJoinInput ...
+    HashJoinInput#3(can spill: false) consumed 4.9 MB, peak 4.9 MB</pre>
+    <p>With <code>SET datafusion.optimizer.prefer_hash_join = false</code>, the planner uses a sort merge
+      join. The sorts of this join can spill.</p>
+  </details>
+  <details>
+    <summary>The files on the disk</summary>
+    <div class="two">
+      <div class="file main"><b>&lt;temp dir&gt;/</b><span>the first spill creates it. The engine removes
+        it after use</span>
+        <div class="tree"><span class="box">run 1, sorted</span></div>
+        <div class="tree"><span class="box">run 2, sorted</span></div>
+        <div class="tree"><span class="box">run 3, sorted</span></div></div>
+      <div class="file"><b>One run</b><span>Arrow IPC stream format</span>
+        <div class="parts"><span class="box">schema</span><span class="box">batch</span><span
+          class="box">batch</span><span class="box">&hellip;</span><span class="box">end</span></div></div>
+    </div>
+    <p>A batch in a file has the same layout as in memory, so a read needs little work. The files have no
+      compression by default. To compress them, set <code>spill_compression</code> to
+      <code>lz4_frame</code> or <code>zstd</code>. All files together can use 100 GB. Above this limit the
+      query fails. If the memory is too small to merge all files together, the engine first merges some of
+      them into larger files.</p>
+    <p class="mute">Source:
+      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/execution/src/disk_manager.rs">disk_manager.rs</a>,
+      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/spill/in_progress_spill_file.rs">in_progress_spill_file.rs</a>,
+      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/sorts/multi_level_merge.rs">multi_level_merge.rs</a>.</p>
+  </details>
+  <details>
+    <summary>What the limit does not count</summary>
+    <p>There is no buffer manager, because there are no database pages. Data moves through a query as
+      Arrow batches. The engine frees a batch when no operator needs it. There are three types of memory.</p>
+    <table>
+      <tr><th>Kind</th><th>Examples</th><th>Does the limit count it?</th></tr>
+      <tr><td>Batches between operators</td><td>output of a scan or a filter</td><td>no. The engine
+        expects them to be small</td></tr>
+      <tr><td>State that grows with the input</td><td>hash tables, rows before a sort</td>
+        <td>yes, if the operator reserves it. Window functions do not reserve memory</td></tr>
+      <tr><td>File caches</td><td>Parquet footers, file statistics, file lists</td><td>no. Each cache has
+        its own limit</td></tr>
+    </table>
+      <p class="mute">The limit does not count all memory. For this reason, a comment in the source
+        recommends a limit below the memory of the machine, for example 10% below.</p>
+  </details>
+  <details>
+    <summary>What the engine keeps for the next query</summary>
+    <p>The engine keeps facts about files, but no table data. See
+      <a href="memory-caches.html">File caches</a>.</p>
+  </details>
 </main>
 <script src="../assets/databases.js"></script>
 <script src="../assets/site.js"></script>
+<script src="../assets/lesson.js"></script>
 <script src="memory.js"></script>
 </body>
 </html>

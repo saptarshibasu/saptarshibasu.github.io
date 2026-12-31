@@ -18,3 +18,23 @@ Error: Failed to allocate additional 64.0 KB for HashJoinInput with 4.9 MB alrea
 +---+
 | 2000000 |
 +---+
+
+# a sort of 2 million rows without a limit, and with a limit of 30 MB
+> SET datafusion.execution.target_partitions = 1;
+> SET datafusion.explain.format = 'indent';
+> EXPLAIN ANALYZE SELECT x, x*7919%2000003 AS y FROM generate_series(1,2000000) a(x) ORDER BY y;
+SortExec
+output_rows=2.00 M
+spill_count=0
+output_rows=2.00 M
+output_rows=2.00 M
+
+> SET datafusion.execution.target_partitions = 1;
+> SET datafusion.explain.format = 'indent';
+> SET datafusion.runtime.memory_limit = '30M';
+> EXPLAIN ANALYZE SELECT x, x*7919%2000003 AS y FROM generate_series(1,2000000) a(x) ORDER BY y;
+SortExec
+output_rows=2.00 M
+spill_count=4
+output_rows=2.00 M
+output_rows=2.00 M

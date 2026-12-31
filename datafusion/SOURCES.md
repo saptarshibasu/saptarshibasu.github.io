@@ -70,6 +70,9 @@ The crate folders and the files listed in `source-map.js`, all checked to exist.
 - `datafusion/execution/src/disk_manager.rs`
 - `datafusion/physical-plan/src/spill/in_progress_spill_file.rs`
 - `datafusion/physical-plan/src/sorts/multi_level_merge.rs`
+
+## memory-caches.html
+
 - `datafusion/execution/src/cache/cache_manager.rs`
 
 ## catalog.html

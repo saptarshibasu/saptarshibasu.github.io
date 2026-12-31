@@ -22,7 +22,8 @@ all. These claims were run on 0.25.0 by hand, because they need more than one da
 
 - `ATTACH` of another LadybugDB file: its tables become the default, every write and `DETACH` are
   refused, also after `USE main`.
-- `-d 64` (a pool of 64 MB) and a large sort: "The buffer pool is full and no memory could be freed".
+- `-d 64` (a pool of 64 MB) and a large sort: "The buffer pool is full and no memory could be freed". On `memory.html`: a scan of `Item`, then `count(DISTINCT x)` over 5 million
+  numbers, which fails, then a query that works. `CALL bm_info()` gives the use after each.
 - A second process: refused for writes, permitted with `-r`.
 - The bytes of page 0, compared with `storage-pages.html`.
 - The logical plans on `query-journey.html`, before and after the optimizer, with the environment variable
@@ -83,6 +84,7 @@ No source file recorded.
 
 ## memory.html
 
+- `src/function/table/bm_info.cpp`
 - `src/include/common/constants.h`
 - `src/main/database.cpp`
 - `src/main/settings.cpp`
