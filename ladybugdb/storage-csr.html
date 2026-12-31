@@ -1,90 +1,166 @@
 <!DOCTYPE html>
-<html lang="en" data-db="ladybugdb">
+<html lang="en" data-db="ladybugdb" class="lesson">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Relationships (CSR) - LadybugDB internals</title>
-<meta name="description" content="Relationships (CSR) in LadybugDB: How relationships are stored as neighbor lists, and what a new edge rewrites.">
+<title>How does the database find who Alice follows? - LadybugDB internals</title>
+<meta name="description" content="How LadybugDB stores relationships as neighbor lists, and what one new relationship changes.">
 <link rel="icon" href="../assets/icon.svg">
-<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/lesson.css">
 </head>
 <body>
 <noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All
   databases</a></p></noscript>
 <nav aria-label="Topics"><div id="tabs"></div></nav>
 <header>
-  <h1>Relationships (CSR)</h1>
+  <h1>How does the database find who Alice follows?</h1>
+  <p class="meta"><span>About 5 minutes</span> <span>You need: <a href="storage.html">Files and
+    pages</a></span> <a href="#details">Go to the details</a></p>
 </header>
 <main>
-  <h2>CSR: how the engine stores relationships</h2>
-  <p>CSR (compressed sparse row) keeps all neighbor lists in one array. A header says where the list of
-    each node is. In the example graph, Alice has three relationships to other people.</p>
-  <p><b>Standard CSR</b> uses one header array, <code>offsets</code>. It has one entry more than there
-    are nodes. Node <i>i</i> has the entries <code>neighbors[offsets[i] .. offsets[i+1])</code>.</p>
-  <pre>offsets   = [0, 3, 4, 6, 7]
-neighbors = [1, 2, 3,  2,  0, 3,  0]</pre>
-  <p><b>Ladybug</b> uses two header arrays with one entry for each node. <code>end</code> is the
-    position where the list stops. <code>length</code> is the number of relationships: those from the
-    node in the forward CSR, and those to the node in the backward CSR. Both show the state of the last
-    checkpoint.</p>
-  <p>Gaps (free slots) are possible only at the <b>end of a region</b>. This is also true for the last
-    region. A real leaf region is 1,024 nodes. Here it is <b>2 nodes</b>. A bulk load leaves gaps only
-    if it fills an empty node group outside a manual transaction.</p>
-  <p>The example shows two inserts. Choose
-    a node in the graph or with the buttons.</p>
-  <div class="card">
-    <div class="row" id="csrState"></div>
-    <div class="row" id="csrPick"></div>
-    <svg id="csrGraph" viewBox="0 0 340 230" width="100%" style="max-width:400px;display:block" role="group" aria-label="Example graph of four people"></svg>
-    <p class="mute">end (one for each node)</p><div class="cells" id="ends"></div>
-    <p class="mute">length (one for each node)</p><div class="cells" id="lengths"></div>
-    <p class="mute">neighbors (– is a free slot, dashed outline = changed in this
-      step)</p><div class="regions" id="neighbors"></div>
-    <p id="csrNote"></p>
-    <p id="csrText"></p>
+  <p>All relationships are in one long row, sorted by person. Each person has one part of that row: the
+    <b>neighbor list</b>.</p>
+
+  <section class="figure" id="figure" aria-label="Interactive figure: the neighbor lists of four people">
+    <noscript><pre>region 0: Alice [Bob, Carol, Dan]  Bob [Carol]  (free)
+region 1: Carol [Alice, Dan]  Dan [Alice]  (free)</pre></noscript>
+    <!-- each item is one step. figure.js shows one at a time -->
+    <ol class="steps">
+      <li>Choose a person to see their list. The row has <b>regions</b>, and each region ends with a
+        <b>free slot</b>.</li>
+      <li><b>Carol now follows Bob.</b> Region 1 has a free slot. The list of Dan moves one place to the
+        right, and the list of Carol grows. Region 0 does not change.</li>
+      <li><b>Now Dan wants to follow Carol.</b> Region 1 is full. Region 0 still has a free slot. What does
+        the engine do?</li>
+      <li><b>The engine writes the whole row again and makes it longer.</b> Both regions get new free
+        slots. In this small example no list has to move, but the engine writes all of them.</li>
+    </ol>
+  </section>
+
+  <h2>Why does it work this way?</h2>
+  <p>The people that Alice follows are next to each other, so one short read finds all of them. The cost
+    comes when a list must grow. Free slots keep this cost low.</p>
+  <p>The engine first tries to use the space in the region. It then tries a wider part of the row. It writes the whole
+    row again only if that part would be too full.</p>
+  <p>These changes occur at a <button class="term" data-means="A checkpoint moves committed changes from
+    memory and the log into the data file.">checkpoint</button>. Until then, new relationships are in
+    memory.</p>
+
+  <h2>How does the engine know where a list is?</h2>
+  <p>It keeps two numbers for each person. <code>end</code> is where the space of this person stops, with
+    its free slots. <code>length</code> is the number of relationships. The table shows the step that you
+    chose above.</p>
+  <div class="figure small">
+    <div class="people" id="pick2" role="group" aria-label="Choose a person"></div>
+    <table id="arrays"></table>
+    <p id="lookup" aria-live="polite"></p>
   </div>
 
-  <h3>How a new relationship uses the free space</h3>
-  <table>
-    <thead><tr><th>At checkpoint, the new relationships&hellip;</th><th>Which lists can
-      move</th></tr></thead>
-    <tbody>
-      <tr><td>fit in their leaf region (it can fill to 100%)</td><td>those in that region: later lists
-        move into the free slots</td></tr>
-      <tr><td>do not fit</td><td>the lists of a wider region (2, 4, 8&hellip; leaf regions) that is
-        under its fill limit. The limit decreases from 100% for a leaf to 80% for the whole group</td></tr>
-      <tr><td>would fill more than 80% of the whole group</td><td>all lists of the group. The engine
-        writes the group again with new gaps, and the array grows</td></tr>
-    </tbody>
-  </table>
+  <h2>Check yourself</h2>
+  <div class="check" id="check1"><p>After Carol follows Bob, <code>end</code> is 3, 5, 8, 9. At which
+    position does the list of Dan start?</p></div>
+  <div class="check" id="check2"><p>Another row has no free slots. You add one relationship for
+    Alice. Can the engine change only the region of Alice?</p></div>
 
-  <h3>Where it is on disk, and what a checkpoint writes</h3>
-  <p>There is <b>no file for each node group</b>. The node groups of all tables share the data file of
-    the database. Partitions and named graphs have their own files, see the <a href="storage.html">file
-    layout diagrams</a>. A checkpoint does not write a group that did not change. The highlight shows
-    the parts that change in the step above.</p>
-  <p><b>A checkpoint can write more than that to disk.</b> The engine stores each column in
-    <b>segments</b> of up to 256 KB, and one segment can cover many regions. Sometimes the engine cannot
-    change a segment on its pages. The new values can be too many or not fit the compression, or an open
-    read can still need the old pages. In these cases
-    <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/table/column.cpp">the whole segment goes to new pages</a>.</p>
-  <div class="card">
-    <p class="mute">inside the data file, for one direction of Follows (the order is an example)</p>
-    <div class="cells" id="file"></div>
-    <p class="mute">Each region is a set of rows in every relationship column: neighbor, relationship ID
-      and properties. These boxes are not segments. A checkpoint writes the whole <code>end</code> and
-      <code>length</code> arrays of a changed group.</p>
-  </div>
-  <p>How to read the list of one node:</p>
-  <pre>start = (i == 0) ? 0 : end[i - 1];
+  <h2 id="details">Details</h2>
+  <p>You do not need these to understand the idea. <button id="openAll">Open all</button></p>
+  <!-- details of the current page, with nothing left out -->
+
+  <details>
+    <summary>The real size of the row and its regions</summary>
+    <p>One row holds the relationships of a <b>node group</b>: 131,072 nodes. A region is 1,024 nodes. In
+      the figure it is 2, so that you can see all of it. The engine stores the number of each person, not
+      the name.</p>
+  </details>
+  <details>
+    <summary>How full a region and the whole row can get</summary>
+    <table>
+      <thead><tr><th>At a checkpoint, the new relationships&hellip;</th><th>What the engine writes</th></tr></thead>
+      <tbody>
+        <tr><td>fit in their region, which can fill to 100%</td><td>the lists of that region. Later lists
+          move into the free slots</td></tr>
+        <tr><td>do not fit</td><td>the lists of a wider part: 2, 4, 8&hellip; regions. The part must stay
+          under its fill limit, which decreases from 100% for one region to 80% for the whole row</td></tr>
+        <tr><td>would fill more than 80% of the whole row</td><td>all lists of the row, with new free
+          slots. The row grows</td></tr>
+      </tbody>
+    </table>
+    <p>In the figure, the whole row would hold 9 relationships in 9 slots. That is 100%, so the engine
+      writes all of it again.</p>
+  </details>
+  <details>
+    <summary>When a bulk load leaves no free slots</summary>
+    <p>A bulk load leaves free slots only if it fills an empty node group outside a manual transaction. It
+      then fills each region to about 80%. Free slots are always at the end of a region, also in the last
+      region.</p>
+  </details>
+  <details>
+    <summary>Who follows Alice: the lists in the other direction</summary>
+    <p>The figure shows the <b>forward</b> lists: the people that each person follows. The engine also
+      keeps <b>backward</b> lists: the people who follow each person. Each direction has its own
+      <code>end</code> and <code>length</code>. For this reason, the file holds each relationship two
+      times.</p>
+  </details>
+  <details>
+    <summary>How the engine reads one list, as code</summary>
+    <pre>start = (i == 0) ? 0 : end[i - 1];
 for (pos = start; pos &lt; start + length[i]; pos++)
-    visit(neighbors[pos]);        // edge properties sit at the same pos in their own columns</pre>
-  <p class="mute">These arrays do not yet contain relationships that are newer than the last checkpoint.
-    Those are in memory, with a separate row index for each node. Source:
-    <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/table/csr_chunked_node_group.cpp">csr_chunked_node_group.cpp</a>, <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/table/csr_node_group.cpp">csr_node_group.cpp</a>.</p>
+    visit(neighbors[pos]);</pre>
+    <p>The properties of a relationship are at the same position in their own columns.</p>
+  </details>
+  <details>
+    <summary>How this differs from standard CSR</summary>
+    <p>CSR means <b>compressed sparse row</b>: all neighbor lists are in one array. Standard CSR has one
+      extra array, <code>offsets</code>, with one entry more than there are nodes. Node <i>i</i> has the
+      entries <code>neighbors[offsets[i] .. offsets[i+1])</code>. It has no free slots.</p>
+    <pre>offsets   = [0, 3, 4, 6, 7]
+neighbors = [1, 2, 3,  2,  0, 3,  0]</pre>
+    <p>LadybugDB uses <code>end</code> and <code>length</code>, so a list can stop before its space
+      stops.</p>
+  </details>
+  <details>
+    <summary>Where new relationships are before the checkpoint</summary>
+    <p>The arrays show the state of the last checkpoint. Newer relationships are in memory, with a separate
+      row index for each node.</p>
+  </details>
+  <details>
+    <summary>What a checkpoint writes to the file</summary>
+    <p>A node group has no file of its own. The groups of all tables share the data file of the database.
+      Partitions and named graphs have their own files, see <a href="storage.html">Files and
+      pages</a>.</p>
+    <table>
+      <thead><tr><th>Part of the file</th><th>Carol follows Bob</th><th>Dan follows Carol</th></tr></thead>
+      <tbody>
+        <tr><td><code>end</code> and <code>length</code> of this group</td><td>written</td><td>written</td></tr>
+        <tr><td>Region 0</td><td>&ndash;</td><td>written</td></tr>
+        <tr><td>Region 1</td><td>written</td><td>written</td></tr>
+        <tr><td>Other groups</td><td>&ndash;</td><td>&ndash;</td></tr>
+      </tbody>
+    </table>
+    <p>A region is a set of rows in every relationship column: neighbor, relationship ID and
+      properties.</p>
+    <p><b>A checkpoint can write more than that.</b> The engine stores each column in <b>segments</b> of up
+      to 256 KB, and one segment can cover many regions. Sometimes the engine cannot change a segment on its
+      pages. The new values can be too many or not fit the compression, or an open read can still need the
+      old pages. In these cases the whole segment goes to new pages.</p>
+  </details>
+  <details>
+    <summary>Source files for this page</summary>
+    <ul>
+      <li><a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/table/csr_node_group.cpp">csr_node_group.cpp</a>:
+        the choice of the regions to write, and the fill limits</li>
+      <li><a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/table/csr_chunked_node_group.cpp">csr_chunked_node_group.cpp</a>:
+        <code>end</code>, <code>length</code> and the free slots</li>
+      <li><a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/table/column.cpp">column.cpp</a>:
+        when a whole segment goes to new pages</li>
+    </ul>
+  </details>
+  <p class="related">Related: <a href="storage-pages.html">Pages and compression</a>,
+    <a href="recovery.html">how a checkpoint writes to disk</a>.</p>
 </main>
 <script src="../assets/databases.js"></script>
 <script src="../assets/site.js"></script>
+<script src="../assets/lesson.js"></script>
 <script src="data.js"></script>
 <script src="storage-csr.js"></script>
 </body>

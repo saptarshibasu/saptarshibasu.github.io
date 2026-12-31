@@ -101,6 +101,8 @@ def check_database(entry, topics):
                 needed = script.startswith('../') or (folder / script).exists()
                 if needed and f'src="{script}"' not in text:
                     errors.append(f'{name}: does not load {script}')
+            if ('class="lesson"' in text) != ('src="../assets/lesson.js"' in text and 'href="../assets/lesson.css"' in text):
+                errors.append(f'{name}: class="lesson" on <html> goes with assets/lesson.css and assets/lesson.js')
             if 'id="tabs"' not in text:
                 errors.append(f'{name}: no tab bar, <div id="tabs">')
             if '<meta name="description"' not in text:

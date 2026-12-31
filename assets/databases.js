@@ -66,6 +66,14 @@ const DATABASES = [
     version: '0.25.0',
     source: 'https://github.com/LadybugDB/ladybug/tree/6dacef83c43dff8629d173f2462b7735c863b729',
     date: '2026-12-25', // of that commit
+    // the lessons for a new reader, in order: [file, the question that it answers]
+    start: [
+      ['index.html', 'What is LadybugDB?'],
+      ['query-journey.html', 'What happens to one query?'],
+      ['storage.html', 'Where is the data on disk?'],
+      ['storage-csr.html', 'How does the database find who Alice follows?'],
+      ['transactions.html', 'Who sees a change, and when?']
+    ],
     // a long topic can be split into parts, shown as a second row of tabs
     parts: {
       'storage.html': [
