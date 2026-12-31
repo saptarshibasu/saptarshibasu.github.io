@@ -8,3 +8,15 @@ SET datafusion.execution.target_partitions = 2;
 SET datafusion.optimizer.prefer_hash_join = false;
 SET datafusion.runtime.memory_limit = '64M';
 SELECT count(*) FROM generate_series(1,2000000) a(x) JOIN generate_series(1,2000000) b(y) ON a.x=b.y;
+
+# a sort of 2 million rows without a limit, and with a limit of 30 MB
+# show: (SortExec|spill_count=[^,\]]*|output_rows=[^,\]]*)
+SET datafusion.execution.target_partitions = 1;
+SET datafusion.explain.format = 'indent';
+EXPLAIN ANALYZE SELECT x, x*7919%2000003 AS y FROM generate_series(1,2000000) a(x) ORDER BY y;
+
+# show: (SortExec|spill_count=[^,\]]*|output_rows=[^,\]]*)
+SET datafusion.execution.target_partitions = 1;
+SET datafusion.explain.format = 'indent';
+SET datafusion.runtime.memory_limit = '30M';
+EXPLAIN ANALYZE SELECT x, x*7919%2000003 AS y FROM generate_series(1,2000000) a(x) ORDER BY y;

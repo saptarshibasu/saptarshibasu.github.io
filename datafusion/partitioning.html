@@ -134,7 +134,7 @@ STORED AS PARQUET PARTITIONED BY (year, month) LOCATION 'y/';</pre>
     <summary>How to add and remove folders</summary>
   <p><code>INSERT</code> writes each row to the folder of its value, and makes new folders if necessary.
     To remove a partition, delete its folder yourself. There is no command to add, move or balance
-    partitions. If another program changes the folders, the <a href="memory.html">list of files</a> in
+    partitions. If another program changes the folders, the <a href="memory-caches.html">list of files</a> in
     memory can be old.</p>
   </details>
 </main>

@@ -72,7 +72,8 @@ const DATABASES = [
       ['query-journey.html', 'What happens to one query?'],
       ['storage.html', 'Where is the data on disk?'],
       ['storage-csr.html', 'How does the database find who Alice follows?'],
-      ['transactions.html', 'Who sees a change, and when?']
+      ['transactions.html', 'Who sees a change, and when?'],
+      ['memory.html', 'What happens if the memory is full?']
     ],
     // a long topic can be split into parts, shown below the topic in the menu and under the title
     parts: {
@@ -109,9 +110,14 @@ const DATABASES = [
       ['query-journey.html', 'What happens to one query?'],
       ['query-execution.html', 'How do rows move through a plan?'],
       ['partitioning.html', 'How do threads share one query?'],
-      ['data-sources-parquet.html', 'How does a query skip data without an index?']
+      ['data-sources-parquet.html', 'How does a query skip data without an index?'],
+      ['memory.html', 'What happens if a query reaches its memory limit?']
     ],
     parts: {
+      'memory.html': [
+        ['memory.html', 'Limits and spills'],
+        ['memory-caches.html', 'File caches']
+      ],
       'query-execution.html': [
         ['query-execution.html', 'Batches and streams'],
         ['query-execution-joins.html', 'Group by and joins']
