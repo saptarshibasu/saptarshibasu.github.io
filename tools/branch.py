@@ -1,11 +1,15 @@
-"""One branch and one pull request for each piece of work, so that sessions can run in parallel.
+"""One branch for each conversation, and a pull request when the owner asks, so that sessions can run in parallel.
 
-Usage: python tools/branch.py start <name>     make a branch, and print the folder to work in
+Usage: python tools/branch.py start <name> [--new]
+                                               make a branch, and print the folder to work in
        python tools/branch.py list             the work in progress, where to see it, and files that two branches change
        python tools/branch.py update           bring the main folder up to date, if nobody works in it
        python tools/branch.py pr --title "..." [--body <file>]
                                                add the newest main branch, run all checks, push, open the pull request
        python tools/branch.py clean            remove the folders and branches that are merged
+
+If the main folder has a branch that is not merged, "start" stops: a conversation continues on the branch that it
+made. --new is for another conversation, or if the owner asks for a second branch.
 
 The first piece of work is in the main folder, which switches to its branch: the owner sees it there before
 the merge. If the branch there is finished and only waits for the owner, the new branch continues from it in the
@@ -143,7 +147,7 @@ def update(quiet=False):
     return True
 
 
-def start(name):
+def start(name, new=False):
     main, here = main_name(), git('branch', '--show-current')
     if not re.fullmatch(r'[a-z0-9][a-z0-9-]*(/[a-z0-9][a-z0-9-]*)?', name):
         sys.exit('Use a short name of lower-case letters, digits and hyphens, for example fix-tabs.')
@@ -171,6 +175,11 @@ def start(name):
         git('switch', '-q', '--no-track', '-c', name, base, cwd=main_folder())
         print(f'Branch {name}, in the main folder:\n{main_folder().as_posix()}\nWork there. The owner sees it in index.html of that folder.')
         return show(overlap=False, but=name)
+    there = git('branch', '--show-current', cwd=main_folder())
+    if not new and there != main:
+        sys.exit(f'No branch was made. The main folder is on {there or "no branch"}, which is not merged.\n'
+                 f'If this conversation made that branch, go on there, also for a different subject: {main_folder().as_posix()}\n'
+                 f'If another one made it, or the owner asks for a second branch: python tools/branch.py start {name} --new')
     before = waiting(main_folder())
     if before:
         git('switch', '-q', '--no-track', '-c', name, cwd=main_folder())
@@ -272,8 +281,8 @@ if __name__ == '__main__':
     if hasattr(sys.stdout, 'reconfigure'):
         sys.stdout.reconfigure(encoding='utf-8')
     args = sys.argv[1:]
-    if len(args) == 2 and args[0] == 'start':
-        start(args[1])
+    if args[:1] == ['start'] and (len(args) == 2 or args[2:] == ['--new']):
+        start(args[1], len(args) == 3)
     elif args == ['list']:
         show()
     elif args[:1] == ['pr']:

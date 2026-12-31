@@ -50,6 +50,6 @@ if others:
 if here == main_name():
     print(f'You are on {here}. Before you change a file: python tools/branch.py start <name>, see guides/branches.md')
 elif here:
-    print(f'You are on the branch {here}.')
+    print(f'You are on the branch {here}. If this conversation made it, go on here: no new branch, and no pull request before the owner asks.')
 else:
     print('This folder has no branch. Before you change a file: python tools/branch.py start <name>, see guides/branches.md')

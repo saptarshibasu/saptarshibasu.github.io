@@ -1,6 +1,7 @@
-# One branch for each session
+# One branch for each conversation
 
-Each piece of work has its own branch, and the owner merges it through a pull request.
+All work of one conversation goes on one branch, also if the owner asks for several different things. The owner
+says when the pull request is made, and merges it.
 
 The work is in the **main folder**, on its branch, so the owner can open `index.html` there and see each
 change before the merge. If the branch there is finished and waits for the merge, the new branch continues from
@@ -9,17 +10,19 @@ its own. After a merge, the scripts bring the main folder back to the newest mai
 
 ## Start
 
-Do this before you change the first file. Reading and answering questions need no branch.
+Do this once, before the first change in the conversation. Reading and answering questions need no branch.
 
-If the owner asks for one more change in the same conversation, and your branch is not merged yet, do not start
-another branch: commit on the same one and run `pr` again.
+**For each later prompt, start no branch and open no pull request.** Commit on the branch that you have, also for
+a different subject. Start another one only after yours is merged, or if the owner asks for it.
 
 1. `python tools/branch.py start <name>`, with a name for the work, for example `fix-tabs`. If the
    session already has its own folder, the script says so, and makes the branch there if it has none:
    work there.
 2. Work only in the folder that it prints. If you have a tool that enters a worktree, use it with this
    path. If not, change to the folder, and use its full path for every file.
-3. The script also lists the other work in progress. If another branch changes the same database or
+3. If the main folder is on a branch that is not merged, the script stops and asks whose it is. If this conversation
+   made it, go on there. If another one did, run the same command with `--new`.
+4. The script also lists the other work in progress. If another branch changes the same database or
    the same guide, tell the owner before you start, and choose a part that it does not touch.
 
 One database belongs to one session at a time for an update to a new version: its build and its
@@ -36,14 +39,16 @@ your branch. `python tools/branch.py list` prints it for each branch.
 ## Finish
 
 1. Commit after each step. The hook checks every commit. Never skip it.
-2. When the work is done: `python tools/branch.py pr --title "<what it does>" --body <file>`. The body, in
+2. When the work is done, say that it is committed and not on GitHub. **Only when the owner asks for the pull
+   request:** `python tools/branch.py pr --title "<what it does>" --body <file>`. The body, in
    a temporary file, says what changed, what was checked and what was not, and names the coding
    assistant. The script adds the newest main branch, runs all checks, pushes the branch and opens the
    pull request with the GitHub CLI. If it prints an address instead, read the reason that it gives, and
    see "The GitHub CLI" below.
 3. Give the owner the link. **Never merge, and never push to the main branch.**
-4. For a correction after that, commit on the same branch and run the same command. If the main folder is on
-   another branch by then, run `start` with a new name first.
+4. For a change after that, commit on the same branch. Run the command again when the owner asks, and say that
+   the request on GitHub does not have the new commits yet. If the main folder is on another branch by then, run
+   `start` with a new name and `--new` first.
 5. If a branch continues from one that is not merged, tell the owner that its pull request includes both.
 
 After the owner merged it, `python tools/branch.py clean` removes the branch and its folder, and brings the
