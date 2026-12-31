@@ -1,0 +1,124 @@
+> CALL show_indexes() RETURN *;
+table_name,index_name,index_type,property_names,extension_loaded,index_definition
+Person,_PK,HASH,[id],True,""
+Item,_PK,HASH,[id],True,""
+
+# the hash index answers equality only
+> EXPLAIN MATCH (p:Item) WHERE p.id = 7 RETURN p.price;
+RESULT_COLLECTOR[2]
+Expressions: p.price
+PROJECTION[1]
+Expressions: p.price
+PRIMARY_KEY_SCAN_NODE_TABLE[0]
+Tables: Item
+Key: 7
+Alias: p
+Index: HASH
+Expressions: p.id
+p.price
+
+> EXPLAIN MATCH (p:Item) WHERE p.id > 299990 RETURN p.price;
+RESULT_COLLECTOR[3]
+Expressions: p.price
+PROJECTION[2]
+Expressions: p.price
+FILTER[1]
+GREATER_THAN(p.id)
+SCAN_NODE_TABLE[0]
+Tables: Item
+Alias: p
+Properties: p.id
+p.price
+
+# ART on another property: equality only
+> CREATE ART INDEX item_price FOR (p:Item) ON (p.price);
+> CALL show_indexes() RETURN *;
+> EXPLAIN MATCH (p:Item) WHERE p.price = 5.0 RETURN p.id;
+> EXPLAIN MATCH (p:Item) WHERE p.price > 2999.9 RETURN p.id;
+result
+Index item_price has been created.
+table_name,index_name,index_type,property_names,extension_loaded,index_definition
+Item,item_price,ART,[price],True,CREATE ART INDEX `item_price` FOR (n:`Item`) ON (n.`price`);
+Person,_PK,HASH,[id],True,""
+Item,_PK,HASH,[id],True,""
+RESULT_COLLECTOR[2]
+Expressions: p.id
+PROJECTION[1]
+Expressions: p.id
+PRIMARY_KEY_SCAN_NODE_TABLE[0]
+Tables: Item
+Key: 5.000000
+Alias: p
+Index: ART
+Expressions: p.price
+p.id
+RESULT_COLLECTOR[3]
+Expressions: p.id
+PROJECTION[2]
+Expressions: p.id
+FILTER[1]
+GREATER_THAN(p.price)
+SCAN_NODE_TABLE[0]
+Tables: Item
+Alias: p
+Properties: p.price
+p.id
+
+# a second primary key index is refused
+> CREATE ART INDEX person_pk FOR (p:Person) ON (p.id);
+Error: Binder exception: Cannot create ART index because the table already has a HASH primary-key index.
+
+# ART for the primary key: also ranges
+> CALL enable_default_hash_index=false;
+> CREATE NODE TABLE City(ID INT64, PRIMARY KEY(ID));
+> COPY City FROM (UNWIND range(0, 99999) AS i RETURN i);
+> CREATE ART INDEX city_pk FOR (c:City) ON (c.ID);
+> EXPLAIN MATCH (c:City) WHERE c.ID > 99990 RETURN c.ID;
+> CALL show_indexes() RETURN *;
+result
+Table City has been created.
+result,skipped_duplicate_pk_count,skipped_duplicate_pks
+100000 tuples have been copied to the City table.,0,[]
+result
+Index city_pk has been created.
+RESULT_COLLECTOR[2]
+Expressions: c.ID
+PROJECTION[1]
+Expressions: c.ID
+PRIMARY_KEY_SCAN_NODE_TABLE[0]
+Tables: City
+Key: 99990
+Alias: c
+Index: ART
+Expressions: c.ID
+table_name,index_name,index_type,property_names,extension_loaded,index_definition
+Item,item_price,ART,[price],True,CREATE ART INDEX `item_price` FOR (n:`Item`) ON (n.`price`);
+City,city_pk,ART,[ID],True,CREATE ART INDEX `city_pk` FOR (n:`City`) ON (n.`ID`);
+Person,_PK,HASH,[id],True,""
+Item,_PK,HASH,[id],True,""
+
+# UNIQUE
+> CREATE NODE TABLE Account(id INT64 PRIMARY KEY, email STRING);
+> CREATE CONSTRAINT one_email FOR (a:Account) REQUIRE a.email IS UNIQUE;
+> CREATE (:Account {id: 1, email: 'a@example.com'});
+> CREATE (:Account {id: 2, email: 'a@example.com'});
+> CALL show_constraints() RETURN *;
+> EXPLAIN MATCH (a:Account) WHERE a.email = 'a@example.com' RETURN a.id;
+result
+Table Account has been created.
+result
+Constraint one_email has been created.
+Error: Runtime exception: Unique constraint one_email violated: duplicate key.
+name,table_name,table_type,property_names,definition
+one_email,Account,NODE,[email],CREATE CONSTRAINT `one_email` FOR (n:`Account`) REQUIRE (n.`email`) IS UNIQUE;
+RESULT_COLLECTOR[3]
+Expressions: a.id
+PROJECTION[2]
+Expressions: a.id
+FILTER[1]
+EQUALS(a.email)
+SCAN_NODE_TABLE[0]
+Tables: Account
+Alias: a
+Properties: a.email
+a.id

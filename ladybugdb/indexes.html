@@ -23,7 +23,7 @@
       <tr><td><b>Made</b></td><td>by default, for the primary key</td>
         <td>with <code>CREATE ART INDEX</code>, or for a <a href="#unique">UNIQUE constraint</a></td></tr>
       <tr><td><b>Can index</b></td><td>the primary key</td><td>the primary key or another property</td></tr>
-      <tr><td><b>Answers</b></td><td>equality</td><td>equality and ranges</td></tr>
+      <tr><td><b>Answers</b></td><td>equality</td><td>equality. The optimizer uses it for ranges only if it is the primary key index</td></tr>
     </table>
     <p class="mute">An extension can add more index types.</p>
   </div>

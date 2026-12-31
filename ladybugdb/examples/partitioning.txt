@@ -1,0 +1,65 @@
+# HASH: all partitions exist at the start, and NULL is allowed
+# files
+CREATE NODE TABLE Orders(id INT64 PRIMARY KEY, region STRING) PARTITION BY HASH (region) PARTITIONS 3;
+CREATE (:Orders {id: 1, region: NULL});
+MATCH (o:Orders) RETURN o.id, o.region;
+
+# LIST: the first value goes to _p1
+# files
+CREATE NODE TABLE Shops(id INT64 PRIMARY KEY, region STRING) PARTITION BY LIST (region);
+CREATE (:Shops {id: 1, region: 'EU'});
+MATCH (s:Shops_p1) RETURN s.id, s.region;
+
+CREATE (:Shops {id: 2, region: NULL});
+
+CREATE (:Shops_p1 {id: 3, region: 'US'});
+
+# RANGE: numbers follow the order in which the days arrive
+# files
+CREATE NODE TABLE Events(id INT64 PRIMARY KEY, time TIMESTAMP) PARTITION BY RANGE (time) INTERVAL '1 day';
+CREATE (:Events {id: 1, time: timestamp('2026-11-22 09:30:00')});
+CREATE (:Events {id: 2, time: timestamp('2026-11-19 10:00:00')});
+CREATE (:Events {id: 3, time: timestamp('2026-11-23 08:00:00')});
+MATCH (e:Events) RETURN label(e), e.id, e.time ORDER BY e.id;
+
+CREATE (:Events {id: 4, time: NULL});
+
+# pruning
+# show: (?m)(?<=│)\s+(?!\s|ExecutionTime|TotalTime|NumOutput|Physical Plan|-)[^│\s─┌└┐┘][^│\n]*?(?=\s*│)|^[^│┌└\s].*
+EXPLAIN MATCH (e:Events) WHERE e.time >= timestamp('2026-11-22 09:00:00') RETURN e.id;
+
+# show: (?m)(?<=│)\s+(?!\s|ExecutionTime|TotalTime|NumOutput|Physical Plan|-)[^│\s─┌└┐┘][^│\n]*?(?=\s*│)|^[^│┌└\s].*
+EXPLAIN MATCH (e:Events) WHERE e.time = timestamp('2026-11-19 10:00:00') RETURN e.id;
+
+# show: (?m)(?<=│)\s+(?!\s|ExecutionTime|TotalTime|NumOutput|Physical Plan|-)[^│\s─┌└┐┘][^│\n]*?(?=\s*│)|^[^│┌└\s].*
+EXPLAIN MATCH (e:Events) WHERE e.time < timestamp('2026-11-01 00:00:00') RETURN e.id;
+
+# show: (?m)(?<=│)\s+(?!\s|ExecutionTime|TotalTime|NumOutput|Physical Plan|-)[^│\s─┌└┐┘][^│\n]*?(?=\s*│)|^[^│┌└\s].*
+EXPLAIN MATCH (e:Events) WHERE date_part('hour', e.time) = 10 RETURN e.id;
+
+# show: (?m)(?<=│)\s+(?!\s|ExecutionTime|TotalTime|NumOutput|Physical Plan|-)[^│\s─┌└┐┘][^│\n]*?(?=\s*│)|^[^│┌└\s].*
+EXPLAIN MATCH (e:Events) WHERE e.id = 7 RETURN e.id;
+
+# show: (?m)(?<=│)\s+(?!\s|ExecutionTime|TotalTime|NumOutput|Physical Plan|-)[^│\s─┌└┐┘][^│\n]*?(?=\s*│)|^[^│┌└\s].*
+EXPLAIN MATCH (s:Shops) WHERE s.region = 'EU' RETURN s.id;
+
+# a rollback removes the new partition
+BEGIN TRANSACTION;
+CREATE (:Events {id: 5, time: timestamp('2026-12-01 00:00:00')});
+ROLLBACK;
+CALL show_tables() RETURN name ORDER BY name;
+
+# what is not allowed
+MATCH (s:Shops) WHERE s.id = 1 SET s.region = 'US';
+
+DROP TABLE Events_p0;
+
+ALTER TABLE Events ADD note STRING;
+
+CREATE ART INDEX ei FOR (e:Events) ON (e.id);
+
+CREATE NODE TABLE W(id INT64 PRIMARY KEY, t TIMESTAMP) PARTITION BY RANGE (t) INTERVAL '2 days';
+
+# a key is unique only in its partition
+CREATE (:Shops {id: 1, region: 'US'});
+MATCH (s:Shops) RETURN s.id, s.region ORDER BY s.region;

@@ -1,0 +1,25 @@
+MATCH (p:Person) WHERE p.id = 0 SET p.id = 9;
+
+MATCH (p:Person) WHERE p.id = 0 DELETE p;
+
+MATCH (p:Person) WHERE p.id = 0 DETACH DELETE p;
+MATCH ()-[f:Follows]->() RETURN count(*);
+
+# bad rows
+COPY (UNWIND [['1','A','20'], ['2','B','x'], ['3','C','30']] AS r RETURN r[1], r[2], r[3]) TO 'bad.csv' (header=false);
+CREATE NODE TABLE Loaded(id INT64 PRIMARY KEY, name STRING, age INT64);
+COPY Loaded FROM 'bad.csv' (header=false);
+COPY Loaded FROM 'bad.csv' (header=false, IGNORE_ERRORS=true);
+CALL show_warnings() RETURN *;
+MATCH (l:Loaded) RETURN count(*);
+
+ANALYZE Follows;
+
+VACUUM;
+
+# the pages of a dropped table become free, and the file becomes shorter
+CALL file_info() RETURN *;
+DROP TABLE Linked;
+CHECKPOINT;
+CALL file_info() RETURN *;
+CALL fsm_info() RETURN *;

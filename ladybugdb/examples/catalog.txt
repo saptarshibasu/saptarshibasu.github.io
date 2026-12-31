@@ -1,0 +1,15 @@
+CALL table_info('Person') RETURN *;
+
+CALL show_tables() RETURN * ORDER BY name;
+
+CREATE TYPE Meters AS INT64;
+RETURN CAST(5 AS Meters);
+
+RETURN typeof(CAST(1.5 AS DECIMAL(4, 1))), typeof([1, 2]), typeof({a: 1}), typeof(map(['a'], [1]));
+
+# an ALTER can roll back
+BEGIN TRANSACTION;
+ALTER TABLE Person ADD email STRING;
+MATCH (p:Person) RETURN p.email LIMIT 1;
+ROLLBACK;
+MATCH (p:Person) RETURN p.email LIMIT 1;

@@ -99,7 +99,7 @@ choices($('step'), steps.map(s => s[0]), i => {
 
 /* errors */
 const errors = [
-  ['MATCH (p:Person) WHERE p.age > 30', 'Parser: the form is wrong. The grammar accepts the clauses, but an extra check reports a clear message.', 'Query must conclude with RETURN clause'],
+  ['MATCH (p:Person) WHERE p.age > 30', 'Parser: the form is wrong. A query that only reads must end with RETURN. The offset is the end of the text, where the parser expected more.', 'Invalid input <MATCH (p:Person) WHERE p.age > 30>: expected rule oC_SingleQuery (line: 1, offset: 33)'],
   ['MATCH (p:Persn) RETURN p', 'Binder: the form is correct, but the catalog has no such table.', 'Table Persn does not exist.'],
   ['MATCH (p:Person) RETURN p.agee', 'Binder: the table exists, the property does not.', 'Cannot find property agee for p.'],
   ['MATCH (p:Person) RETURN q.name', 'Binder: the scope has no variable q.', 'Variable q is not in scope.']

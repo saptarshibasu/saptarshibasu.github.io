@@ -1,0 +1,10 @@
+MATCH (p:Person) WHERE p.age > 30;
+
+MATCH (p:Persn) RETURN p;
+
+MATCH (p:Person) RETURN p.agee;
+
+MATCH (p:Person) RETURN q.name;
+
+# a syntax error has a line, a position and a mark
+MATCH (p:Person) RETRUN p;

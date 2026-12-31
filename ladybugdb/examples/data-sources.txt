@@ -1,0 +1,22 @@
+# write and read
+# files
+COPY (MATCH (p:Person) RETURN p.id, p.name, p.age) TO 'people.csv' (header=true);
+COPY (MATCH (p:Person) RETURN p.id, p.name, p.age) TO 'people.parquet';
+LOAD FROM 'people.csv' RETURN *;
+LOAD FROM 'people.parquet' RETURN *;
+
+# show: (?m)(?<=│)\s+(?!\s|ExecutionTime|TotalTime|NumOutput|Physical Plan|-)[^│\s─┌└┐┘][^│\n]*?(?=\s*│)|^[^│┌└\s].*
+EXPLAIN LOAD FROM 'people.parquet' WHERE `p.age` > 40 RETURN `p.name`;
+
+# a line break inside quotes
+COPY (UNWIND range(1, 3000) AS i RETURN i, 'a\nb') TO 'lines.csv' (header=false);
+LOAD FROM 'lines.csv' (header=false) RETURN count(*);
+
+LOAD FROM 'lines.csv' (header=false, PARALLEL=FALSE) RETURN count(*);
+
+LOAD FROM 'lines.csv' (header=false, MULTILINE_PARALLEL=TRUE) RETURN count(*);
+
+# another database of the same program
+EXPORT DATABASE 'copy';
+
+INSTALL nosuchextension;

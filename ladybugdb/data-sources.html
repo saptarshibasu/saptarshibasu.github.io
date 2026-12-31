@@ -29,8 +29,7 @@
       <tr><td>Parquet files as graph tables
         (<a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/docs/icebug-disk.md">icebug-disk</a>)</td><td><code>CREATE NODE TABLE &hellip; WITH
         (storage = &hellip;, format = 'icebug-disk')</code></td><td>yes</td><td>no</td></tr>
-      <tr><td>Another LadybugDB file</td><td><code>ATTACH</code></td><td>yes</td><td>no. While it is
-        attached, your own database is also read-only</td></tr>
+      <tr><td>Another LadybugDB file</td><td><code>ATTACH</code></td><td>yes</td><td>no. Your own database is then also read-only until you close it, because the engine refuses <code>DETACH</code> too. The attached database becomes the default. To read your own tables, use <code>USE main</code></td></tr>
       <tr><td>DuckDB, PostgreSQL, SQLite and others</td><td><code>ATTACH</code>, after you load an
         <a href="extensions.html">extension</a></td><td>yes</td><td>depends on the
         extension</td></tr>

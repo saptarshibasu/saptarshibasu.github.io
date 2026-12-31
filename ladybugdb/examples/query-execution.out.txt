@@ -1,0 +1,65 @@
+# 3 followers x 3 followees, from lists
+> EXPLAIN MATCH (x:Person)-[:Follows]->(a:Person)-[:Follows]->(y:Person) RETURN count(*);
+RESULT_COLLECTOR[2]
+Expressions: COUNT_STAR()
+PROJECTION[1]
+Expressions: COUNT_STAR()
+COUNT_EXTEND_CHAIN[0]
+Tables: Follows
+Follows
+Hops: 2
+
+> MATCH (x:Person)-[:Follows]->(a:Person)-[:Follows]->(y:Person) RETURN count(*);
+COUNT_STAR()
+13
+
+# many rows: a hash join and not a lookup
+> EXPLAIN MATCH (a:Item)-[:Linked]->(b:Item) RETURN a.id, b.city;
+RESULT_COLLECTOR[6]
+Expressions: a.id
+b.city
+PROJECTION[5]
+Expressions: a.id
+b.city
+HASH_JOIN_PROBE[4]
+Keys: a._ID
+SCAN_REL_TABLE[1]
+HASH_JOIN_BUILD[3]
+Tables: Linked
+Keys: a._ID
+Direction: (b)<-[]-(a)
+Payloads: a.id
+SCAN_NODE_TABLE[0]
+SCAN_NODE_TABLE[2]
+Tables: Item
+Tables: Item
+Alias: b
+Alias: a
+Properties: b.city
+Properties: a.id
+
+# variable-length paths
+> MATCH p = (a:Person {name: 'Bob'})-[:Follows* SHORTEST 1..5]->(b:Person) RETURN b.name, length(p) ORDER BY b.name;
+b.name,"+(0,._LENGTH)"
+Alice,2
+Carol,1
+Dan,2
+
+> MATCH p = (a:Person {name: 'Bob'})-[:Follows*4..4]->(b:Person) RETURN count(*);
+COUNT_STAR()
+7
+
+> MATCH p = (a:Person {name: 'Bob'})-[:Follows* TRAIL 4..4]->(b:Person) RETURN count(*);
+COUNT_STAR()
+5
+
+# ACYCLIC also returns paths that visit a node two times
+> MATCH p = (a:Person {name: 'Bob'})-[:Follows* ACYCLIC 1..3]->(b:Person) RETURN CAST(list_transform(nodes(p), n -> n.name) AS STRING) AS path ORDER BY path;
+path
+"[Bob,Carol,Alice,Bob]"
+"[Bob,Carol,Alice,Carol]"
+"[Bob,Carol,Alice,Dan]"
+"[Bob,Carol,Alice]"
+"[Bob,Carol,Dan,Alice]"
+"[Bob,Carol,Dan]"
+"[Bob,Carol]"

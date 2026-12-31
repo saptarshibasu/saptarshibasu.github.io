@@ -79,7 +79,7 @@ resetBfs();
 const semantics = [
   ['WALK', 'The default. Nodes and relationships can repeat. A -> B -> D -> A -> B counts.'],
   ['TRAIL', 'No relationship repeats. A -> B -> D -> A -> C counts. A path with A -> B two times does not count.'],
-  ['ACYCLIC', 'No node repeats. A -> B -> D -> F counts. A path that returns to A does not count.']
+  ['ACYCLIC', 'By definition, no node repeats, so only paths such as A -> B -> D -> F count. Version 0.25.0 does not check this completely: a result can contain paths that visit a node two times.']
 ];
 choices($('semantics'), semantics.map(x => x[0]), i => { $('semText').textContent = semantics[i][1]; });
 </script>

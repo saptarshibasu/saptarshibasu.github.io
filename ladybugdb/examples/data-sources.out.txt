@@ -1,0 +1,50 @@
+# write and read
+> COPY (MATCH (p:Person) RETURN p.id, p.name, p.age) TO 'people.csv' (header=true);
+> COPY (MATCH (p:Person) RETURN p.id, p.name, p.age) TO 'people.parquet';
+> LOAD FROM 'people.csv' RETURN *;
+> LOAD FROM 'people.parquet' RETURN *;
+p.id,p.name,p.age
+0,Alice,30
+1,Bob,25
+2,Carol,41
+3,Dan,65
+p.id,p.name,p.age
+0,Alice,30
+1,Bob,25
+2,Carol,41
+3,Dan,65
+files: graph.db history.txt people.csv people.parquet
+
+> EXPLAIN LOAD FROM 'people.parquet' WHERE `p.age` > 40 RETURN `p.name`;
+RESULT_COLLECTOR[3]
+Expressions: p.name
+PROJECTION[2]
+Expressions: p.name
+FILTER[1]
+GREATER_THAN(p.age)
+TABLE_FUNCTION_CALL[0]
+Function: READ_PARQUET
+Expressions: p.name
+p.age
+
+# a line break inside quotes
+> COPY (UNWIND range(1, 3000) AS i RETURN i, 'a\nb') TO 'lines.csv' (header=false);
+> LOAD FROM 'lines.csv' (header=false) RETURN count(*);
+Error: Copy exception: Error in file lines.csv on line 1: Quoted newlines are not supported in parallel CSV reader. Please specify PARALLEL=FALSE in the options. Line/record containing the error: '1,"a'
+
+> LOAD FROM 'lines.csv' (header=false, PARALLEL=FALSE) RETURN count(*);
+COUNT_STAR()
+3000
+
+> LOAD FROM 'lines.csv' (header=false, MULTILINE_PARALLEL=TRUE) RETURN count(*);
+COUNT_STAR()
+3000
+
+# another database of the same program
+> EXPORT DATABASE 'copy';
+result
+Exported database successfully.
+
+> INSTALL nosuchextension;
+Error: Binder exception: nosuchextension is not an official extension.
+Non-official extensions can be installed directly by: `LOAD EXTENSION [EXTENSION_PATH]`.

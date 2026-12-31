@@ -35,9 +35,9 @@ const stages = [
   ['Parse', 'src/parser', 'The parser makes a syntax tree of Statement objects from the text, with the ANTLR grammar. It does not check names.', "Statement: QUERY\n  MATCH pattern (a:Person)-[:Follows]->(b:Person)\n  WHERE a.name = 'Alice'\n  RETURN b.name"],
   ['Analyze', 'src/parser/visitor', 'Decides if the statement only reads. This controls the type of transaction.', 'read-only: true'],
   ['Bind', 'src/binder', 'Finds names in the catalog and checks types.', "a, b  -> node table Person\n[..]  -> rel table Follows\na.name, b.name -> STRING"],
-  ['Plan', 'src/planner', 'Builds a logical plan and chooses a join order. The plan here is an example:', 'PROJECTION b.name\n  HASH_JOIN b\n    EXTEND a->b\n      FILTER a.name = \'Alice\'\n        SCAN a\n    SCAN b'],
-  ['Optimize', 'src/optimizer', 'Rewrites the plan with rules in a fixed order. The rules move filters and projections down, add semi-masks, and make other changes. For example, a semi-mask lets the scan of b skip people that no relationship reaches.', 'PROJECTION b.name\n  HASH_JOIN b\n    EXTEND a->b\n      FILTER a.name = \'Alice\'\n        SCAN a\n    SCAN b   (only masked nodes)'],
-  ['Map', 'src/processor/map', 'Each logical operator becomes one or more physical operators.', 'ResultCollector <- HashJoinProbe <- ScanRelTable <- Filter <- ScanNodeTable\nHashJoinBuild   <- ScanNodeTable'],
+  ['Plan', 'src/planner', 'Builds a logical plan and chooses a join order. The table in this example is small, so the planner reads each person b directly by internal ID. For many rows it uses a hash join with a scan of b.', 'PROJECTION b.name\n  LOOKUP b by internal ID\n    FLATTEN\n      EXTEND a->b\n        FILTER a.name = \'Alice\'\n          SCAN a'],
+  ['Optimize', 'src/optimizer', 'Rewrites the plan with rules in a fixed order. The rules move filters and projections down, add semi-masks, and make other changes. The order of the steps in this small plan does not change.', 'PROJECTION b.name\n  LOOKUP b by internal ID\n    FLATTEN\n      EXTEND a->b\n        FILTER a.name = \'Alice\'\n          SCAN a'],
+  ['Map', 'src/processor/map', 'Each logical operator becomes one or more physical operators.', 'ResultCollector\n  Projection\n    QueryPrimaryKeyLookup\n      Flatten\n        ScanRelTable\n          Filter\n            ScanNodeTable'],
   ['Execute', 'src/processor', 'The scheduler divides the plan into pipelines and runs them.', 'b.name\n------\nBob\nCarol\nDan']
 ];
 let stage = 0;
