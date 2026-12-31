@@ -18,8 +18,8 @@ function choices(box, labels, pick) {
   box.querySelector('button').click();
 }
 
-// Overview: the path of one request, then every group with its topics and what each answers.
-function drawMap(pages, box, groups = $('mapTopics') || box) {
+// Overview: the path of one request.
+function drawMap(pages, box) {
   const topic = (parent, [file, title, , , planned]) => planned
     ? el('span', {className: 'planned', textContent: title}, parent)
     : el('a', {href: file, textContent: title}, parent);
@@ -29,21 +29,6 @@ function drawMap(pages, box, groups = $('mapTopics') || box) {
     const row = el('ol', {className: 'path'}, box);
     path.forEach(page => topic(el('li', {}, row), page));
   }
-  GROUPS.forEach(([name, about]) => {
-    const topics = pages.filter(page => page[2] === name);
-    if (!topics.length) return;
-    const layer = el('div', {className: 'layer'}, groups);
-    const head = el('div', {}, layer);
-    el('b', {textContent: name}, head);
-    el('span', {textContent: about, className: 'mute'}, head);
-    const list = el('ul', {}, layer);
-    topics.forEach(page => {
-      const item = el('li', {}, list);
-      topic(item, page);
-      el('span', {textContent: page[3], className: 'mute'}, item);
-    });
-  });
-  if (pages.some(page => page[4])) el('p', {className: 'mute', textContent: 'Dashed line: not written yet.'}, box);
 }
 
 // Each group of topics has a quiet color of its own, see data-tone in style.css.

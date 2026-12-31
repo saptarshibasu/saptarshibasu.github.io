@@ -50,5 +50,5 @@ Load `assets/lesson.js` after `site.js`. In the script of the page:
 - `<button class="term" data-means="...">` shows the meaning of a word below its paragraph.
 - Drawings: `cells` with `cell` (`on`, `changed`, `free`), `panes`, `bars`, `tree`, `label`.
 
-On an Overview, `<div id="map">` gets the path of a request, and `<div id="mapTopics">` all topics. The version,
+On an Overview, `<div id="map">` gets the path of a request. The menu lists all topics, so no page repeats them. The version,
 commit and date come below the title by themselves.
