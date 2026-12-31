@@ -27,7 +27,7 @@ const part = (name, cls = '') => {
   return el('div', {className: 'cells ' + cls}, fig.picture);
 };
 const mine = part('The thread that calls query'), queue = part('Task queue'), workers = part('Worker threads', 'fourths');
-el('p', {className: 'label', textContent: 'Amber: the thread works on the query. Simplified: a query often has several tasks.'}, fig.picture);
+el('p', {className: 'label', textContent: 'Marked: the thread works on the query. Simplified: a query often has several tasks.'}, fig.picture);
 fig.picture.style.minHeight = '300px';
 fig.show(0);
 

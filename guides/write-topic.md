@@ -67,14 +67,13 @@ topic it belongs to. Add a topic with `extra` (`[file, title, group, what it ans
 none fits.
 
 **One design.** Every page uses `assets/style.css` and nothing else. `assets/theme.js` in `<head>` sets the
-color theme, before the page is drawn. `assets/site.js` adds the menus, the search, the links
-to the parts of the topic and the link to the next page. To change the look, change these files, not one page.
+color theme, before the page is drawn. `assets/site.js` adds the menus, the breadcrumb, the
+search and the link to the next page. To change the look, change these files, not one page: `design.md`.
 Colors come from the theme, which changes from visit to visit: use the variables of the style, never write a color in a
-page, and never name one in the text. To add a theme, add its colors to `assets/style.css` and its name to
-`assets/theme.js`. `check.py` and `layout.py` then test it.
+page, and never name one in the text. Say "marked" and not the name of a color. `check.py` finds both.
 
-**Building blocks.** Boxes: `card` (a tinted panel; a card that
-starts with a table is drawn without one), `two` (side by side), `cells` / `cell`, `tree`, `file` (with
+**Building blocks.** Boxes: `card` (a white, raised panel; a table
+is one by itself, also at the start of a card), `two` (side by side), `cells` / `cell`, `tree`, `file` (with
 `tag` for a short label), `table`, `list` (choices, one per line). `box` is a label and never
 clickable; anything clickable is a `button`.
 Script helpers in `assets/site.js`: `$`, `el`, `only`, `choices(box, labels, onPick)`. Ids must be
@@ -84,7 +83,7 @@ values `class="compact"` to stop that. Example data goes in `<id>/data.js`.
 
 ## 4. Record and check
 
-1. In the page, put the question into `<title>` and `<h1>`, and complete the line below it. Then write a
+1. In the page, put the question into `<title>` and `<h1>`. Then write a
    draft in a temporary folder: the content of `<main>`, then a line `@@script` and the
    script, if there is one. Run `python tools/page.py put <id> <topic.html> <draft>`. It builds the
    page, fills in the links, lists the linked files in `SOURCES.md`, runs every check and prints only

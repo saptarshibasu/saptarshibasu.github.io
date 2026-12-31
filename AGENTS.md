@@ -24,6 +24,7 @@ you reach that step. Do not read all the guides or a whole database folder up fr
 | A database and a topic, or a question to add to a page | `guides/write-topic.md` for that topic |
 | "Update X", or "what is new in X?" | `guides/update-version.md`: update from the commits added since the recorded one. For the question, only its first step |
 | "Convert a page to the common form" | `guides/lessons.md`, then `guides/write-topic.md` |
+| A change to the look, the menus, the colors or the front page | `guides/design.md` |
 | "Review" | `guides/review-and-test.md`. Report findings; change files only if asked |
 
 A database's entry in `assets/databases.js` is the state of the work: `planned` topics are not

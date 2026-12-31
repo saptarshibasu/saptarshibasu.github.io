@@ -71,6 +71,15 @@ def check_page(page):
         elif anchor and f'id="{anchor}"' not in read(target):
             errors.append(f'{name}: no such anchor {link}')
 
+    # the color theme changes from visit to visit
+    if page.parent not in (ROOT, ROOT / 'tools'):
+        code = page.with_suffix('.js')
+        whole = re.sub(r'href=(["\']).*?\1', '', text + (read(code) if code.exists() else ''))
+        for found in re.findall(r'''(?<=[:"'\s(])(?:#[0-9a-fA-F]{3,8}\b|(?:rgb|hsl)a?\([^)]*\))''', whole):
+            errors.append(f'{name}: the color {found} is fixed. Use a variable of assets/style.css')
+        for found in re.findall(r'\b(?:blue|amber|yellow|green|purple|violet|orange|teal|gr[ae]y|pink|red(?!-black))\b.{0,30}', whole, re.I):
+            warnings.append(f'{name}: names a color, but each theme has others: "{found}"')
+
 
 def check_database(entry, topics):
     def field(key):

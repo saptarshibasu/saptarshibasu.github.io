@@ -35,7 +35,7 @@ Fix what you find in your own new text.
    Links that a script builds from pieces are not checked: open one yourself.
 2. Look at one picture of each new page. Is the diagram readable, does the text make sense? Do not
    start a server or drive a browser by hand for this.
-3. After changing `assets/`, run `check.py`, `prose.py` and `layout.py` without an id: they then test
+3. After changing `assets/`, follow the last part of `design.md` too, and run `check.py`, `prose.py` and `layout.py` without an id: they then test
    every database.
 
 If there is no browser, say that layout and pictures were not checked.
