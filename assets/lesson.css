@@ -84,7 +84,7 @@ button[aria-pressed=true]{background:var(--hi);border:2px solid var(--hiEdge);co
 .figure details{margin-top:12px;font-size:14px}
 .figure summary{color:var(--mute)}
 .figure .steps li{margin:6px 0}
-.people{display:flex;flex-wrap:wrap;gap:8px}
+.people{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
 .small table{margin:16px 0;table-layout:fixed}
 .small th,.small td{text-align:center;padding:6px 2px;border:0}
 .small td+td,.small th+td{border:1px solid var(--line);background:var(--card)}
