@@ -27,9 +27,9 @@
         does not have Eve yet.</li>
       <li><b>Transaction 2 inserts Frank. The power fails during its commit.</b> Only a part of its records is
         on the disk. Everything in memory is lost.</li>
-      <li><b>The power is back, and the database opens.</b> Which of the two rows does it have?</li>
-      <li><b>It has Eve.</b> Recovery found the <code>COMMIT</code> record of transaction 1 and did its insert
-        again. It did not use the records of transaction 2.</li>
+      <li><b>The power is back, and the database opens.</b> Recovery reads the log.</li>
+      <li><b>It has only Eve.</b> Recovery found the <code>COMMIT</code> record of transaction 1 and did its insert
+        again. The log has no <code>COMMIT</code> record for transaction 2, so recovery did not use its records.</li>
       <li><b>Recovery removes the incomplete part.</b> The log now ends with a complete commit, and the
         database is open for use.</li>
     </ol>

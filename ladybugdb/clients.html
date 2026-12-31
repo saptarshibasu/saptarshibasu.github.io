@@ -29,7 +29,7 @@
       <li><b>The program opens a connection.</b> A <b>connection</b> is one session: it runs one call at a
         time.</li>
       <li><b>The program calls <code>query</code>.</b> It asks for the people that Alice follows. There are
-        three. Which rows are in memory when the call returns?</li>
+        three.</li>
       <li><b>All three rows are in memory.</b> The engine ran the query to its end before the call
         returned.</li>
       <li><b>The program reads a row.</b> <code>getNext</code> takes the next row from the result. It does not

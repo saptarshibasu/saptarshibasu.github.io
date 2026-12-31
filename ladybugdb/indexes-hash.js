@@ -11,8 +11,7 @@ const states = [
   [after, 4, [], '20 ÷ 8 = 2, remainder 4']
 ];
 const fig = steps($('figure'), {
-  names: ['Next: a search', 'Next: an insert', 'Show me', 'Next: search again'],
-  notes: {3: 'The keys of slot 0. The slots split in a fixed order. It is not important which slot is full.'},
+  names: ['Next: a search', 'Next: an insert', 'Next: the split', 'Next: search again'],
   draw: i => {
     const [list, on, changed, text] = states[i];
     places.innerHTML = '';

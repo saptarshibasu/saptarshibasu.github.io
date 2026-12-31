@@ -11,8 +11,7 @@ const moments = [
 // name, kind, how deep it is in the catalog
 const items = [['datafusion', 'catalog', 0], ['public', 'schema', 1], ['orders', 'table', 2], ['big_orders', 'view', 2]];
 const fig = steps($('figure'), {
-  names: ['Next: the letters', 'Show me', 'Next: complete it', 'Next: search', 'Next: the table'],
-  notes: {2: 'Yes. The engine changes <code>Orders</code> to <code>orders</code>, because the name has no double quotes.'},
+  names: ['Next: the letters', 'Next: lower case', 'Next: complete it', 'Next: search', 'Next: the table'],
   draw: i => {
     const [name, changed, found] = moments[i];
     picture.innerHTML = '';

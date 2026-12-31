@@ -27,9 +27,8 @@
         not use the time. The engine must read every partition.</li>
       <li><b>This filter names one time.</b> One time belongs to one day, so the engine reads one
         partition.</li>
-      <li><b>This filter names a start time.</b> It is in the middle of the morning of 22 November. Which
-        partitions does the engine read?</li>
-      <li><b>The engine reads two partitions.</b> 19 November ends before this time. In the partition of
+      <li><b>This filter names a start time.</b> It is in the middle of the morning of 22 November.</li>
+      <li><b>The engine reads two partitions</b>, 22 and 23 November. Both have times after the start time, and 19 November ends before it. In the partition of
         22 November, the filter must still check every row.</li>
       <li><b>This filter names a time before all three days.</b> No partition can match, so the engine reads
         nothing.</li>

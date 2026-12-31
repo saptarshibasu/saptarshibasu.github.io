@@ -2,8 +2,7 @@
 const places = ['Private memory', 'Log file', 'Table in memory', 'Data file'];
 const held = [[0], [], [1, 2], [3]];
 const fig = steps($('figure'), {
-  names: ['Next: commit', 'Show me', 'Next: checkpoint'],
-  notes: {2: 'The log is on the disk, so the change is safe. Readers use the table in memory.'},
+  names: ['Next: commit', 'Next: the log', 'Next: checkpoint'],
   draw: i => {
     rows.innerHTML = '';
     places.forEach((name, p) => {

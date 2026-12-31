@@ -28,9 +28,8 @@
       <li><b>Two plans are possible.</b> The join can build the table from A or from B. The result is the
         same.</li>
       <li><b>The planner compares the work.</b> A row that goes into the table counts 2. A row that searches the
-        table counts 1. Which plan has the lower cost?</li>
-      <li><b>Plan 1 costs 100, and plan 2 costs 170.</b> The planner uses plan 1, which builds the table from
-        the smaller side.</li>
+        table counts 1.</li>
+      <li><b>Plan 1 costs 100, and plan 2 costs 170.</b> The planner uses plan 1, which builds the table from the smaller side. Only 10 rows go into this table, so only 10 rows count 2.</li>
       <li><b>Now change the numbers of rows.</b> The query stays the same, but the cheapest plan can be a
         different one.</li>
     </ol>

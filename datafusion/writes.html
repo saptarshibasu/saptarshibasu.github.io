@@ -24,9 +24,8 @@
     <ol class="steps">
       <li><b>The table <code>orders</code> is a folder with one file.</b> The file has the orders 1 to 8. If
         there are more files, their rows also belong to the table.</li>
-      <li><b>You insert order 9.</b> The file has only eight orders, and there is space on the disk. Where does
-        the engine write the new order?</li>
-      <li><b>The engine writes a new file.</b> File 1 does not change. The new file has only one order.</li>
+      <li><b>You insert order 9.</b> The file has only eight orders, and there is space on the disk.</li>
+      <li><b>The engine writes a new file.</b> File 1 does not change, because the engine never changes a file that is there. The new file has only one order.</li>
       <li><b>You insert order 10.</b> The engine writes one more file. Many small inserts make many small
         files.</li>
       <li><b>A query reads all files of the folder.</b> It finds ten orders. No command joins the small files

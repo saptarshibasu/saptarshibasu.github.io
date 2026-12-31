@@ -12,6 +12,7 @@ assets/             shared styles, helpers, navigation
 <id>/               one folder per database
   SOURCES.md        the source files behind each page
   data.js           example data used by its diagrams
+assets/fonts/       the text font, with its licence
 _template/          an empty page for each topic
 guides/             how to add a database, write a topic, run it, review and update
 tools/              scripts that set up, look for sources and check; Python only
@@ -22,6 +23,7 @@ A long topic is split into parts that share one topic: see `parts` in `assets/da
 ## Add or change content
 
 Start with `guides/add-database.md` for a new database, or `guides/write-topic.md` for one topic.
+For a change to the look, start with `guides/design.md`.
 AI assistants start with `AGENTS.md`: naming a database is enough. It works the same in Claude Code,
 OpenAI Codex and Google Antigravity: `guides/assistants.md` has the settings for each. `python tools/source.py <id>`
 fetches a database's source code into a temporary folder. `python tools/changes.py <id>`

@@ -2,8 +2,7 @@
 const levels = [[[1], []], [[2], [1]], [[0, 3], [2]], [[0, 3], [0, 3]], [[], []]];
 const hopsOf = [2, 0, 1, 2], reachedAt = [2, 0, 1, 2]; // for each person: the hops, and the step that finds them
 const fig = steps($('figure'), {
-  names: ['Next: one hop', 'Next: two hops', 'Next: three hops', 'Show me'],
-  notes: {4: 'Every arrow leads to a person that the search already reached.'},
+  names: ['Next: one hop', 'Next: two hops', 'Next: three hops', 'Next: the end'],
   draw: i => {
     const [front, from] = levels[i];
     graph(-1);

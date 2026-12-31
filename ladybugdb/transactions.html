@@ -26,8 +26,7 @@
         5. It sees each row that the line crosses.</li>
       <li><b>At time 6, another transaction deletes Bob.</b> The reader still sees Bob, because it started
         before that. The row stays in the database, with the time of the delete.</li>
-      <li><b>A new reader starts at time 7.</b> The row of Bob is still in the database. Does the new reader
-        see it?</li>
+      <li><b>A new reader starts at time 7.</b> The row of Bob is still in the database. But the delete at 6 is before the start at 7, so the new reader does not see it. The older reader still sees it.</li>
       <li><b>Each reader has its own view.</b> Move the slider to start the reader at a different time.</li>
     </ol>
   </section>

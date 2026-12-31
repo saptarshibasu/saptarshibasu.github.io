@@ -1,8 +1,7 @@
 /* a join of four shops with the orders. Simplified: one order at a time, and row numbers from 0 */
 const shops = ['Berlin', 'Paris', 'Berlin', 'Rome'], firstShop = {Berlin: 0, Paris: 1, Rome: 3}, nextShop = {0: 2};
 const fig = steps($('figure'), {
-  names: ['Next: read the shops', 'Next: the hash table', 'Next: the orders', 'Show me'],
-  notes: {4: 'Two. The hash table leads to the first shop in Berlin, and this shop leads to the second one.'},
+  names: ['Next: read the shops', 'Next: the hash table', 'Next: the orders', 'Next: the matches'],
   draw: i => {
     picture.innerHTML = '';
     const row = text => {

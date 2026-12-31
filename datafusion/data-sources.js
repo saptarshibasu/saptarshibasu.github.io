@@ -3,8 +3,7 @@ const groups = [0, 1, 2, 3, 4, 5, 6, 7];
 const readers = [[0, 1, 2], [3, 4, 5], [6, 7]];
 const edge = n => (n * 8 / 3).toFixed(1);
 const fig = steps($('figure'), {
-  names: ['Next: divide it', 'Next: group 5', 'Show me', 'Next: all partitions'],
-  notes: {3: 'Partition 2 reads it, because the row group starts there. It continues after the end of its range.'},
+  names: ['Next: divide it', 'Next: group 5', 'Next: who reads it', 'Next: all partitions'],
   draw: i => {
     picture.innerHTML = '';
     // one line: its name, its bars from and to a number of MB, and a text

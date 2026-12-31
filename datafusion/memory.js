@@ -2,8 +2,7 @@
 const moments = [[2, 0, '40 MB of 100 MB'], [5, 0, '100 MB of 100 MB'], [5, 0, '100 MB of 100 MB. The sort asks for 20 MB more: refused'],
   [1, 1, '20 MB of 100 MB'], [0, 3, 'only a small part of each file']];
 const fig = steps($('figure'), {
-  names: ['Next: more rows', 'Next: the limit', 'Show me', 'Next: merge'],
-  notes: {3: 'It writes its rows to the disk. The memory is then free, and the sort asks again.'},
+  names: ['Next: more rows', 'Next: the limit', 'Next: write to the disk', 'Next: merge'],
   draw: i => {
     const [used, files, text] = moments[i];
     picture.innerHTML = '';

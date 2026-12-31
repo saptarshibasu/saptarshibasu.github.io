@@ -5,8 +5,7 @@ const lines = [
   ['<b>p.age * 2 &gt; 60</b>', 3, ['false', 'true', 'NULL', 'true']]
 ];
 const fig = steps($('figure'), {
-  names: ['Next: the first operation', 'Show me', 'Next: the second operation', 'Next: use it in a filter'],
-  notes: {2: 'The result is NULL, because an unknown number times 2 is also unknown.'},
+  names: ['Next: the first operation', 'Next: the NULL', 'Next: the second operation', 'Next: use it in a filter'],
   draw: i => {
     lines.forEach(([, from, list], n) => {
       rows[n].innerHTML = '';

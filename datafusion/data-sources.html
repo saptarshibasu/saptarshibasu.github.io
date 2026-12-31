@@ -27,9 +27,8 @@
         group is a block of rows.</li>
       <li><b>Three partitions share the file here.</b> Each one makes its own stream of rows. The engine
         divides the bytes into three equal ranges. It does not look at the content.</li>
-      <li><b>The second range ends inside row group 5.</b> Which partition reads this row group?</li>
-      <li><b>Partition 2 reads all of it.</b> A row group belongs to the range that holds its first byte. The
-        end of the range does not matter.</li>
+      <li><b>The second range ends inside row group 5.</b> So this row group is in two ranges.</li>
+      <li><b>Partition 2 reads all of it</b>, also after the end of its range. A row group belongs to the range that holds its first byte. The end of the range does not matter.</li>
       <li><b>Each row group has exactly one reader.</b> The work is not equal: two partitions read three row
         groups, and the last one reads two.</li>
     </ol>

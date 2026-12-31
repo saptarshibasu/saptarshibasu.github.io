@@ -20,8 +20,7 @@ const forms = {
 const stages = [['Parse', 'text', 'tree'], ['Bind', 'tree', 'bound'], ['Analyze', 'bound', 'typed'], ['Optimize', 'typed', 'asked'],
   ['Optimize', 'typed', 'better'], ['Plan', 'better', 'physical'], ['Improve', 'physical', 'final'], ['Run', 'final', 'rows']];
 const fig = steps($('figure'), {
-  names: ['Next: Bind', 'Next: Analyze', 'Next: Optimize', 'Show me', 'Next: Plan', 'Next: Improve', 'Next: Run'],
-  notes: {4: 'The filter helps in the scan. The scan can then skip a part of the file that has no order above 20.'},
+  names: ['Next: Bind', 'Next: Analyze', 'Next: Optimize', 'Next: a better plan', 'Next: Plan', 'Next: Improve', 'Next: Run'],
   draw: i => {
     [...jump.children].forEach(b => b.setAttribute('aria-pressed', b.textContent === stages[i][0]));
     panes.innerHTML = '';

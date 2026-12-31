@@ -26,8 +26,8 @@
         has four orders.</li>
       <li><b>The engine starts with the smallest parts.</b> The column comes from the batch, without a copy. The
         constant 2 is one single value that counts for every row.</li>
-      <li><b>Now the multiplication.</b> How many times does the engine call it for these four rows?</li>
-      <li><b>One call multiplies the whole column</b> by the single value. It makes a new column.</li>
+      <li><b>Now the multiplication.</b> The engine needs a result for each of the four rows.</li>
+      <li><b>One call multiplies the whole column</b> by the single value. It makes a new column. The loop over the rows is inside the call.</li>
       <li><b>One more call compares the new column with 60.</b> The result has one bit for each row. The operator
         <code>FilterExec</code> uses it to select rows.</li>
     </ol>

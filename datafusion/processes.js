@@ -9,8 +9,7 @@ const tasks = groups.flatMap(([name, n]) => Array.from({length: n}, (_, i) => n 
 // one possible moment: the tasks on the threads before and after the pause of the first one
 const before = ['hash 1', 'hash 2', 'merge 1', 'read'], after = ['hash 3', ...before.slice(1)];
 const fig = steps($('figure'), {
-  names: ['Next: the first 4 tasks', 'Next: 4 more tasks', 'Next: the last task', 'Next: the threads', 'Show me', 'Next: a pause'],
-  notes: {5: 'They wait until another task pauses. A thread is free for another task only when its task pauses or ends.'},
+  names: ['Next: the first 4 tasks', 'Next: 4 more tasks', 'Next: the last task', 'Next: the threads', 'Next: the other tasks', 'Next: a pause'],
   draw: i => {
     panes.innerHTML = '';
     const right = el('div', {}, panes), left = el('div', {}, panes);

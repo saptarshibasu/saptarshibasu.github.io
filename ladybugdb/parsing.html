@@ -23,8 +23,7 @@
   <section class="figure" id="figure" aria-label="Interactive figure: one query from its text to a checked query">
     <ol class="steps">
       <li><b>The engine gets a text.</b> For the engine, it is only a row of characters.</li>
-      <li><b>Parse.</b> The parser accepts the text and makes a tree from it. What does the engine know
-        now?</li>
+      <li><b>Parse.</b> The parser accepts the text and makes a tree from it. It checks only that the order of the words is correct. It does not check the names.</li>
       <li><b>Transform.</b> The engine makes its own objects from the tree. The names
         <code>Person</code> and <code>age</code> are still only text.</li>
       <li><b>Bind.</b> The binder finds each name in the <b>catalog</b>, the list of all tables. Each part now has a

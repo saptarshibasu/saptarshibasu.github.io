@@ -4,8 +4,7 @@ const versions = [['Alice', 1, null], ['Bob', 2, 6], ['Carol', 4, null], ['Dan',
 const moments = [[5, 5], [6, 5], [7, 7], [10, 7]];
 let step = 0, now = 5, start = 5;
 const fig = steps($('figure'), {
-  names: ['Next: delete Bob', 'Next: a new reader', 'Show me'],
-  notes: {3: 'No. The delete at 6 is before the start at 7. The older reader still sees Bob, and the new one does not.'},
+  names: ['Next: delete Bob', 'Next: a new reader', 'Next: move the start'],
   draw: i => { step = i; [now, start] = moments[i]; slider.value = start; slider.disabled = i < 3; draw(); }
 });
 const bars = el('div', {className: 'bars'}, fig.picture);

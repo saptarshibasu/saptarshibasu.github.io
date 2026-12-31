@@ -26,9 +26,9 @@
         limit is 100 MB here, and the sort uses 40 MB.</li>
       <li><b>More rows arrive.</b> The sort asks for more memory each time, and the answer is yes. It now uses
         all 100 MB.</li>
-      <li><b>The sort asks for 20 MB more, and the answer is no.</b> What does the sort do?</li>
+      <li><b>The sort asks for 20 MB more, and the answer is no.</b> The sort must now make space.</li>
       <li><b>It writes its rows to the disk.</b> First it sorts them. The name of this write is a <b>spill</b>.
-        The memory is free again, so the sort can continue with the next rows.</li>
+        The memory is free again, so the sort asks again and continues with the next rows.</li>
       <li><b>All rows are here, in three sorted files.</b> The sort now <b>merges</b> them: it reads all files
         from the start, and always returns the smallest row next.</li>
     </ol>

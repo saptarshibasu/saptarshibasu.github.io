@@ -24,8 +24,8 @@
     <ol class="steps">
       <li><b>A transaction inserts Eve.</b> The new row is in private memory. No other transaction can see
         it.</li>
-      <li><b>The transaction commits.</b> Which places hold Eve now?</li>
-      <li><b>The log and the table in memory have Eve.</b> Other transactions can now see the row. The data
+      <li><b>The transaction commits.</b> The engine must now make the change safe.</li>
+      <li><b>The log and the table in memory have Eve.</b> The log is on the disk, so the change is safe. Other transactions can now see the row, in the table in memory. The data
         file did not change.</li>
       <li><b>A checkpoint runs.</b> It writes the row to the data file. Then the log is not necessary for Eve,
         and the checkpoint usually deletes it.</li>

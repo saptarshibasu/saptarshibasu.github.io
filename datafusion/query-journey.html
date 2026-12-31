@@ -28,9 +28,10 @@
       <li><b>Analyze.</b> The analyzer makes the types equal. The column <code>amount</code> has 32-bit
         numbers, but the plan has 20 as a 64-bit number.</li>
       <li><b>Optimize.</b> Rules make the plan cheaper. In this plan the scan returns all eight orders, and the
-        filter then removes some. Where can the filter save more work?</li>
-      <li><b>The optimizer also gives the filter to the scan.</b> The scan now reads only two columns. The
-        number 20 changes its type, so the filter does not have to convert each amount.</li>
+        filter then removes some.</li>
+      <li><b>The optimizer also gives the filter to the scan.</b> The scan can then skip a part of the file that has
+        no order above 20. It now reads only two columns. The number 20 changes its type, so no amount needs a
+        conversion.</li>
       <li><b>Plan.</b> Each line gets an <b>operator</b>: the code that does the work. The sum gets two
         operators, so that threads can share it.</li>
       <li><b>Improve.</b> More rules add the operators that divide the rows between the threads, and put the

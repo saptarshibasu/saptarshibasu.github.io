@@ -3,8 +3,7 @@ let step = 0, who = 0;
 const names = list => list.map(i => people[i][0]);
 const followed = p => names(follows.filter(e => e[0] === p).map(e => e[1]));
 const fig = steps($('figure'), {
-  names: ['Next: ask a question', 'Show me'],
-  notes: {2: 'One arrow starts at Dan, and it goes to Alice.'},
+  names: ['Next: ask a question', 'Next: the result'],
   draw: i => { step = i; who = i ? 3 : 0; draw(); }
 });
 fig.picture.className = 'picture withGraph';

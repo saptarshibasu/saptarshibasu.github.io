@@ -8,8 +8,7 @@ const known = [
   'Row 1,000: page 40 + 1 = page 41, position 488'
 ];
 const fig = steps($('figure'), {
-  names: ['Next: open the database', 'Next: the metadata', 'Next: find the page', 'Show me'],
-  notes: {4: 'Page 41. Page 40 holds the rows 0 to 511, and page 41 holds the rows 512 to 1,023.'},
+  names: ['Next: open the database', 'Next: the metadata', 'Next: find the page', 'Next: one page'],
   draw: i => {
     file.innerHTML = '';
     // the page that the engine reads in this step

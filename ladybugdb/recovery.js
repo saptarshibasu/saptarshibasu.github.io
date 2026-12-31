@@ -2,8 +2,7 @@
 const first = ['BEGIN', 'insert Eve', 'COMMIT'], second = ['BEGIN', 'insert Frank'];
 const memory = [['Eve', 'on changed'], ['lost', 'free changed'], ['?', 'free'], ['Eve', 'on changed'], ['Eve', 'on']];
 const fig = steps($('figure'), {
-  names: ['Next: power failure', 'Next: open again', 'Show me', 'Next: clean the log'],
-  notes: {3: 'Only Eve. The log has the <code>COMMIT</code> record of transaction 1. It has none for transaction 2.'},
+  names: ['Next: power failure', 'Next: open again', 'Next: the rows', 'Next: clean the log'],
   draw: i => {
     log.innerHTML = '';
     const line = (names, cls) => names.forEach(textContent => el('div', {className: 'cell' + cls, textContent}, log));

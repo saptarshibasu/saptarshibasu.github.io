@@ -9,8 +9,7 @@ const filters = [
   ["date_part('hour', time) = 10", [0, 1, 2]]
 ];
 const fig = steps($('figure'), {
-  names: ['Next: one time', 'Next: a start time', 'Show me', 'Next: an early time', 'Next: a function'],
-  notes: {3: '22 and 23 November. Both days have times after the start time.'},
+  names: ['Next: one time', 'Next: a start time', 'Next: the partitions', 'Next: an early time', 'Next: a function'],
   draw: i => {
     const [text, read] = filters[i];
     filter.textContent = 'WHERE ' + text;

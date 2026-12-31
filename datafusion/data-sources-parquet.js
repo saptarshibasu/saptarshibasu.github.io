@@ -6,8 +6,7 @@ const texts = [['k1', 'k999949'], ['k10', 'k999954'], ['k100017', 'k999960'], ['
 // the pages of the column id in group 3: 20,480 rows each, and the rest
 const pages = [0, 1, 2, 3, 4].map(p => [number(200001 + p * 20480), number(Math.min(300000, 200000 + (p + 1) * 20480))]);
 const fig = steps($('figure'), {
-  names: ['Next: a filter', 'Next: the pages', 'Next: another filter', 'Show me'],
-  notes: {4: 'None. In each group, <code>k7919</code> is between the smallest and the largest value.'},
+  names: ['Next: a filter', 'Next: the pages', 'Next: another filter', 'Next: compare'],
   draw: i => {
     groups.innerHTML = '';
     const text = i > 2;

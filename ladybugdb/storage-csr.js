@@ -13,8 +13,7 @@ const startOf = (s, p) => p ? s.end[p - 1] : 0;
 const words = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
 
 const fig = steps($('figure'), {
-  names: ['Next: Carol follows Bob', 'Next: Dan follows Carol', 'Show me'],
-  notes: {3: 'The free slot in region 0 is not enough. The whole row would be 100% full, and its limit is 80%.'},
+  names: ['Next: Carol follows Bob', 'Next: Dan follows Carol', 'Next: a longer row'],
   // each step starts with the person that it is about
   draw: i => { step = i; who = [0, 2, 3, 3][i]; draw(); }
 });

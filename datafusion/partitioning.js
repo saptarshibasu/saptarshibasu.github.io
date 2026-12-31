@@ -10,8 +10,7 @@ const inTurn = [0, 1].map(s => orders.filter((r, n) => turn(n) === s));
 const partial = inTurn.map(sums);
 const moved = [0, 1].map(s => partial.flatMap((list, from) => list.filter(([city]) => hashed[city] === s).map(([city, sum]) => [from, city, sum])));
 const fig = steps($('figure'), {
-  names: ['Next: round robin', 'Next: add', 'Show me', 'Next: final totals'],
-  notes: {3: 'It moves both sums to one stream. The hash of the city gives the stream.'},
+  names: ['Next: round robin', 'Next: add', 'Next: move the sums', 'Next: final totals'],
   draw: i => {
     streams.innerHTML = '';
     if (!i) return lane('The file', orders.map((r, n) => [r[1], r[2], n % 2 ? '' : `batch ${n / 2 + 1}`]), '', 'one stream');

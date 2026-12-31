@@ -4,8 +4,7 @@ const about = [[], [1], [0, 1], [2, 3], [4]];
 // the row of each character
 const rowOf = [...csvText].map((c, at) => csvText.slice(0, at).split('\n').length - 1);
 const fig = steps($('figure'), {
-  names: ['Next: the end of piece 1', 'Show me', 'Next: piece 2', 'Next: piece 3'],
-  notes: {2: 'The thread of piece 1. The row starts in piece 1.'},
+  names: ['Next: the end of piece 1', 'Next: the whole row', 'Next: piece 2', 'Next: piece 3'],
   draw: i => {
     pieces.innerHTML = '';
     for (let from = 0; from < csvText.length; from += size) {

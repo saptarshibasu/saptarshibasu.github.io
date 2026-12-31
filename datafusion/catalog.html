@@ -24,9 +24,8 @@
     <ol class="steps">
       <li><b>A query has the name <code>Orders</code>.</b> A full name has three parts: the catalog, the
         <b>schema</b> and the table. A schema is a group of tables. The query gives only one part.</li>
-      <li><b>The table is <code>orders</code>, but the query says <code>Orders</code>.</b> Does the engine find
-        the table?</li>
-      <li><b>The engine changes the name to lower case.</b> It does this with each name that has no double
+      <li><b>The table is <code>orders</code>, but the query says <code>Orders</code>.</b> The two names are not equal.</li>
+      <li><b>The engine changes the name to lower case, so it finds the table.</b> It does this with each name that has no double
         quotes.</li>
       <li><b>The settings supply the parts that you did not write.</b> By default they are
         <code>datafusion</code> and <code>public</code>.</li>

@@ -9,8 +9,7 @@ const alter = [
 ];
 const who = ['A, which runs the ALTER', 'B, which started before the ALTER', 'C, which starts now'];
 const fig = steps($('figure'), {
-  names: ['Next: add a column', 'Next: commit', 'Show me', 'Next: a rollback'],
-  notes: {3: 'B sees <code>id, name</code>. The new version has the commit time 9, and B started before that.'},
+  names: ['Next: add a column', 'Next: commit', 'Next: what B sees', 'Next: a rollback'],
   draw: i => {
     versions.innerHTML = '';
     const [list, sees] = alter[i];

@@ -3,8 +3,7 @@ const pools = [[3, 7, 12, 20, 0, 0, 0, 0], [3, 7, 12, 20, 'q', 'q', 'q', 'q'], [
   ['q', 'q', 12, 20, 'q', 'q', 'q', 'q'], ['q', 'q', 'q', 'q', 'q', 'q', 'q', 'q']];
 const notes = ['Four places are free', 'The pool is full', 'The query asks for two more places', 'Pages 3 and 7 are now only in the data file', 'The query asks for one more place: refused'];
 const fig = steps($('figure'), {
-  names: ['Next: a query', 'Next: more memory', 'Show me', 'Next: still more'],
-  notes: {3: 'It removes copies of pages. The data file still has them, and the engine can read them again.'},
+  names: ['Next: a query', 'Next: more memory', 'Next: remove copies', 'Next: still more'],
   draw: i => {
     places.innerHTML = '';
     pools[i].forEach((what, p) => el('div', {

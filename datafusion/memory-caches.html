@@ -27,10 +27,8 @@
         are.</li>
       <li><b>The same query runs again.</b> The engine uses the stored list and the stored footers. It reads the
         rows from the files again.</li>
-      <li><b>Another program adds the file <code>c.parquet</code> to the folder.</b> The same query runs again.
-        Does it read the new file?</li>
-      <li><b>The query misses the new file.</b> The engine uses its stored list and does not notice the
-        change.</li>
+      <li><b>Another program adds the file <code>c.parquet</code> to the folder.</b> The same query runs again.</li>
+      <li><b>The query misses the new file.</b> The engine uses its stored list and does not notice the change. The new file is not in this list.</li>
       <li><b>You insert a row into the table.</b> This adds the file <code>d.parquet</code> and removes the
         stored list. The next query lists the folder again and finds all files.</li>
     </ol>

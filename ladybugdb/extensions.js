@@ -7,8 +7,7 @@ const phases = [
   ['LOAD fts', 'in the folder', 'loaded']
 ];
 const fig = steps($('figure'), {
-  names: ['Next: install it', 'Next: load it', 'Next: open again', 'Show me'],
-  notes: {4: 'Only LOAD. The file is still on the disk, but a database starts without the extension each time that you open it.'},
+  names: ['Next: install it', 'Next: load it', 'Next: open again', 'Next: load again'],
   draw: i => {
     const [text, file, code] = phases[i];
     statement.textContent = text;

@@ -8,8 +8,7 @@ const block = (parent, [name, text]) => {
   el('pre', {textContent: text}, part);
 };
 const fig = steps($('figure'), {
-  names: ['Next: the words', 'Next: the tree', 'Next: the names', 'Show me'],
-  notes: {4: 'It uses the column <code>city</code>. A name without double quotes becomes lower case.'},
+  names: ['Next: the words', 'Next: the tree', 'Next: the names', 'Next: the plan'],
   draw: i => {
     picture.innerHTML = '';
     if (i < 2) block(picture, ['The text', 'SELECT City FROM orders WHERE amount > 20']);

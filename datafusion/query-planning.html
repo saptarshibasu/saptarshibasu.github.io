@@ -34,7 +34,7 @@ WHERE amount &gt; 10 + 10
       <li><b>A rule moves the filter below the join</b>, next to the table. The join gets fewer orders. The scan
         gets a copy of the filter.</li>
       <li><b>A later rule removes columns that no operator needs.</b> The table has the columns
-        <code>order_id</code>, <code>city</code> and <code>amount</code>. Which ones must the scan read?</li>
+        <code>order_id</code>, <code>city</code> and <code>amount</code>. The result and the join need <code>city</code>, and the filter needs <code>amount</code>.</li>
       <li><b>The scan reads only two columns.</b> The projection above the filter then removes
         <code>amount</code>.</li>
     </ol>

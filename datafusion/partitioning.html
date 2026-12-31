@@ -29,7 +29,7 @@ GROUP BY city;</pre>
       <li><b>Each batch goes to the next stream.</b> After the last stream comes the first. The name of this method is <b>round robin</b>. It is
         cheap, because the engine copies no rows.</li>
       <li><b>Each stream adds its own orders.</b> Two threads can do this at the same time. But both streams now
-        have a sum for Berlin. How does the engine get one total?</li>
+        have a sum for Berlin. The result must have one total.</li>
       <li><b>The engine moves each sum to the stream of its city.</b> It computes a <b>hash</b>, a number made
         from the city. Equal cities have equal hashes, so they go to the same stream.</li>
       <li><b>Each stream adds the sums of its cities.</b> No city is in two streams, so these totals are

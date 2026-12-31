@@ -1,7 +1,6 @@
 /* two plans for one join. The build side counts two times, the other side one time */
 const fig = steps($('figure'), {
-  names: ['Next: two plans', 'Next: compare them', 'Show me', 'Next: other numbers'],
-  notes: {3: 'Plan 1 puts only 10 rows in the table, so only 10 rows count two times.'},
+  names: ['Next: two plans', 'Next: compare them', 'Next: the costs', 'Next: other numbers'],
   draw: i => {
     [[sideA, 10], [sideB, 80]].forEach(([slider, rows]) => {
       slider.disabled = i < 4;

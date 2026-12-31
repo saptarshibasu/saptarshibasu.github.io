@@ -10,8 +10,7 @@ const moments = [
 const statements = [null, 'INSERT INTO orders VALUES (9, \'Berlin\', 60);', 'INSERT INTO orders VALUES (9, \'Berlin\', 60);',
   'INSERT INTO orders VALUES (10, \'Rome\', 45);', 'SELECT * FROM orders;'];
 const fig = steps($('figure'), {
-  names: ['Next: an insert', 'Show me', 'Next: order 10', 'Next: a query'],
-  notes: {2: 'In a new file. The engine never changes a file that is there.'},
+  names: ['Next: an insert', 'Next: a new file', 'Next: order 10', 'Next: a query'],
   draw: i => {
     const [count, added, text] = moments[i];
     picture.innerHTML = '';

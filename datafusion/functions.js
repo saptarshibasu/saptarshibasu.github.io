@@ -1,8 +1,7 @@
 /* one expression, one part after the other, for the first four orders */
 const batch = orders.slice(0, 4), twice = batch.map(order => order[2] * 2);
 const fig = steps($('figure'), {
-  names: ['Next: the parts', 'Next: multiply', 'Show me', 'Next: compare'],
-  notes: {3: 'Once. The multiplication gets the whole column. The loop over the rows is inside the call.'},
+  names: ['Next: the parts', 'Next: multiply', 'Next: one call', 'Next: compare'],
   draw: i => {
     picture.innerHTML = '';
     const row = (name, values, mark = () => '') => {
