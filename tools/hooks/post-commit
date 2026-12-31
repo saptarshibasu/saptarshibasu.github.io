@@ -1,0 +1,5 @@
+#!/bin/sh
+# Shows the new commit of a session that has its own folder in the main folder, if nobody works there
+cd "$(git rev-parse --show-toplevel)" || exit 0
+python=$(command -v python || command -v python3) || exit 0
+"$python" tools/branch.py show --hook || true

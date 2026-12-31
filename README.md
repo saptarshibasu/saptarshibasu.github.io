@@ -33,8 +33,9 @@ per clone: `git config core.hooksPath tools/hooks`.
 ## Work on several things at the same time
 
 Open one chat session for each task and say what you want. Each session makes one branch, adds all its work to it
-and checks it. Say "open the pull request" when you want one. The main folder switches to the branch, so open `index.html` there to
-see the work before you merge it. A second session at the same time gets its own folder. Read the request on GitHub and merge it there. The
+and checks it. Say "open the pull request" when you want one. Open `index.html` in the main folder to
+see the work before you merge it. A second session at the same time gets its own folder, and the main folder shows one
+of them: `python tools/branch.py show <branch>` shows another one. Read the request on GitHub and merge it there. The
 checks run on GitHub too. `python tools/branch.py list` shows all work in progress, and
 `python tools/branch.py clean` removes what is merged.
 

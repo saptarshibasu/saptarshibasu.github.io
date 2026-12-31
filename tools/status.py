@@ -11,7 +11,7 @@ if {'-h', '--help'} & set(sys.argv[1:]) and __name__ == '__main__':
     sys.exit(__doc__)
 
 sys.dont_write_bytecode = True
-from branch import fetch, git, main_name, merged, update, work  # noqa: E402
+from branch import fetch, git, main_folder, main_name, merged, shown, update, work  # noqa: E402
 from source import ROOT, entries  # noqa: E402
 
 fetch()
@@ -47,6 +47,13 @@ here = git('branch', '--show-current', need=False)
 others = [w for w in work() if w[0] != here and not merged(w[0], f'origin/{main_name()}')]
 if others:
     print('Other sessions or open branches: ' + ', '.join(w[0] for w in others) + '. See python tools/branch.py list')
+# the owner looks at the main folder
+there = shown() or git('branch', '--show-current', cwd=main_folder())
+hidden = here and here != main_name() and there != here
+if there not in ('', main_name(), here):
+    print(f'The main folder shows {there}.')
+if hidden:
+    print('The owner does not see this branch in the main folder. If it has commits: python tools/branch.py show')
 if here == main_name():
     print(f'You are on {here}. Before you change a file: python tools/branch.py start <name>, see guides/branches.md')
 elif here:
