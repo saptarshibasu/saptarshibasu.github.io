@@ -105,14 +105,17 @@ The crate folders and the files listed in `source-map.js`, all checked to exist.
 
 ## query-execution.html
 
-- `datafusion/physical-plan/src/joins/asof_join.rs`
 - `datafusion/physical-plan/src/execution_plan.rs`
 - `datafusion/physical-plan/src/filter.rs`
+- `datafusion/physical-plan/src/recursive_query.rs`
+
+## query-execution-joins.html
+
+- `datafusion/physical-plan/src/joins/asof_join.rs`
 - `datafusion/physical-plan/src/aggregates/group_values/mod.rs`
 - `datafusion/physical-plan/src/joins`
 - `datafusion/physical-plan/src/joins/join_hash_map.rs`
 - `datafusion/physical-expr/src/expressions/dynamic_filters`
-- `datafusion/physical-plan/src/recursive_query.rs`
 
 ## functions.html
 
@@ -148,6 +151,9 @@ The crate folders and the files listed in `source-map.js`, all checked to exist.
 - `datafusion/substrait`
 
 ## partitioning.html
+
+The stream of each city in the figure comes from `EXPLAIN ANALYZE VERBOSE`, which prints the rows of each
+partition, with the settings of the saved examples for this page. Its order of lines changes, so it is not saved.
 
 - `datafusion/physical-expr/src/partitioning.rs`
 - `datafusion/physical-optimizer/src/ensure_requirements`

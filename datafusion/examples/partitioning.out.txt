@@ -1,0 +1,54 @@
+# two streams, with batches of 2 rows: round robin, one sum for each stream, hash, final sum
+> SET datafusion.execution.target_partitions = 2;
+> SET datafusion.execution.batch_size = 2;
+> SET datafusion.explain.format = 'indent';
+> CREATE EXTERNAL TABLE orders STORED AS PARQUET LOCATION 'orders.parquet';
+> EXPLAIN SELECT city, sum(amount) AS total FROM orders GROUP BY city;
++---+---+
+| plan_type | plan |
++---+---+
+| logical_plan | Projection: orders.city, sum(orders.amount) AS total |
+| |   Aggregate: groupBy=[[orders.city]], aggr=[[sum(CAST(orders.amount AS Int64))]] |
+| |     TableScan: orders projection=[city, amount] |
+| physical_plan | ProjectionExec: expr=[city@0 as city, sum(orders.amount)@1 as total] |
+| |   AggregateExec: mode=FinalPartitioned, gby=[city@0 as city], aggr=[sum(orders.amount)] |
+| |     RepartitionExec: partitioning=Hash([city@0], 2), input_partitions=2 |
+| |       AggregateExec: mode=Partial, gby=[city@0 as city], aggr=[sum(orders.amount)] |
+| |         RepartitionExec: partitioning=RoundRobinBatch(2), input_partitions=1 |
+| |           DataSourceExec: file_groups={1 group: [[<folder>/orders.parquet]]}, projection=[city, amount], file_type=parquet |
+| | |
++---+---+
+
+# its result
+> CREATE EXTERNAL TABLE orders STORED AS PARQUET LOCATION 'orders.parquet';
+> SELECT city, sum(amount) AS total FROM orders GROUP BY city ORDER BY total DESC;
++---+---+
+| city | total |
++---+---+
+| Berlin | 100 |
+| Paris | 85 |
+| Rome | 40 |
++---+---+
+
+> SET datafusion.execution.target_partitions = 2;
+> SET datafusion.execution.batch_size = 2;
+> SET datafusion.explain.format = 'indent';
+> CREATE EXTERNAL TABLE orders STORED AS PARQUET LOCATION 'orders.parquet';
+> EXPLAIN ANALYZE SELECT city, sum(amount) AS total FROM orders GROUP BY city;
+output_rows=3
+output_batches=2
+AggregateExec: mode=FinalPartitioned
+output_rows=3
+output_batches=2
+RepartitionExec: partitioning=Hash
+output_rows=6
+output_batches=3
+AggregateExec: mode=Partial
+output_rows=6
+output_batches=4
+RepartitionExec: partitioning=RoundRobinBatch
+output_rows=8
+output_batches=4
+DataSourceExec
+output_rows=8
+output_batches=4

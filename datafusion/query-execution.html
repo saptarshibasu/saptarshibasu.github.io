@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Query execution - Apache DataFusion internals</title>
-<meta name="description" content="Query execution in Apache DataFusion: How do operators and threads produce rows?">
+<title>How do rows move through a plan? - Apache DataFusion internals</title>
+<meta name="description" content="How the operators of a DataFusion plan request batches of rows from each other, and why a query can stop early.">
 <link rel="icon" href="../assets/icon.svg">
 <link rel="stylesheet" href="../assets/style.css">
 </head>
@@ -13,132 +13,107 @@
   databases</a></p></noscript>
 <nav aria-label="Topics"><div id="tabs"></div></nav>
 <header>
-  <h1>Query execution</h1>
+  <h1>How do rows move through a plan?</h1>
+  <p class="meta"><span>About 4 minutes</span> <span>You need: <a href="query-journey.html">What
+    happens to one query?</a></span> <a href="#details">Go to the details</a></p>
 </header>
 <main>
-  <h2>Operators request batches</h2>
-  <p>A physical plan is a tree of operators. An operator can give one <b>stream</b> for each of its
-    partitions. A request to a stream causes a request to the operator below it. The answer is a
-    <b>record batch</b>: up to 8,192 rows, in columns. The example is <code>SELECT city FROM orders
-    WHERE amount &gt; 20 LIMIT 2</code>. Its batches have only 3 rows.</p>
-  <div class="card">
-    <div class="row"><button id="pull">Next step</button><button id="again">Start again</button></div>
-    <div class="cells" id="ops"></div>
-    <div id="batch"></div>
-    <p id="pullText"></p>
-    <p class="mute">Source:
-      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/execution_plan.rs">execution_plan.rs</a>, <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/filter.rs">filter.rs</a>. In the real plan the limit is a part of FilterExec.</p>
-  </div>
-  <p>An operator works only after a request. When the query has enough rows, there are no more requests.
-    The engine does not read the rest of the file.</p>
+  <p>The program asks the top operator for rows. Each operator asks the one below it. It gets rows in
+    small groups, and each group is a <b>batch</b>.</p>
 
-  <h2>Operators that need all their input</h2>
-  <div class="card"><table>
+  <pre>SELECT city FROM orders
+WHERE amount &gt; 20 LIMIT 2;</pre>
+  <section class="figure" id="figure" aria-label="Interactive figure: three operators and the eight orders of the file">
+    <ol class="steps">
+      <li><b>The program asks for rows.</b> Before this request, no operator works. Here a batch has three
+        rows.</li>
+      <li><b>Each operator asks the next one.</b> Limit has no rows, so it asks Filter. Filter has no rows, so it asks
+        Scan.</li>
+      <li><b>Scan returns one batch</b>, the orders 1 to 3.</li>
+      <li><b>Filter tests the batch and keeps two rows.</b> It gives them to Limit, which needs two rows. How
+        many more orders does Scan return?</li>
+      <li><b>Scan returns no more orders.</b> Limit gives its two rows to the program and does not ask again.
+        Nobody requests the orders 4 to 8.</li>
+    </ol>
+  </section>
+
+  <h2>Why does it work this way?</h2>
+  <p><b>Less work.</b> An operator works only after a request. If the query has enough rows, the work
+    stops.</p>
+  <p><b>Less memory.</b> Scan, Filter and Limit hold a batch, not the whole table. By default a batch has
+    up to 8,192 rows.</p>
+  <p><b>Fast tests.</b> A batch holds columns. Filter tests the whole <code>amount</code> column of the batch
+    in one call.</p>
+
+  <h2>Which operators must wait?</h2>
+  <p>Some operators need all their input before they can return a row. A sort is one of them: the smallest
+    value can be in the last row.</p>
+  <table>
     <tr><th>Gives rows immediately</th><th>Needs all input first</th></tr>
     <tr><td>scan, filter, projection, limit</td><td>sort, final step of a group by</td></tr>
     <tr><td>hash join, for the probe side</td><td>hash join, for the build side</td></tr>
     <tr><td>window functions, if the input has the correct order and the frame ends at the current row</td>
       <td>window functions whose frame reaches the end of the partition</td></tr>
   </table>
-    <p class="mute">Operators that need all input hold data in memory. <a href="memory.html">Memory and
+
+  <h2>Check yourself</h2>
+  <div class="check" id="check1"><p>Another query is <code>SELECT city FROM orders ORDER BY amount LIMIT
+    2</code>. How many of the eight orders must the sort see?</p></div>
+  <div class="check" id="check2"><p>The figure has <code>LIMIT 2</code>. You change it to <code>LIMIT 3</code>.
+    What does Limit do after the first batch?</p></div>
+
+  <h2 id="details">Details</h2>
+  <p>You do not need these to understand the idea. <button id="openAll">Open all</button></p>
+  <details>
+    <summary>The real plan of the figure, and what the engine measured</summary>
+    <p>In the real plan the limit is a part of the filter operator, <code>FilterExec</code>. The scan operator
+      has the name <code>DataSourceExec</code>. This is a run with one stream and a batch size of 3:</p>
+    <pre>FilterExec: amount &gt; 20, fetch=2     output_rows=2
+  DataSourceExec: orders.parquet      output_rows=3</pre>
+    <p>The program gets a <b>stream</b> from an operator. Each request to the stream gives the next batch. An
+      operator can give one stream for each of its partitions. Source:
+      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/execution_plan.rs">execution_plan.rs</a>, <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/filter.rs">filter.rs</a>.</p>
+  </details>
+  <details>
+    <summary>When the scan reads more than the query needs</summary>
+    <p>With several streams, an operator between the scan and the filter divides the batches. Its task reads
+      batches before the other operators ask for them. With 4 streams, a test of the same query returned all eight orders
+      from the scan. <a href="partitioning.html">The next lesson</a> shows these streams.</p>
+  </details>
+  <details>
+    <summary>Operators that need much memory</summary>
+    <p>Operators that need all input hold data in memory. <a href="memory.html">Memory and
       buffers</a> explains what happens if the data does not fit. A sort with a limit keeps only the
-      best rows that it has read.</p></div>
-
-  <h2>Group by</h2>
-  <p>The table for <code>sum(amount) GROUP BY city</code> has three parts. The hash table holds only
-    group numbers. Keys and sums are simple arrays with one position for each group. Add rows to see the
-    change.</p>
-  <div class="card">
-    <div class="row"><button id="addRow">Add next row</button><button id="clearRows">Start again</button></div>
-    <div id="groups"></div>
-    <p id="groupText"></p>
-    <p class="mute">Source:
-      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/aggregates/group_values/mod.rs">group_values</a>. The real code does one of the three steps for the whole batch, and then the next step.</p>
-  </div>
-  <p>With several partitions the aggregation has two steps. Each partition first groups its own rows
-    (<code>Partial</code>). The engine then sends the small results to partitions by the hash of the
-    group key, and adds them (<code>FinalPartitioned</code>). The first step can be useless. If more
-    than 80% of the first 100,000 rows are new groups, it stops, and sends the rows on without groups.</p>
-
-  <h2 id="joins">Join algorithms</h2>
-  <div class="card"><table>
-    <tr><th>Operator</th><th>How</th></tr>
-    <tr><td>HashJoinExec</td><td>puts one side in a hash table, then searches it for each row of the
-      other side</td></tr>
-    <tr><td>SortMergeJoinExec</td><td>reads two sorted inputs in parallel</td></tr>
-    <tr><td>NestedLoopJoinExec</td><td>tests every pair of rows, in batches</td></tr>
-    <tr><td>CrossJoinExec</td><td>returns every pair</td></tr>
-    <tr><td>SymmetricHashJoinExec</td><td>a hash table for each side, for inputs that never end</td></tr>
-    <tr><td>AsOfJoinExec</td><td>finds the nearest right row for each left row, such as the last price
-      before a sale. Both inputs are in order. The right input is in memory</td></tr>
-    <tr><td>PiecewiseMergeJoinExec</td><td>one comparison such as <code>a.x &lt; b.y</code>, with sorted
-      inputs. It is off by default</td></tr>
-  </table>
-    <p class="mute"><a href="query-planning.html">Planning</a> explains the choice between them. Source:
-      <a href="https://github.com/apache/datafusion/tree/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/joins">joins</a>.</p></div>
-
-  <h2>Inside the hash join</h2>
-  <p>The join reads the complete <b>build side</b> and makes one large batch from it. The table does not
-    store rows. It stores only row numbers. Rows with equal hashes form a chain. Choose a city.</p>
-  <div class="card">
-    <div class="row" id="probes"></div>
-    <div class="two">
-      <div><b>Map</b><div id="jmap"></div></div>
-      <div><b>Build rows and next</b><div id="jrows"></div></div>
-    </div>
-    <p id="jText"></p>
-    <p class="mute">The table stores each number plus 1, so that 0 can mean "end". Source:
-      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/joins/join_hash_map.rs">join_hash_map.rs</a>. For one integer key with a small range, the join uses a simple array and no map.</p>
-  </div>
-  <div class="two">
-    <div class="file main"><b>CollectLeft</b><span>one table for all partitions of the probe side. The
-      planner chooses this mode if a side is under 4 MB. If it does not know the size, the limit is
-      131,072 rows</span></div>
-    <div class="file"><b>Partitioned</b><span>the hash of the join key divides both sides into
-      partitions. Each partition has its own table</span></div>
-  </div>
-
-  <h2 id="dynamic">Dynamic filters</h2>
-  <p>When the build side of a join is complete, the join knows its keys. It sends them to the scan of
-    the other side as a new filter. The scan can then skip data that it has not read. This join has two
-    keys on one side, and a file of 1 million rows on the other side.</p>
-<pre>DataSourceExec: big.parquet, predicate=DynamicFilter
-  [ id &gt;= 250001 AND id &lt;= 250007 AND id IN (250001, 250007) ]</pre>
-  <div class="card"><table class="compact">
-    <tr><th></th><th>Without</th><th>With</th></tr>
-    <tr><td>Row groups read</td><td>10 of 10</td><td>1 of 10</td></tr>
-    <tr><td>Rows out of the scan</td><td>1,000,000</td><td>20,480</td></tr>
-    <tr><td>Bytes read</td><td>5.8 MB</td><td>0.4 MB</td></tr>
-  </table>
-    <p class="mute">Source of the numbers: <code>EXPLAIN ANALYZE</code>. Source:
-      <a href="https://github.com/apache/datafusion/tree/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-expr/src/expressions/dynamic_filters">dynamic_filters</a>.</p></div>
-  <p>A join sends a filter only if it may remove rows of the other side. In <code>big LEFT JOIN
-    two</code> every row of <code>big</code> must stay. There is no filter, and the scan reads all
-    1,000,000 rows.</p>
-  <p>A sort with a limit also sends a filter. For <code>ORDER BY id DESC LIMIT 2</code> the scan of this
-    file starts with the last row group. The sort then sends the filter <code>id &gt; 999999</code>, and
-    the scan skips the other nine row groups.</p>
-
-  <h2 id="recursive">Recursive queries</h2>
-<pre>WITH RECURSIVE r AS (SELECT 1 AS n
+      best rows that it has read.</p>
+  </details>
+  <details>
+    <summary>How a group by and a join work inside</summary>
+    <p><a href="query-execution-joins.html">Group by and joins</a> shows the hash tables of both. It also shows
+      how a join sends a filter to a scan while the query runs.</p>
+  </details>
+  <details>
+    <summary id="recursive">Recursive queries</summary>
+    <pre>WITH RECURSIVE r AS (SELECT 1 AS n
   UNION ALL SELECT n + 1 FROM r WHERE n &lt; 5)
 SELECT sum(n) FROM r;   -- 15</pre>
-  <p><b>RecursiveQueryExec</b> runs the first part one time. Then it repeats the second part. Each round
-    reads the rows of the round before it. The loop ends when a round returns no rows. </p>
-  <p>With <code>UNION</code> a hash table removes rows that an earlier round returned. There is no limit on
-    the number of rounds. Source:
-    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/recursive_query.rs">recursive_query.rs</a>.</p>
-
-  <h2>How to read a profile</h2>
-  <p><code>EXPLAIN ANALYZE</code> runs the query and prints what each operator did.</p>
-<pre>FilterExec: amount &gt; 20
+    <p><b>RecursiveQueryExec</b> runs the first part one time. Then it repeats the second part. Each round
+      reads the rows of the round before it. The loop ends when a round returns no rows.</p>
+    <p>With <code>UNION</code> a hash table removes rows that an earlier round returned. There is no limit on
+      the number of rounds. Source: <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/recursive_query.rs">recursive_query.rs</a>.</p>
+  </details>
+  <details>
+    <summary>How to read a profile</summary>
+    <p><code>EXPLAIN ANALYZE</code> runs the query and prints what each operator did.</p>
+    <pre>FilterExec: amount &gt; 20
   output_rows=5  elapsed_compute=168.70&micro;s  selectivity=62.5% (5/8)</pre>
-  <p>A time is the sum over all partitions, so it can be larger than the time that you waited. Start
-    with the operator that has the largest <code>elapsed_compute</code>. Then check
-    <code>spill_count</code>.</p>
+    <p>A time is the sum over all partitions, so it can be larger than the time that you waited. Start
+      with the operator that has the largest <code>elapsed_compute</code>. Then check
+      <code>spill_count</code>.</p>
+  </details>
 </main>
 <script src="../assets/databases.js"></script>
 <script src="../assets/site.js"></script>
+<script src="../assets/lesson.js"></script>
 <script src="data.js"></script>
 <script src="query-execution.js"></script>
 </body>

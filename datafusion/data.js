@@ -10,6 +10,11 @@ WHERE amount > 20
 GROUP BY city
 ORDER BY total DESC;`;
 
+// One order as a cell. mark is a class of the cell, such as ' on'.
+function orderCell(box, [id, city, amount], mark) {
+  el('div', {className: 'cell' + mark, innerHTML: `<b>${city}</b> ${amount}<small>order ${id}</small>`}, box);
+}
+
 // Draws columns side by side, each as a stack of values. Options: hi(row, col) and dim(row, col).
 function grid(box, names, rows, {hi = () => false, dim = () => false} = {}) {
   box.innerHTML = '';
