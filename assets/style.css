@@ -8,12 +8,13 @@
    Text has a contrast of 4.5 or more in all of them, also white text on --main.
    Each group of topics has one color of the theme for its headings: --tone. --main is the green of the
    theme, on every page: the strip of a figure, the main button and the current item of the menu.
+   --acc is the same green for text, such as a link.
    --fwd and --bwd: the two directions of a relationship. Paper always has the first theme. */
 @font-face{font-family:"IBM Plex Sans";src:url(fonts/ibm-plex-sans.woff2) format("woff2");font-weight:100 700;font-display:swap}
 @font-face{font-family:"IBM Plex Mono";src:url(fonts/ibm-plex-mono.woff2) format("woff2");font-display:swap}
 :root,[data-theme=harbor]{
   --bg:#e9eef2;--side:#f8fafb;--card:#ffffff;--panel:#f2f6f8;--ink:#2f3e4d;--text:#465564;--mute:#586674;--line:#dde4e9;--edge:#8d9ba8;
-  --acc:#2f6390;--accSoft:#e6eff6;--main:#35787a;--hi:#f8e8c0;--hiEdge:#a87c2c;--ok:#35704f;--bad:#9c4a43;--fwd:#735696;--bwd:#35704f;--shadow:#2f3e4d;
+  --acc:#2b6a6b;--accSoft:#e3f0ef;--main:#35787a;--hi:#f8e8c0;--hiEdge:#a87c2c;--ok:#35704f;--bad:#9c4a43;--fwd:#735696;--bwd:#35704f;--shadow:#2f3e4d;
   --t0:#3a668c;--t1:#2b6a6b;--t2:#8a5340;--t3:#6d558d;--f1:#35787a;--f2:#9c604b}
 @media screen{
 [data-theme=meadow]{
@@ -22,11 +23,11 @@
   --t0:#41693f;--t1:#7d5a1e;--t2:#2f6675;--t3:#8c4f5f;--f1:#8b6728;--f2:#38717f}
 [data-theme=clay]{
   --bg:#f4ebe4;--side:#fdfaf7;--card:#ffffff;--panel:#faf4ef;--ink:#47372f;--text:#604f46;--mute:#6d5b52;--line:#ebdfd6;--edge:#b09c8f;
-  --acc:#96482f;--accSoft:#fbeee7;--main:#6b7633;--hi:#d5ebe6;--hiEdge:#3f8579;--ok:#35704f;--bad:#9c4a43;--fwd:#735696;--bwd:#35704f;--shadow:#47372f;
+  --acc:#5a6428;--accSoft:#eff1e4;--main:#6b7633;--hi:#f8e3bd;--hiEdge:#b0782a;--ok:#35704f;--bad:#9c4a43;--fwd:#735696;--bwd:#35704f;--shadow:#47372f;
   --t0:#96482f;--t1:#5a6428;--t2:#7a4b72;--t3:#2d6a68;--f1:#6b7633;--f2:#8a5a81}
 [data-theme=dusk]{
   --bg:#1f1f2b;--side:#252533;--card:#2b2c3b;--panel:#242532;--ink:#dcdcea;--text:#bcbccd;--mute:#a2a3b8;--line:#3a3b4d;--edge:#72748c;
-  --acc:#b7abec;--accSoft:#3a3754;--main:#33777a;--hi:#57452a;--hiEdge:#d0a45c;--ok:#8cc8a8;--bad:#e2a8a2;--fwd:#c3addf;--bwd:#8cc8a8;--shadow:#000000;
+  --acc:#86c3c4;--accSoft:#29434a;--main:#33777a;--hi:#57452a;--hiEdge:#d0a45c;--ok:#8cc8a8;--bad:#e2a8a2;--fwd:#c3addf;--bwd:#8cc8a8;--shadow:#000000;
   --t0:#b7abec;--t1:#86c3c4;--t2:#e0ae97;--t3:#dda6c0;--f1:#33777a;--f2:#9a5c48}
 :root[data-theme=dusk]{color-scheme:dark}}
 :root{
@@ -73,7 +74,7 @@ select:hover{border-color:var(--edge)}
 .sitebar button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:34px;padding:0 10px;font-size:14px;font-weight:400;color:var(--mute);border-color:var(--line)}
 .sitebar button:hover{color:var(--ink);border-color:var(--edge)}
 .sitebar .icon{width:34px;padding:0}
-.sitebar .logo{width:24px;height:24px;fill:var(--acc);stroke:var(--bg);stroke-width:1.5}
+.sitebar .logo{width:24px;height:24px;fill:var(--t0);stroke:var(--bg);stroke-width:1.5}
 .find{min-width:210px;justify-content:flex-start!important}
 kbd{font:12px/1 var(--code);color:var(--mute);border:1px solid var(--line);border-radius:4px;padding:3px 6px;margin-left:auto}
 .toMenu{display:none!important}
