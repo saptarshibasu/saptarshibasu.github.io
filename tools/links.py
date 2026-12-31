@@ -29,7 +29,7 @@ def main(db, pages):
                 continue
             text = file.read_text(encoding='utf-8')
             # a last part without a dot is a folder
-            new = re.sub(r'src:([\w./-]+)', lambda m: f'{blob if "." in m[1].rsplit("/", 1)[-1] else tree}/{m[1]}', text)
+            new = re.sub(r'(?<=["\'`])src:([\w./-]+)', lambda m: f'{blob if "." in m[1].rsplit("/", 1)[-1] else tree}/{m[1]}', text)
             if new != text:
                 file.write_text(new, encoding='utf-8', newline='\n')
             linked += re.findall(re.escape(tree).replace('/tree/', '/(?:blob|tree)/') + r'/([\w./-]+)', new)

@@ -81,7 +81,7 @@ def main(args):
     if not db or not (ROOT / db / 'SOURCES.md').exists() or not (names or check):
         sys.exit(__doc__)
     start, examples = command(db), ROOT / db / 'examples'
-    folder = TEMP / 'database-runs' / db
+    folder = TEMP / 'database-runs' / f'{db}-{os.getpid()}'    # other sessions can run at the same time
     shutil.rmtree(folder, ignore_errors=True)
     folder.mkdir(parents=True)
     setup = examples / 'setup.txt'

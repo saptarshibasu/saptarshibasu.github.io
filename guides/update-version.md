@@ -1,8 +1,8 @@
 # Move a database to a newer version
 
 The Overview shows the commit the pages describe, and every footer shows the version. They come from
-`version`, `source` and `date` in `assets/databases.js`, so one place changes them all. Update by the difference between that
-commit and the new one. Do not write the pages again from the start.
+`version`, `source` and `date` in `assets/databases.js`, so one place changes them all. Update by the
+difference between that commit and the new one. Do not write the pages again from the start.
 
 1. **See what is new:** `python tools/changes.py <id>`. It compares with the newest stable release, or
    with the newest commit if there is no newer release. To choose, add a tag, a full commit or
@@ -14,8 +14,8 @@ commit and the new one. Do not write the pages again from the start.
    and writes the affected pages there under "Still to check". `python tools/status.py` shows that
    list, so the work can stop and go on in another session.
 4. Run `python tools/check.py <id>`. For a file that moved or was deleted, find its new place and
-   correct the link. Commit. Do not push before the list is empty: until then the pages claim a commit
-   they were not checked against.
+   correct the link. Commit. Do not open the pull request before the list is empty: until then the pages
+   claim a commit they were not checked against.
 5. **For each page on the list:**
    - `python tools/changes.py <id> <page.html>` lists its changed files and commits. The subject of a
      commit often shows that it cannot matter, such as a test or a renamed variable.
@@ -30,7 +30,7 @@ commit and the new one. Do not write the pages again from the start.
    prints only the results that changed. Correct the pages that state them, then save the new results
    with `--save`. Numbers, plans and messages can change without a change in the files a page lists.
 8. Read `core-ideas.html` last, against the changed pages. Delete the "Still to check" section, and
-   run both checks on the whole database.
+   run `check.py`, `prose.py` and `layout.py` on the whole database.
 
 A project that prepares releases on a branch of their own has commits there and on the main branch
 with the same content. The tool lists a page only when its files really differ, but its list of

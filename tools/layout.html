@@ -153,7 +153,7 @@ async function clickTabs(path) {
   frame.style.cssText = 'position:absolute;left:0;top:0;width:1280px;height:900px;border:0;visibility:hidden';
   const loads = act => new Promise(done => {
     frame.onload = () => done(true);
-    setTimeout(() => done(false), 5000);
+    setTimeout(() => done(false), 20000);
     act();
   });
   const go = () => loads(() => { frame.src = `../${path}?${Math.random()}`; if (!frame.isConnected) document.body.append(frame); });
@@ -194,7 +194,8 @@ async function shot(path) {
 (async () => {
   if (query.has('shot')) return shot(query.get('shot'));
   const pages = pagesToTest();
-  if (!pages.length) note('no such page');
+  query.getAll('page').filter(f => !pages.some(p => p.endsWith('/' + f))).forEach(f => note(`${f}: no such page, or not written yet`));
+  if (!pages.length) note('no page to test');
   for (const path of pages) for (const width of WIDTHS) {
     $out.textContent = `${path} at ${width}px`;
     try { await test(path, width); } catch (e) { note(`${path}: ${e.message}`); document.querySelectorAll('iframe').forEach(f => f.remove()); }

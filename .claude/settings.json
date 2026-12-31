@@ -5,7 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "cd \"$CLAUDE_PROJECT_DIR\" && python tools/status.py || true",
+            "command": "cd \"$CLAUDE_PROJECT_DIR\" && { if command -v python >/dev/null; then python tools/status.py; else python3 tools/status.py; fi; } || true",
             "timeout": 20
           }
         ]

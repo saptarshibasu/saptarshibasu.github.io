@@ -5,8 +5,9 @@ Usage: python tools/page.py put <id> <page.html> <draft>    write the page from 
        add --shot <folder>                                  also save pictures to look at
 
 A draft is a text file outside the repository: the content of <main>, then, if the page has a script,
-a line "@@script" and the script. The frame of the page, data.js, the src: links, long lines and the
-place of the script (a file of its own above 50 lines) are done here. The page must exist: start it
+a line "@@script" and the script. Without that line the page keeps the script it has. The frame of the
+page, data.js, the src: links, long lines and the place of the script (a file of its own above 50
+lines) are done here. The page must exist: start it
 with tools/new_topic.py. Exit code 1 if something is wrong. Needs Python, git and, for layout, a browser.
 """
 import re
@@ -45,27 +46,26 @@ def put(db, page, draft):
     target = ROOT / db / page
     if not target.exists():
         sys.exit(f'{db}/{page} does not exist: python tools/new_topic.py {db} {page}')
-    main, _, script = Path(draft).read_text(encoding='utf-8').partition('@@script\n')
+    main, new_script, script = Path(draft).read_text(encoding='utf-8').partition('@@script\n')
     main = re.sub(r'^\s*<main>|</main>\s*$', '', main).strip('\n')
     html = target.read_text(encoding='utf-8')
-    data = ROOT / db / 'data.js'
-    tags = ''
-    if data.exists():
-        # names that data.js defines and the page's script uses
-        names = re.findall(r'^(?:const|let|function)\s+(\w+)', data.read_text(encoding='utf-8'), re.M)
-        if any(re.search(rf'\b{n}\b', script) for n in names):
-            tags = '<script src="data.js"></script>\n'
-    own = target.with_suffix('.js')
-    script = script.strip('\n')
-    if script.count('\n') > 50:
-        own.write_text(script + '\n', encoding='utf-8', newline='\n')
-        tags += f'<script src="{own.name}"></script>\n'
-    else:
-        own.unlink(missing_ok=True)
-        if script:
-            tags += f'<script>\n{script}\n</script>\n'
     html = re.sub(r'<main>.*?</main>', lambda m: f'<main>\n{wrap(main)}\n</main>', html, flags=re.S)
-    html = re.sub(r'(<script src="\.\./assets/site\.js"></script>\n).*?</body>', lambda m: m[1] + tags + '</body>', html, flags=re.S)
+    if new_script:
+        tags, script = '', script.strip('\n')
+        data, own = ROOT / db / 'data.js', target.with_suffix('.js')
+        if data.exists():
+            # names that data.js defines and the page's script uses
+            names = re.findall(r'^(?:const|let|function)\s+(\w+)', data.read_text(encoding='utf-8'), re.M)
+            if any(re.search(rf'\b{n}\b', script) for n in names):
+                tags = '<script src="data.js"></script>\n'
+        if script.count('\n') > 50:
+            own.write_text(script + '\n', encoding='utf-8', newline='\n')
+            tags += f'<script src="{own.name}"></script>\n'
+        else:
+            own.unlink(missing_ok=True)
+            if script:
+                tags += f'<script>\n{script}\n</script>\n'
+        html = re.sub(r'(<script src="\.\./assets/site\.js"></script>\n).*?</body>', lambda m: m[1] + tags + '</body>', html, flags=re.S)
     target.write_text(html, encoding='utf-8', newline='\n')
 
 
@@ -74,7 +74,10 @@ def check(db, pages, shot):
         done = subprocess.run([sys.executable, str(ROOT / 'tools' / args[0]), *args[1:]], capture_output=True, cwd=ROOT)
         return done.returncode, (done.stdout + done.stderr).decode('utf-8', 'replace').strip()
     bad = 0
-    tool('links.py', db, *pages)
+    code, text = tool('links.py', db, *pages)
+    if code:
+        bad = 1
+        print(text)
     for page in pages:
         code, text = tool('prose.py', f'{db}/{page}')
         if code:
