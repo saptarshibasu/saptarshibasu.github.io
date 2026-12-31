@@ -10,6 +10,10 @@ if [ -n "$main" ] && [ "$(git branch --show-current)" = "${main#origin/}" ]; the
   echo "Commits go on a branch of their own, not on ${main#origin/}: python tools/branch.py start <name>"
   exit 1
 fi
+if [ -z "$(git branch --show-current)" ] && [ ! -d "$(git rev-parse --git-path rebase-merge)" ]; then
+  echo "This folder has no branch, so the commit could be lost: python tools/branch.py start <name>"
+  exit 1
+fi
 if ! git diff --quiet; then
   echo "Note: some changes are not in this commit, but the checks below read them too."
 fi

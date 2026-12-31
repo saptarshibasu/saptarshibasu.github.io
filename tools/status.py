@@ -48,3 +48,5 @@ if here == main_name():
     print(f'You are on {here}. Before you change a file: python tools/branch.py start <name>, see guides/branches.md')
 elif here:
     print(f'You are on the branch {here}.')
+else:
+    print('This folder has no branch. Before you change a file: python tools/branch.py start <name>, see guides/branches.md')

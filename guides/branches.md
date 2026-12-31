@@ -8,7 +8,8 @@ merges each branch through a pull request.
 Do this before you change the first file. Reading and answering questions need no branch.
 
 1. `python tools/branch.py start <name>`, with a name for the work, for example `fix-tabs`. If the
-   session already has its own folder, the script says so: work there.
+   session already has its own folder, the script says so, and makes the branch there if it has none:
+   work there.
 2. Work only in the folder that it prints. If you have a tool that enters a worktree, use it with this
    path. If not, change to the folder, and use its full path for every file.
 3. The script also lists the other work in progress. If another branch changes the same database or
