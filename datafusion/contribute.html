@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en" data-db="datafusion">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contribute - Apache DataFusion internals</title>
+<meta name="description" content="Contribute in Apache DataFusion: How to build, test and change it.">
+<link rel="icon" href="../assets/icon.svg">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All databases</a></p></noscript>
+<nav aria-label="Topics"><div id="tabs"></div></nav>
+<header>
+  <h1>Contribute</h1>
+</header>
+<main>
+  <h2>Build it</h2>
+  <p>You need Rust and a C compiler. The file <code>rust-toolchain.toml</code> names the Rust version (1.99.1),
+    and <code>rustup</code> installs it when you first build.</p>
+<pre>git clone https://github.com/apache/datafusion
+cd datafusion
+git submodule update --init        # test data
+cargo run -p datafusion-cli        # build and open the SQL prompt</pre>
+
+  <h2>Where to make a change</h2>
+  <p>Choose what you want to do.</p>
+  <div class="card">
+    <div class="list" id="tasks"></div>
+    <div class="file main"><b id="tName"></b><div id="tFiles"></div></div>
+    <p id="tText"></p>
+    <p class="mute"><a href="source-map.html">Source map</a> describes every crate.</p>
+  </div>
+
+  <h2>Run the tests</h2>
+  <p>Test the crate you changed first, then the SQL tests, then the rest.</p>
+<pre>cargo test -p datafusion-optimizer
+cargo test --profile=ci --test sqllogictests
+cargo test -p datafusion
+cargo test -p datafusion-cli</pre>
+  <p>The first build takes long, because there are many crates. Building one crate with <code>-p</code> is much
+    quicker.</p>
+
+  <h2>Write a test in SQL</h2>
+  <p>Most tests are <code>.slt</code> files: a statement and the result it must have. The project prefers them
+    to Rust tests for everything that SQL can show, because they still work after the code is
+    rearranged.</p>
+<pre>statement ok
+CREATE TABLE t(a INT) AS VALUES (1), (NULL), (3);
+
+query II
+SELECT count(*), sum(a) FROM t;
+----
+3 4
+
+statement error Divide by zero
+SELECT 1 / 0;</pre>
+  <p>Each letter after <code>query</code> is a column: <code>I</code> integer, <code>R</code> decimal number,
+    <code>T</code> text, <code>B</code> true or false. Add <code>rowsort</code> if the order may
+    change.</p>
+<pre>cargo test --test sqllogictests -- aggregate              # files whose name has "aggregate"
+cargo test --test sqllogictests -- aggregate --complete   # write the results for you</pre>
+  <p class="mute"><code>--complete</code> accepts whatever comes out, so read the difference before you commit.
+    Source: <a href="https://github.com/apache/datafusion/tree/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/sqllogictest/test_files">test_files</a>,
+    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/sqllogictest/README.md">README</a>.</p>
+
+  <h2>Before the pull request</h2>
+  <div class="card"><table>
+    <tr><th>If you changed</th><th>Run</th></tr>
+    <tr><td>anything</td><td><code>./dev/rust_lint.sh</code>: format, warnings, licence headers</td></tr>
+    <tr><td>a setting</td><td><code>./dev/update_config_docs.sh</code></td></tr>
+    <tr><td>a function</td><td><code>./dev/update_function_docs.sh</code></td></tr>
+    <tr><td>speed</td><td>a benchmark from <code>benchmarks/bench.sh</code>, and show the numbers</td></tr>
+  </table></div>
+  <ul>
+    <li>Open or find an issue first, above all for a larger change.</li>
+    <li>Start the title with <code>fix:</code>, <code>feat:</code>, <code>docs:</code> or
+      <code>chore:</code>. The change log is made from it.</li>
+    <li>Say so if a public interface changes. Other projects build on it.</li>
+    <li>Help from AI is welcome if you have read everything yourself and can explain it. Say which parts you are
+      not sure about. Pull requests that nobody has reviewed may be closed.</li>
+  </ul>
+  <p class="mute">Source: <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/docs/source/contributor-guide/index.md">contributor guide</a>,
+    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/docs/source/contributor-guide/testing.md">testing.md</a>,
+    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/docs/source/contributor-guide/ai-policy.md">ai-policy.md</a>. These rules change; check the
+    current ones.</p>
+</main>
+<script src="../assets/databases.js"></script>
+<script src="../assets/site.js"></script>
+<script>
+/* common changes: [task, files, note] */
+const tasks = [
+  ['Add a SQL function', ['datafusion/functions/src/string/', 'datafusion/functions/src/string/mod.rs', 'datafusion/sqllogictest/test_files/'],
+    'Copy a similar function, change it, and list it in mod.rs. Aggregates are in functions-aggregate, window functions in functions-window.'],
+  ['Add an optimizer rule', ['datafusion/optimizer/src/', 'datafusion/optimizer/src/optimizer.rs', 'datafusion/sqllogictest/test_files/explain.slt'],
+    'Write the rule in its own file, then put it in the list in optimizer.rs. The place in the list matters. explain.slt lists all rules and must be updated.'],
+  ['Fix a wrong result', ['datafusion/sqllogictest/test_files/', 'datafusion/physical-plan/src/', 'datafusion/physical-expr/src/'],
+    'Write a failing .slt test first. EXPLAIN VERBOSE shows after which rule the plan goes wrong. If the plan is right, look at the operator.'],
+  ['Change an operator', ['datafusion/physical-plan/src/', 'datafusion/physical-plan/benches/'],
+    'Test with several partitions, small batches and little memory. Check the speed with a benchmark.'],
+  ['Add a setting', ['datafusion/common/src/config.rs', 'datafusion/sqllogictest/test_files/information_schema.slt', 'docs/source/user-guide/configs.md'],
+    'The text above the field becomes the documentation: run dev/update_config_docs.sh.'],
+  ['Support new SQL', ['datafusion/sql/src/', 'datafusion/expr/src/logical_plan/', 'datafusion/core/src/physical_planner.rs'],
+    'If the text does not parse, the change starts in the separate sqlparser project.']
+];
+choices($('tasks'), tasks.map(t => t[0]), i => {
+  $('tName').textContent = 'Files, in this order';
+  $('tFiles').innerHTML = '';
+  tasks[i][1].forEach(f => el('div', {className: 'tree', textContent: f}, $('tFiles')));
+  $('tText').textContent = tasks[i][2];
+});
+</script>
+</body>
+</html>

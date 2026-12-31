@@ -16,7 +16,9 @@ Do this for every topic before calling it finished, without being asked. Try to 
 6. **Names.** Are the project's own technical names used, and each explained where it first appears?
 7. **Gaps.** Is every question of the topic in `topics.md` answered, with a picture where there is a
    layout or a sequence? Say on the page what does not exist in this database.
-8. **Examples.** Run them, as described in `run-database.md`.
+8. **Examples.** Run them, as described in `run-database.md`. Compile code samples too.
+9. **Failure.** Make a statement fail halfway and look at what is left: files, rows, locks. Do not
+   trust a comment that says it cleans up.
 
 Fix what you find in your own new text.
 

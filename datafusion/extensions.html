@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en" data-db="datafusion">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Extensions - Apache DataFusion internals</title>
+<meta name="description" content="Extensions in Apache DataFusion: What can be added without changing the core?">
+<link rel="icon" href="../assets/icon.svg">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All databases</a></p></noscript>
+<nav aria-label="Topics"><div id="tabs"></div></nav>
+<header>
+  <h1>Extensions</h1>
+</header>
+<main>
+  <h2>Built to be extended</h2>
+  <p>DataFusion is meant to be a part of other systems. Almost every step of a query can be replaced or
+    added to, and the built-in parts use the same interfaces as yours. Choose a step.</p>
+  <div class="card">
+    <div class="row" id="points"></div>
+    <div class="file main"><b id="pName"></b><span id="pText"></span>
+      <div class="tree"><b>You write</b><span id="pWrite"></span></div>
+      <div class="tree"><b>You register it with</b><span id="pReg"></span></div>
+      <div class="tree"><b>For example</b><span id="pEx"></span></div></div>
+    <p class="mute">Source: <a href="https://github.com/apache/datafusion/tree/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/session/src">session</a>,
+      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/expr/src/planner.rs">expr/planner.rs</a>,
+      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/optimizer/src/optimizer.rs">optimizer.rs</a>. Working examples are in
+      <a href="https://github.com/apache/datafusion/tree/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion-examples/examples">datafusion-examples</a>.</p>
+  </div>
+
+  <h2>A new function, complete</h2>
+  <p>This adds a function that puts 19% on an amount. It gets a whole column and returns a whole column.</p>
+<pre>fn with_tax(args: &amp;[ColumnarValue]) -&gt; Result&lt;ColumnarValue&gt; {
+    let arrays = ColumnarValue::values_to_arrays(args)?;
+    let amounts = arrays[0].as_primitive::&lt;Int64Type&gt;();
+    let out: Int64Array =
+        amounts.iter().map(|v| v.map(|v| v * 119 / 100)).collect();
+    Ok(ColumnarValue::Array(Arc::new(out)))
+}
+
+ctx.register_udf(create_udf(
+    "with_tax", vec![DataType::Int64], DataType::Int64,
+    Volatility::Immutable, Arc::new(with_tax)));</pre>
+  <p>Then <code>SELECT with_tax(a) FROM t</code> gives 119 for 100, and NULL for NULL. The column
+    <code>a</code> is <code>INT</code>; the planner adds the cast to <code>BIGINT</code>. For more control,
+    such as several types or a better plan, implement the trait <code>ScalarUDFImpl</code>.</p>
+
+  <h2>A new optimizer rule</h2>
+  <p>A rule gets a plan and returns it changed or unchanged. It runs after the built-in rules, once in each
+    round.</p>
+<pre>impl OptimizerRule for Watch {
+    fn name(&amp;self) -&gt; &amp;str { "watch" }
+    fn rewrite(&amp;self, plan: LogicalPlan, _: &amp;dyn OptimizerConfig)
+        -&gt; Result&lt;Transformed&lt;LogicalPlan&gt;&gt; {
+        println!("rule saw: {}", plan.display());
+        Ok(Transformed::no(plan))
+    }
+}
+ctx.add_optimizer_rule(Arc::new(Watch));</pre>
+  <p>As written, the rule is called with the whole plan. Add <code>fn apply_order</code> and return
+    <code>TopDown</code> or <code>BottomUp</code>, and the optimizer walks the tree and calls it for each
+    node.</p>
+  <p class="mute">Both pieces of code were compiled and run with the version shown at the end of this
+    page.</p>
+
+  <h2>A new kind of operator</h2>
+  <p>To add a step that SQL does not have, you need three pieces that fit together.</p>
+  <div class="card"><div class="stages"><span class="box">logical node<br><small
+    class="mute">UserDefinedLogicalNode</small></span><span class="mute">&rarr;</span><span
+    class="box">translation<br><small class="mute">ExtensionPlanner</small></span><span
+    class="mute">&rarr;</span><span class="box">physical operator<br><small
+    class="mute">ExecutionPlan</small></span></div>
+    <p>Usually an optimizer rule puts the logical node into the plan, for example when it finds a sort with a
+      limit that your operator can do faster.</p></div>
+
+  <h2>How an extension gets in</h2>
+  <div class="card"><table>
+    <tr><th>Way</th><th>How</th></tr>
+    <tr><td>Compiled in</td><td>the usual way. Your program links DataFusion and the extension, and registers
+      it at the start</td></tr>
+    <tr><td><code>CREATE FUNCTION</code></td><td>parsed, but fails unless the program supplies a
+      <code>FunctionFactory</code> that knows what to do with the text</td></tr>
+    <tr><td>FFI</td><td>a table, function or catalog from a library that was compiled separately, also with
+      another DataFusion version. Python packages work together this way</td></tr>
+  </table>
+    <p class="mute">Source: <a href="https://github.com/apache/datafusion/tree/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/ffi">ffi</a>. Rust has no fixed binary layout for its own
+      interfaces, so this crate translates each to C functions and back.</p></div>
+  <p>There is no <code>LOAD</code> command, no list of extensions to download and no signature check. An
+    extension is code inside your process with all its rights. Trust it as you trust any library.</p>
+
+  <h2>Plans as data</h2>
+  <p>A plan can be written to bytes and read elsewhere, to run on another machine. The crate
+    <code>datafusion-proto</code> keeps every detail but needs the same version on both sides. The crate
+    <code>datafusion-substrait</code> uses Substrait, a common format that other engines read too. For your
+    own nodes you supply the translation.</p>
+  <p class="mute">Source: <a href="https://github.com/apache/datafusion/tree/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/proto">proto</a>,
+    <a href="https://github.com/apache/datafusion/tree/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/substrait">substrait</a>.</p>
+</main>
+<script src="../assets/databases.js"></script>
+<script src="../assets/site.js"></script>
+<script>
+/* extension points in the order of a query: [button, title, text, write, register, example] */
+const points = [
+  ['Syntax', 'New syntax and operators', 'Gives meaning to operators, types or FROM clauses that the parser accepts but the planner does not know.',
+    'ExprPlanner, TypePlanner or RelationPlanner', 'register_expr_planner, register_relation_planner', 'an arrow operator that reads a field of a JSON text'],
+  ['Catalog', 'Your own catalog', 'Tells which tables exist, for example by asking a remote service.',
+    'CatalogProvider, SchemaProvider', 'register_catalog', 'a catalog that is shared between programs'],
+  ['Table', 'Your own data source', 'Returns a scan operator for chosen columns, filters and limit.',
+    'TableProvider', 'register_table', 'a table over a web service or your own storage engine'],
+  ['File format', 'Your own file format', 'Lets CREATE EXTERNAL TABLE and COPY use a new format.',
+    'FileFormat, FileFormatFactory', 'register_file_format', 'a tab-separated format'],
+  ['Function', 'Your own function', 'Scalar, aggregate, window or table function.',
+    'ScalarUDFImpl, AggregateUDFImpl, WindowUDFImpl or TableFunctionImpl', 'register_udf, register_udaf, register_udwf, register_udtf', 'a distance between two points'],
+  ['Logical rule', 'A rewrite of the logical plan', 'Sees the logical plan, whole or node by node, and may change it.',
+    'OptimizerRule or AnalyzerRule', 'add_optimizer_rule, add_analyzer_rule', 'adding a filter so that each customer sees only their own rows'],
+  ['Physical rule', 'A rewrite of the physical plan', 'Sees the chosen algorithms and partitions.',
+    'PhysicalOptimizerRule', 'SessionStateBuilder', 'cutting a plan into parts that run on several machines'],
+  ['Resources', 'Memory, disk and stores', 'Decides about memory limits, temporary files and where files come from.',
+    'MemoryPool, ObjectStore', 'RuntimeEnvBuilder, register_object_store', 'one memory limit for the whole application']
+];
+choices($('points'), points.map(p => p[0]), i => {
+  const [, name, text, write, reg, ex] = points[i];
+  $('pName').textContent = name;
+  $('pText').textContent = text;
+  $('pWrite').textContent = write;
+  $('pReg').textContent = reg;
+  $('pEx').textContent = ex;
+});
+</script>
+</body>
+</html>

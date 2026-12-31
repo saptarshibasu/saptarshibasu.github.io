@@ -46,7 +46,10 @@ line = re.search(rf'^- `{re.escape(topic)}`: (.*)\n', sources, re.M)
 start = line[1] if line else 'no starting point recorded'
 if line:
     sources = sources.replace(line[0], '')
-section = f'## {topic}\n\nCHANGE-ME: list the files used, one per line. Suggested start: {start}\n\n'
+todo = f'CHANGE-ME: list the files used, one per line. Suggested start: {start}'
+if topic == 'core-ideas.html':
+    todo = 'A summary: see the pages it links to.'
+section = f'## {topic}\n\n{todo}\n\n'
 at = sources.find('## Not written yet')
 if at < 0:
     sources = sources.rstrip() + '\n\n' + section.rstrip() + '\n'

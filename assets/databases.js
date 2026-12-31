@@ -94,12 +94,13 @@ const DATABASES = [
     summary: 'Extensible SQL and DataFrame query engine written in Rust, using Apache Arrow as its in-memory format.',
     version: '56.1.0',
     source: 'https://github.com/apache/datafusion/tree/f473f56dcbd4247c8c1ce38c42f674e1d58a5496',
+    parts: {
+      'data-sources.html': [
+        ['data-sources.html', 'Tables and files'],
+        ['data-sources-parquet.html', 'Parquet']
+      ]
+    },
     pages: pagesFor({
-      planned: [
-        'core-ideas.html',
-        'data-sources.html',
-        'extensions.html', 'partitioning.html', 'contribute.html'
-      ],
       omit: ['storage.html', 'indexes.html', 'transactions.html', 'recovery.html', 'replication.html',
         'distributed-queries.html']
     })

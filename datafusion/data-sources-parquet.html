@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en" data-db="datafusion">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Parquet - Apache DataFusion internals</title>
+<meta name="description" content="Data sources and formats in Apache DataFusion: Which outside files and systems can it read?">
+<link rel="icon" href="../assets/icon.svg">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All databases</a></p></noscript>
+<nav aria-label="Topics"><div id="tabs"></div></nav>
+<header>
+  <h1>Parquet</h1>
+</header>
+<main>
+  <h2>Inside a Parquet file</h2>
+  <p>Parquet is the format DataFusion reads best. This is the real file of the example table: 1,154 bytes for
+    8 rows. Choose a part.</p>
+  <div class="card">
+    <div class="list" id="bytes"></div>
+    <p id="byteText"></p>
+    <p class="mute">Offsets from <code>SELECT * FROM parquet_metadata('orders.parquet')</code> in
+      <code>datafusion-cli</code>. In such a small file the footer is most of the bytes.</p>
+  </div>
+  <p>A larger file has many <b>row groups</b>, one after another. Each holds up to 1,048,576 rows and all of
+    their columns. A column inside a row group is a <b>column chunk</b>, and it is cut into
+    <b>pages</b>.</p>
+  <div class="card">
+    <div class="file main"><b>big.parquet</b><span>1 million rows, 10 row groups</span>
+      <div class="tree"><b>row group 0</b><span>rows 1 to 100,000</span>
+        <div class="parts"><span class="box">id: 5 pages</span><span class="box">v: 5 pages</span><span
+          class="box">k: 5 pages</span></div></div>
+      <div class="tree"><b>row group 1</b><span>rows 100,001 to 200,000</span></div>
+      <div class="tree"><b>&hellip;</b></div>
+      <div class="tree"><b>page index, bloom filters</b><span>optional</span></div>
+      <div class="tree"><b>footer</b><span>where everything is, with minimum and maximum of each column
+        chunk</span></div>
+    </div>
+  </div>
+
+  <h2>Skipping data</h2>
+  <p>There are no indexes. The reader uses what the file says about itself, from coarse to fine, and reads
+    only what may hold a match. These numbers were measured on <code>big.parquet</code>, a file of
+    8.8 MB.</p>
+  <div class="card">
+    <div class="row" id="preds"></div>
+    <div id="funnel"></div>
+    <p id="predText"></p>
+    <p class="mute">From <code>EXPLAIN ANALYZE</code>. The file was written with small row groups and bloom
+      filters to show each step. Bloom filters are off by default when writing.</p>
+  </div>
+  <p>The test itself is the filter, rewritten for statistics. For <code>amount &gt; 20</code> it is:</p>
+<pre>amount_null_count != row_count AND amount_max &gt; 20</pre>
+  <p>If this is false, no row can match, and the part is skipped. If it is true, there may be a match. So
+    skipping works well only if similar values lie close together: sort the data by the column you filter
+    on.</p>
+  <p class="mute">Source: <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/pruning/src/pruning_predicate.rs">pruning_predicate.rs</a>.</p>
+
+  <h2>Opening one file</h2>
+  <div class="card"><div class="stages"><span class="box">file statistics</span><span
+    class="mute">&rarr;</span><span class="box">read footer</span><span class="mute">&rarr;</span><span
+    class="box">row group statistics</span><span class="mute">&rarr;</span><span class="box">page
+    index</span><span class="mute">&rarr;</span><span class="box">bloom filters</span><span
+    class="mute">&rarr;</span><span class="box hi">read pages</span></div>
+    <p>The last 512 KB of the file are fetched first, because the footer is at the end and its size is not
+      known yet. The footer is then kept in a <a href="memory.html">cache</a>. A
+      <a href="query-execution.html">dynamic filter</a> is checked again before each further row group, so
+      it can stop the scan early.</p>
+    <p class="mute">Source: <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/datasource-parquet/src/opener/mod.rs">opener/mod.rs</a>,
+      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/datasource-parquet/src/row_group_filter.rs">row_group_filter.rs</a>,
+      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/datasource-parquet/src/page_filter.rs">page_filter.rs</a>.</p></div>
+
+  <h2>Filtering while decoding</h2>
+  <p>With <code>datafusion.execution.parquet.pushdown_filters = true</code> the reader first decodes only the
+    columns of the filter, and then the other columns only for the rows that pass. This saves much when few
+    rows pass and the other columns are wide. It is off by default, because for other queries it can be
+    slower.</p>
+</main>
+<script src="../assets/databases.js"></script>
+<script src="../assets/site.js"></script>
+<script src="data.js"></script>
+<script>
+/* byte map of orders.parquet */
+const bytes = [
+  ['0 to 3: PAR1', 'Four letters that mark the file type.'],
+  ['4 to 95: column order_id', 'A dictionary page at 4 with the different values, and a data page at 59 with 8 references into the dictionary. Both compressed with zstd.'],
+  ['96 to 181: column city', 'Dictionary at 96: Berlin, Paris, Rome. Data page at 146: 0 1 0 2 1 2 0 1, packed into 2 bits each before compression.'],
+  ['182 to 273: column amount', 'Dictionary at 182, data page at 237.'],
+  ['274 to 391: page index', 'For each page its place, minimum, maximum and number of NULLs. Here every column has one page.'],
+  ['392 to 1145: footer', 'Column names and types, the Arrow schema, and for each column chunk its place, size, encoding, minimum and maximum.'],
+  ['1146 to 1153: footer size, PAR1', 'A reader starts here. The size, 754, says where the footer begins.']
+];
+choices($('bytes'), bytes.map(b => b[0]), i => { $('byteText').textContent = bytes[i][1]; });
+
+/* measured skipping: [filter, steps [label, read, of], bytes read, text] */
+const preds = [
+  ['id BETWEEN 250001 AND 250010', [['Files', 1, 1], ['Row groups, by statistics', 1, 10], ['Pages, by page index', 1, 5]], '293 KB read',
+    'id grows through the file, so statistics are very precise: one page out of 50 remains, 20,480 rows. FilterExec then finds the 10 rows.'],
+  ["k = 'k7919'", [['Files', 1, 1], ['Row groups, by statistics', 10, 10], ['Row groups, by bloom filter', 1, 10], ['Pages, by page index', 5, 5]], '1,910 KB read',
+    'k is in random order, so every row group could hold the value. The bloom filter answers "certainly not here" for 9 of them.'],
+  ['v = 5000', [['Files', 0, 1]], 'nothing read',
+    'v goes from 0 to 999. The statistics of the whole file already exclude the value.']
+];
+choices($('preds'), preds.map(p => p[0]), i => {
+  $('funnel').innerHTML = '';
+  preds[i][1].forEach(([label, read, of]) => {
+    el('p', {textContent: `${label}: ${read} of ${of}`}, $('funnel'));
+    const row = el('div', {className: 'cells'}, $('funnel'));
+    for (let n = 0; n < of; n++) el('div', {className: 'cell' + (n < read ? ' hi' : ' dim'), textContent: n < read ? 'read' : 'skip'}, row);
+  });
+  $('predText').textContent = `${preds[i][2]}. ${preds[i][3]}`;
+});
+</script>
+</body>
+</html>

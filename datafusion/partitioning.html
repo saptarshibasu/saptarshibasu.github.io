@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en" data-db="datafusion">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Partitioning - Apache DataFusion internals</title>
+<meta name="description" content="Partitioning in Apache DataFusion: How is data split, and how is the right part found?">
+<link rel="icon" href="../assets/icon.svg">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All databases</a></p></noscript>
+<nav aria-label="Topics"><div id="tabs"></div></nav>
+<header>
+  <h1>Partitioning</h1>
+</header>
+<main>
+  <h2>Two meanings</h2>
+  <div class="two">
+    <div class="file main"><b>Partitions of a query</b><span>streams that run at the same time. They exist only
+      while the query runs</span></div>
+    <div class="file"><b>Partitions of a table</b><span>folders on disk, named after a column value. A query
+      can skip whole folders</span></div>
+  </div>
+  <p>DataFusion runs in one process, so nothing here moves data between machines. Other projects use these
+    pieces to do that.</p>
+
+  <h2>Splitting rows between streams</h2>
+  <p>A plan says for each operator how its rows are divided. Choose a way for the 8 orders and 4 streams.</p>
+  <div class="card">
+    <div class="row" id="ways"></div>
+    <div id="lanes"></div>
+    <p id="wayText"></p>
+    <p class="mute">Batches of 2 rows here. The stream for each city is an example; the real one comes from the
+      hash. Source: <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-expr/src/partitioning.rs">partitioning.rs</a>.</p>
+  </div>
+  <p>The optimizer rule <b>EnsureRequirements</b> looks at what each operator needs. A final group by needs all
+    rows of a key in one stream. If the input does not already have that, the rule puts in a
+    <code>RepartitionExec</code>, which then divides rows by hash.</p>
+  <p class="mute">Source: <a href="https://github.com/apache/datafusion/tree/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-optimizer/src/ensure_requirements">ensure_requirements</a>.
+    The hash starts from a fixed number, so equal values go to the same stream on both sides of a
+    join.</p>
+
+  <h2>Inside a repartition</h2>
+  <div class="card">
+    <div class="two">
+      <div><b>3 inputs</b>
+        <div class="parts"><span class="box">input 1</span><span class="box">input 2</span><span
+          class="box">input 3</span></div></div>
+      <div><b>2 queues</b>
+        <div class="parts"><span class="box hi">to output 1</span><span class="box hi">to output 2</span></div>
+      </div>
+    </div>
+    <p>Each input has a task that reads batches, works out the hash of each row, and puts smaller batches in the
+      queues. All queues share one <b>gate</b>. It closes when every queue has something waiting, and opens
+      when one is empty. So memory stays small, and yet a slow output can never block the others for
+      ever.</p>
+    <p class="mute">Source: <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/repartition/mod.rs">repartition/mod.rs</a>,
+      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/repartition/distributor_channels.rs">distributor_channels.rs</a>.
+      If memory runs out, waiting batches go to disk.</p>
+  </div>
+  <p>If one value is very common, its stream gets most of the rows and the others wait. DataFusion does not
+    split such a value up.</p>
+
+  <h2>Folders as partitions</h2>
+  <p>A table can be a tree of folders with names such as <code>year=2024</code>. The value is in the name, not
+    in the file. This layout is known as Hive partitioning. Choose a filter.</p>
+  <div class="card">
+    <div class="row" id="filters"></div>
+    <div class="file main"><b>y/</b><span>one file in each folder</span><div id="folders"></div></div>
+    <p id="folderText"></p>
+    <p class="mute">Source: <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/catalog-listing/src/helpers.rs">helpers.rs</a>.</p>
+  </div>
+<pre>CREATE EXTERNAL TABLE y (order_id INT, city VARCHAR, amount INT, year INT, month INT)
+STORED AS PARQUET PARTITIONED BY (year, month) LOCATION 'y/';</pre>
+  <ul>
+    <li>Without a column list, the folder names are found automatically, and the values are text. Then write
+      <code>month = '02'</code>. With <code>month INT</code> as above, <code>month = 2</code> works.</li>
+    <li>NULL is stored as <code>__HIVE_DEFAULT_PARTITION__</code>.</li>
+    <li>If the filter fixes the first folder names, only those folders are listed at all.</li>
+  </ul>
+
+  <h2>Adding and removing parts</h2>
+  <p>An <code>INSERT</code> writes each row to the folder of its value and makes new folders as needed. To remove
+    a part, delete its folder yourself. There is no command to add, move or balance parts. If another program
+    changes the folders, the <a href="memory.html">list of files</a> in memory may be out of date.</p>
+</main>
+<script src="../assets/databases.js"></script>
+<script src="../assets/site.js"></script>
+<script src="data.js"></script>
+<script>
+/* rows to streams */
+const place = {Berlin: 1, Paris: 3, Rome: 0};
+const ways = [
+  ['Round robin', i => Math.floor(i / 2) % 4, 'RoundRobinBatch(4): whole batches in turn. Cheap, because no row is copied. Used to give more streams to the steps above, when a file is read by one.'],
+  ['Hash', i => place[orders[i][1]], 'Hash([city], 4): the hash of the city decides. All rows of one city are together, so each stream can finish its groups alone. One stream is empty here: there are only 3 cities.'],
+  ['Range', i => Math.floor(i / 2), 'Range on order_id: each stream has the values between two limits. The engine uses this only if the source says its data is divided that way.'],
+  ['One', () => 0, 'Everything in one stream. Needed for the last step, for example to return one sorted result.']
+];
+choices($('ways'), ways.map(w => w[0]), i => {
+  $('lanes').innerHTML = '';
+  for (let p = 0; p < (i === 3 ? 1 : 4); p++) {
+    const lane = el('div', {className: 'lane'}, $('lanes'));
+    el('b', {textContent: `Stream ${p}`}, lane);
+    const row = el('div', {className: 'row'}, lane);
+    const mine = orders.filter((r, n) => ways[i][1](n) === p);
+    mine.forEach(r => el('span', {className: 'box', textContent: `${r[0]} ${r[1]}`}, row));
+    if (!mine.length) el('span', {className: 'mute', textContent: 'empty'}, row);
+  }
+  $('wayText').textContent = ways[i][2];
+});
+
+/* folder pruning */
+const folders = [['2024', '01'], ['2024', '02'], ['2025', '01']];
+const filters = [
+  ['no filter', () => true, 'All three files are read.'],
+  ["year = '2024' AND month = '02'", ([y, m]) => y === '2024' && m === '02', 'One file remains. The filter is fully answered by the folder names, so the plan has no FilterExec.'],
+  ["month = '01'", ([, m]) => m === '01', 'The first folder name is not fixed, so all folders are listed, and then two files are kept.'],
+  ['amount > 20', () => true, 'amount is not in a folder name. All files are opened, and Parquet statistics decide what to skip.']
+];
+choices($('filters'), filters.map(f => f[0]), i => {
+  $('folders').innerHTML = '';
+  folders.forEach(f => {
+    const t = el('div', {className: 'tree'}, $('folders')), on = filters[i][1](f);
+    el('span', {className: 'box' + (on ? ' hi' : ''), textContent: `year=${f[0]}/month=${f[1]}/`}, t);
+    el('span', {className: 'mute', textContent: on ? ' read' : ' skipped'}, t);
+  });
+  $('folderText').textContent = filters[i][2];
+});
+</script>
+</body>
+</html>

@@ -102,12 +102,29 @@ async function test(path, width) {
     spills.done = true;
     note(`${path}: "${e.textContent.trim().slice(0, 40)}" does not fit its box at ${width}px ${when}`);
   };
+  // a bold label and the text after it with no space between them, or a lane label broken inside a word
+  const stuck = when => {
+    const label = [...main.querySelectorAll('b')].find(e => {
+      const n = e.nextSibling, here = e.getClientRects();
+      if (!here.length) return false;
+      if (n && n.nodeType === 1 && n.textContent.trim() && !/\s$/.test(e.textContent)) {
+        const next = n.getClientRects()[0], end = here[here.length - 1];
+        if (next && Math.abs(next.top - end.top) < 5 && next.left - end.right >= -1 && next.left - end.right < 2) return true;
+      }
+      return e.parentElement.className === 'lane' && !/\s/.test(e.textContent.trim()) &&
+        e.getBoundingClientRect().height > 1.9 * parseFloat(w.getComputedStyle(e).lineHeight);
+    });
+    if (!label || stuck.done) return;
+    stuck.done = true;
+    note(`${path}: label "${label.textContent.trim().slice(0, 40)}" is broken or touches the next text at ${width}px ${when}`);
+  };
   // elements that a script should fill: empty all the time means nothing fills them
   const empty = new Set([...main.querySelectorAll('[id]')].filter(e => !/^(INPUT|SELECT|TEXTAREA|CANVAS)$/.test(e.tagName)));
   const look = when => {
     empty.forEach(e => { if (e.childElementCount || e.textContent.trim()) empty.delete(e); });
     wide(when);
     spills(when);
+    stuck(when);
   };
   look('at the start');
   for (const b of [...main.querySelectorAll('button')]) {

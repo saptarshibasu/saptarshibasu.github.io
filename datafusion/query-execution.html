@@ -95,16 +95,22 @@
       each partition</span></div>
   </div>
 
-  <h2>Filters that appear while the query runs</h2>
-  <p>When the build side is complete, the join knows its smallest and largest key, and often all keys. It
-    sends this to the scan of the other side as a <b>dynamic filter</b>. The scan can then skip files and
-    row groups it has not read yet. A sort with a limit does the same: once it has 10 rows, only better ones
-    matter.</p>
-<pre>HashJoinExec: mode=CollectLeft, on=[(name, city)]
-  DataSourceExec: cities
-  DataSourceExec: orders.parquet, predicate=DynamicFilter [ empty ]</pre>
-  <p class="mute">"empty" because EXPLAIN does not run the build side. Source:
-    <a href="https://github.com/apache/datafusion/tree/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-expr/src/expressions/dynamic_filters">dynamic_filters</a>.</p>
+  <h2 id="dynamic">Dynamic filters</h2>
+  <p>When the build side of a join is complete, its keys are known. The join sends them to the scan of the
+    other side as a new filter. The scan can then skip what it has not read yet. This join has two keys on one
+    side and a file of 1 million rows on the other.</p>
+<pre>DataSourceExec: big.parquet, predicate=DynamicFilter
+  [ id &gt;= 250001 AND id &lt;= 250007 AND id IN (250001, 250007) ]</pre>
+  <div class="card"><table class="compact">
+    <tr><th></th><th>Without</th><th>With</th></tr>
+    <tr><td>Row groups read</td><td>10 of 10</td><td>1 of 10</td></tr>
+    <tr><td>Rows out of the scan</td><td>1,000,000</td><td>20,480</td></tr>
+    <tr><td>Bytes read</td><td>5.8 MB</td><td>0.4 MB</td></tr>
+  </table>
+    <p class="mute">Measured with <code>EXPLAIN ANALYZE</code>. Source:
+      <a href="https://github.com/apache/datafusion/tree/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-expr/src/expressions/dynamic_filters">dynamic_filters</a>.</p></div>
+  <p>A sort with a limit does the same. <code>ORDER BY id DESC LIMIT 2</code> on this file starts with the last
+    row group, sets the filter to <code>id &gt; 999999</code>, and skips the other nine.</p>
 
   <h2>Reading a profile</h2>
   <p><code>EXPLAIN ANALYZE</code> runs the query and prints what each operator did.</p>

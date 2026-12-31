@@ -115,12 +115,47 @@ The crate folders and the files listed in `source-map.js`, all checked to exist.
 - `datafusion/expr-common/src/groups_accumulator.rs`
 - `datafusion/functions-aggregate/src/average.rs`
 
-## Not written yet: where to start
+## data-sources.html
 
-Found by name with the scout script in tools/, so check them. "Nothing found" may mean the topic does not apply.
+- `datafusion/session/src/table.rs`
+- `datafusion/catalog-listing/src/table.rs`
+- `datafusion/catalog/src/streaming.rs`
+- `datafusion/expr/src/table_source.rs`
+- `datafusion/datasource/src/file_groups.rs`
 
-- `core-ideas.html`: nothing found by name
-- `data-sources.html`: `datafusion/core/src/datasource/file_format/csv.rs`, `datafusion/core/src/datasource/physical_plan/csv.rs`, `datafusion/datasource-parquet/src/reader.rs`, `datafusion/core/src/datasource/physical_plan/parquet.rs`, `datafusion/datasource/src/file_scan_config/mod.rs`, `datafusion/core/src/datasource/file_format/parquet.rs`, `datafusion/execution/src/object_store.rs`, `datafusion/core/src/dataframe/parquet.rs`
-- `extensions.html`: `datafusion/expr/src/logical_plan/extension.rs`, `datafusion/common/src/extensions.rs`, `datafusion/substrait/src/extensions.rs`, `datafusion/ffi/src/proto/logical_extension_codec.rs`, `datafusion/ffi/src/proto/physical_extension_codec.rs`, `datafusion/common/src/types/extension.rs`, `datafusion/ffi/src/config/extension_options.rs`, `datafusion/sql/src/unparser/extension_unparser.rs`
-- `partitioning.html`: `datafusion/physical-plan/src/repartition/range.rs`, `datafusion/functions-nested/src/range.rs`, `datafusion/physical-plan/src/coalesce_partitions.rs`, `datafusion/physical-plan/src/joins/key_range_bitmap.rs`, `datafusion/ffi/src/udwf/partition_evaluator.rs`, `datafusion/expr/src/partition_evaluator.rs`, `datafusion/functions-window-common/src/partition.rs`, `datafusion/ffi/src/udwf/range.rs`
-- `contribute.html`: `CONTRIBUTING.md`, `.github/workflows/dependencies.yml`, `.github/workflows/fork_ci_status.yml`
+## data-sources-parquet.html
+
+- `datafusion/pruning/src/pruning_predicate.rs`
+- `datafusion/datasource-parquet/src/opener/mod.rs`
+- `datafusion/datasource-parquet/src/row_group_filter.rs`
+- `datafusion/datasource-parquet/src/page_filter.rs`
+
+## extensions.html
+
+- `datafusion/session/src`
+- `datafusion/expr/src/planner.rs`
+- `datafusion/optimizer/src/optimizer.rs`
+- `datafusion-examples/examples`
+- `datafusion/ffi`
+- `datafusion/proto`
+- `datafusion/substrait`
+
+## partitioning.html
+
+- `datafusion/physical-expr/src/partitioning.rs`
+- `datafusion/physical-optimizer/src/ensure_requirements`
+- `datafusion/physical-plan/src/repartition/mod.rs`
+- `datafusion/physical-plan/src/repartition/distributor_channels.rs`
+- `datafusion/catalog-listing/src/helpers.rs`
+
+## contribute.html
+
+- `datafusion/sqllogictest/test_files`
+- `datafusion/sqllogictest/README.md`
+- `docs/source/contributor-guide/index.md`
+- `docs/source/contributor-guide/testing.md`
+- `docs/source/contributor-guide/ai-policy.md`
+
+## core-ideas.html
+
+A summary: see the pages it links to.

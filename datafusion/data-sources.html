@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en" data-db="datafusion">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Data sources and formats - Apache DataFusion internals</title>
+<meta name="description" content="Data sources and formats in Apache DataFusion: Which outside files and systems can it read?">
+<link rel="icon" href="../assets/icon.svg">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All databases</a></p></noscript>
+<nav aria-label="Topics"><div id="tabs"></div></nav>
+<header>
+  <h1>Data sources and formats</h1>
+</header>
+<main>
+  <h2>Everything is a TableProvider</h2>
+  <p>The engine does not know what a file is. It asks an object with the interface <b>TableProvider</b> two
+    questions: which columns do you have, and how do I scan you? Files, memory and streams all answer
+    them.</p>
+  <div class="card"><table>
+    <tr><th>Provider</th><th>Reads</th></tr>
+    <tr><td><b>ListingTable</b></td><td>files in one folder, or a single file</td></tr>
+    <tr><td><b>MemTable</b></td><td>record batches in memory</td></tr>
+    <tr><td><b>StreamingTable</b></td><td>streams supplied by the program, which may never end</td></tr>
+    <tr><td><b>ViewTable</b></td><td>a stored plan</td></tr>
+    <tr><td>your own</td><td>anything; see <a href="extensions.html">Extensions</a></td></tr>
+  </table>
+    <p class="mute">Source: <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/session/src/table.rs">table.rs</a>,
+      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/catalog-listing/src/table.rs">catalog-listing/table.rs</a>,
+      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/catalog/src/streaming.rs">streaming.rs</a>.</p></div>
+
+  <h2>File formats and places</h2>
+  <div class="card"><table class="matrix">
+    <tr><th>Format</th><th>Read</th><th>Write</th><th>Skips data</th></tr>
+    <tr><td>Parquet</td><td>yes</td><td>yes</td><td>yes</td></tr>
+    <tr><td>CSV</td><td>yes</td><td>yes</td><td>no</td></tr>
+    <tr><td>JSON, one object per line</td><td>yes</td><td>yes</td><td>no</td></tr>
+    <tr><td>Arrow IPC</td><td>yes</td><td>yes</td><td>columns only</td></tr>
+    <tr><td>Avro</td><td>yes</td><td>yes</td><td>no</td></tr>
+  </table>
+    <p class="mute">A library user can leave formats out of the build. Avro is off there unless you ask for
+      it.</p></div>
+  <p>Files are read through <b>object_store</b>, a Rust library with one interface for local disks and cloud
+    stores. The first part of an address chooses the store: <code>s3://</code>, <code>gs://</code>,
+    <code>https://</code>, or none for the local disk. <code>datafusion-cli</code> sets these up itself; a
+    program must register each remote store with its session.</p>
+
+  <h2>What is pushed into the scan</h2>
+  <p>The scan call carries three hints, so that the source can do less work.</p>
+<pre>scan(projection = [city, amount], filters = [amount &gt; 20], limit = None)</pre>
+  <p>For each filter the source says how much it can promise. Choose an answer.</p>
+  <div class="card">
+    <div class="row" id="answers"></div>
+    <pre id="ansPlan"></pre>
+    <p id="ansText"></p>
+    <p class="mute">Source: <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/expr/src/table_source.rs">table_source.rs</a>.</p>
+  </div>
+
+  <h2>Splitting files between partitions</h2>
+  <p>A scan has <code>target_partitions</code> partitions, and each reads a list of file pieces. When the
+    files are 1 MB or more in total, they are cut by <b>byte range</b>, wherever that falls. Move the
+    slider for one file of 8 MB.</p>
+  <div class="card">
+    <label>Partitions: <input type="range" id="split" min="1" max="6" value="4"></label>
+    <div id="ranges"></div>
+    <p id="splitText"></p>
+    <p class="mute">8 row groups of 1 MB. Source:
+      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/datasource/src/file_groups.rs">file_groups.rs</a>.</p>
+  </div>
+  <p>A cut can fall inside a row group or a line. A rule decides who reads it: a Parquet row group belongs
+    to the range that holds its first byte, and a CSV or JSON line to the range in which it starts. A
+    compressed file cannot be cut, nor can a CSV file whose values contain line breaks (you must say so with an
+    option). If a partition finishes early, it takes whole files that others have
+    not started.</p>
+
+  <h2>Files that differ</h2>
+  <p>Files of one table may have different columns. Each file is read with its own types, and the scan then
+    casts and fills in what is missing; <a href="catalog.html">Catalog and types</a> has an example. Filters
+    are rewritten for each file too: on a file without the column <code>price</code>, a filter on it is
+    tested against NULL.</p>
+</main>
+<script src="../assets/databases.js"></script>
+<script src="../assets/site.js"></script>
+<script>
+/* answers to supports_filters_pushdown */
+const answers = [
+  ['Exact', 'DataSourceExec: filter=[amount > 20]', 'I return only rows that pass. The engine trusts this and adds no filter. Folder names of a partitioned table answer this way.'],
+  ['Inexact', 'FilterExec: amount > 20\n  DataSourceExec: filter=[amount > 20]', 'I use it to skip what I can, but wrong rows may come through. The engine tests every row again. Parquet columns answer this way by default.'],
+  ['Unsupported', 'FilterExec: amount > 20\n  DataSourceExec', 'I cannot use it. The engine does all the work. This is the default for a new provider.']
+];
+choices($('answers'), answers.map(a => a[0]), i => {
+  $('ansPlan').textContent = answers[i][1];
+  $('ansText').textContent = answers[i][2];
+});
+
+/* 8 row groups cut by byte range */
+$('split').oninput = () => {
+  const n = +$('split').value, size = 8 / n;
+  $('ranges').innerHTML = '';
+  let idle = 0;
+  for (let p = 0; p < n; p++) {
+    const lane = el('div', {className: 'lane'}, $('ranges'));
+    el('b', {textContent: `Part ${p + 1}`}, lane);
+    const row = el('div', {className: 'row'}, lane);
+    const from = p * size, to = from + size;
+    for (let g = 0; g < 8; g++) if (g >= from - 1e-9 && g < to - 1e-9) el('span', {className: 'box', textContent: `group ${g}`}, row);
+    el('span', {className: 'mute', textContent: `${from.toFixed(1)} to ${to.toFixed(1)} MB`}, row);
+    if (!row.querySelector('.box')) idle++;
+  }
+  $('splitText').textContent = 8 % n ? 'Some cuts fall inside a row group. The group goes to the range where it starts, so the work is not quite even.' : 'Every cut falls between two row groups, so all partitions have the same work.';
+  if (n === 1) $('splitText').textContent = 'One partition reads everything.';
+};
+$('split').oninput();
+</script>
+</body>
+</html>
