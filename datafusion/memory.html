@@ -17,8 +17,9 @@
   <h1>What happens if a query reaches its memory limit?</h1>
 </header>
 <main>
-  <p>You can give the engine a memory limit. An operator asks for permission before it uses more memory. If the
-    answer is no, some operators continue on the disk, and others fail.</p>
+  <p>You can give the engine a memory limit. An <a href="query-execution.html">operator</a>, one step of a
+    query, asks for permission before it uses more memory. If the answer is no, some operators continue on the
+    disk, and others fail.</p>
 
   <section class="figure" id="figure" aria-label="Interactive figure: a sort with a limit of 100 MB">
     <ol class="steps">
@@ -47,22 +48,24 @@
     <tr><td>sort, final step of a group by, sort merge join</td><td>hash join, cross join, recursive
       query</td></tr>
   </table>
-  <p>A hash join must keep one complete side in memory, because each row of the other side can match any row
-    of it.</p>
+  <p>A hash join must keep one complete side in memory, because each row of the other side can match any row of
+    it. <a href="query-execution-joins.html#joins">All seven join algorithms</a> explains the other joins, and
+    <a href="query-execution.html#recursive">Recursive queries</a> explains the last item.</p>
 
   <h2>A real sort, with and without a limit</h2>
-  <p>This sort has 2 million rows. <code>EXPLAIN ANALYZE</code> shows how often it wrote to the disk:</p>
+  <p>This sort has 2 million rows. <code>EXPLAIN ANALYZE</code> runs a query and measures each operator. It
+    shows how often the sort wrote to the disk:</p>
   <table class="compact">
     <tr><th>Limit</th><th>spill_count</th></tr>
     <tr><td>none</td><td>0</td></tr>
     <tr><td>30 MB</td><td>4</td></tr>
   </table>
 
-  <h2>Several operators share one limit</h2>
-  <p>A <b>MemoryPool</b> gives permission to use memory. It does not allocate memory. An operator asks
-    for a number of bytes before it grows. If the pool refuses, the operator writes its data to disk (a
-    <b>spill</b>) and asks again, or the query fails. There is no limit by default. Give memory to each
-    operator to see the result.</p>
+  <h2 id="pools-share">Several operators share one limit</h2>
+  <p>A <b>MemoryPool</b> gives permission to use memory. It does not allocate memory. An operator asks for a
+    number of bytes before it grows. If the pool refuses, the operator writes its data to disk (a <b>spill</b>)
+    and asks again, or the query fails. There is no limit by default. Give memory to each operator to see the
+    result.</p>
   <div class="card">
     <div class="row" id="pools"></div>
     <div class="row" id="asks"></div>
@@ -73,7 +76,7 @@
       <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/execution/src/memory_pool/pool.rs">pool.rs</a>.</p>
   </div>
 
-  <h2>The three rules for the answer</h2>
+  <h2 id="pool-rules">The three rules for the answer</h2>
   <table>
     <tr><th>Pool</th><th>Rule</th><th>Used when</th></tr>
     <tr><td>Unbounded</td><td>always yes</td><td>by default</td></tr>
@@ -85,6 +88,9 @@
   </table>
 
   <h2>What each operator does if there is not enough memory</h2>
+  <p>A group by has <a href="query-execution-joins.html#group-by">two steps</a>: a partial step for each stream
+    of rows, and a final step. A repartition <a href="partitioning.html#repartition">moves rows between
+    streams</a>.</p>
   <table>
     <tr><th>Operator</th><th>If there is not enough memory</th></tr>
     <tr><td>Sort</td><td>sorts its rows, writes them as one file and continues. It merges all files at
@@ -97,9 +103,9 @@
     <tr><td>Sort merge join</td><td>writes rows that share one key</td></tr>
     <tr><td>Nested loop join</td><td>reads one side in parts, and reads the other side again for each
       part</td></tr>
-    <tr><td><code>WITH</code> result with <code>AS MATERIALIZED</code></td><td>writes the rest of it to
-      disk</td></tr>
-    <tr><td>Hash join</td><td><b>fails</b>. The build side must fit in memory</td></tr>
+    <tr><td><code>WITH</code> result with <a href="parsing.html#names"><code>AS
+      MATERIALIZED</code></a></td><td>writes the rest of it to disk</td></tr>
+    <tr><td>Hash join</td><td><b>fails</b>. The side in the hash table, the build side, must fit in memory</td></tr>
     <tr><td>Cross join, as-of join, recursive query</td><td><b>fails</b> if its rows do not fit in
       memory</td></tr>
   </table>
@@ -123,9 +129,8 @@
       <div class="tree"><span class="box">run 1, sorted</span></div>
       <div class="tree"><span class="box">run 2, sorted</span></div>
       <div class="tree"><span class="box">run 3, sorted</span></div></div>
-    <div class="file"><b>One run</b><span>Arrow IPC stream format</span>
-      <div class="parts"><span class="box">schema</span><span class="box">batch</span><span
-        class="box">batch</span><span class="box">&hellip;</span><span class="box">end</span></div></div>
+    <div class="file"><b>One run</b><span>Arrow IPC, the form of Arrow for files and networks</span>
+      <div class="parts"><span class="box">schema</span><span class="box">batch</span><span class="box">batch</span><span class="box">&hellip;</span><span class="box">end</span></div></div>
   </div>
   <p>A batch in a file has the same layout as in memory, so a read needs little work. The files have no
     compression by default. To compress them, set <code>spill_compression</code> to
@@ -138,16 +143,17 @@
     <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/sorts/multi_level_merge.rs">multi_level_merge.rs</a>.</p>
 
   <h2>What the limit does not count</h2>
-  <p>There is no buffer manager, because there are no database pages. Data moves through a query as
-    Arrow batches. The engine frees a batch when no operator needs it. There are three types of memory.</p>
+  <p>DataFusion has no database file, so it keeps no parts of such a file in memory. Data moves through a query
+    as Arrow batches. The engine frees a batch when no operator needs it. There are three types of memory.</p>
   <table>
     <tr><th>Kind</th><th>Examples</th><th>Does the limit count it?</th></tr>
     <tr><td>Batches between operators</td><td>output of a scan or a filter</td><td>no. The engine
       expects them to be small</td></tr>
     <tr><td>State that grows with the input</td><td>hash tables, rows before a sort</td>
-      <td>yes, if the operator reserves it. Window functions do not reserve memory</td></tr>
-    <tr><td>File caches</td><td>Parquet footers, file statistics, file lists</td><td>no. Each cache has
-      its own limit</td></tr>
+      <td>yes, if the operator reserves it. <a href="functions.html#kinds">Window functions</a> do not reserve
+        memory</td></tr>
+    <tr><td>File caches</td><td>what the engine <a href="memory-caches.html">knows about files</a></td><td>no.
+      Each cache has its own limit</td></tr>
   </table>
     <p class="mute">The limit does not count all memory. For this reason, a comment in the source
       recommends a limit below the memory of the machine, for example 10% below.</p>

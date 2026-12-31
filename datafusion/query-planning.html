@@ -34,9 +34,10 @@ WHERE amount &gt; 10 + 10
       <li><b>A rule moves the filter below the join</b>, next to the table. The join gets fewer orders. The scan
         gets a copy of the filter.</li>
       <li><b>A later rule removes columns that no operator needs.</b> The table has the columns
-        <code>order_id</code>, <code>city</code> and <code>amount</code>. The result and the join need <code>city</code>, and the filter needs <code>amount</code>.</li>
-      <li><b>The scan reads only two columns.</b> The projection above the filter then removes
-        <code>amount</code>.</li>
+        <code>order_id</code>, <code>city</code> and <code>amount</code>. The result and the join need
+          <code>city</code>, and the filter needs <code>amount</code>.</li>
+      <li><b>The scan reads only two columns.</b> The projection, the operator that selects columns, then
+        removes <code>amount</code>.</li>
     </ol>
   </section>
 
@@ -50,8 +51,9 @@ WHERE amount &gt; 10 + 10
   <p>The planner decides only which side of each join it holds in memory.</p>
 
   <h2>The same query in nine steps, with the physical plan</h2>
-  <p>The figure omits some steps. This is the complete path to the plan that runs. For example, the first rule
-    adds a cast, and the second rule moves it to the constant.</p>
+  <p>The figure omits some steps. This is the complete path to the <b>physical plan</b>, which names the code
+    for each step. For example, the first rule adds a cast, a change of the type. The second rule moves it to
+    the constant.</p>
   <div class="card">
     <div class="row"><button id="prev">Back</button><button id="next">Next step</button>
       <span class="mute" id="ruleNo"></span></div>
@@ -61,11 +63,13 @@ WHERE amount &gt; 10 + 10
       omits the aliases.</p>
   </div>
 
-  <h2>The four stages, and what each one does</h2>
+  <h2 id="stages">The four stages, and what each one does</h2>
+  <p>A <b>logical plan</b> says what to do. A <b>physical plan</b> also says which code does it, and in how
+    many <a href="partitioning.html">partitions</a>.</p>
   <table>
     <tr><th>Stage</th><th>Works on</th><th>How</th></tr>
-    <tr><td>Analyzer</td><td>logical plan</td><td>2 rules that make the plan valid. They process
-      functions such as <code>GROUPING</code>, and add casts</td></tr>
+    <tr><td>Analyzer</td><td>logical plan</td><td>2 rules that make the plan valid. One adds casts. The other
+      processes <code>GROUPING</code>, a function that says if a result row combines all values of a column</td></tr>
     <tr><td>Logical optimizer</td><td>logical plan</td><td>26 rules in a fixed order. The optimizer
       repeats the list until nothing changes, at most 3 times</td></tr>
     <tr><td>Physical planner</td><td>makes the physical plan</td><td>chooses an algorithm for each step,
@@ -78,10 +82,10 @@ WHERE amount &gt; 10 + 10
     <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/core/src/physical_planner.rs">physical_planner.rs</a>,
     <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-optimizer/src/optimizer.rs">physical-optimizer/optimizer.rs</a>.</p>
 
-  <h2>Join order, and which table the join holds in memory</h2>
+  <h2 id="join-order">Join order, and which table the join holds in memory</h2>
   <p>DataFusion joins tables in the order that you write. It does not search for a better order. It only
-    decides which input of a hash join it holds in memory. This is the smaller input, by bytes, or by
-    rows if the bytes are not known.</p>
+    decides which input of a <a href="query-execution-joins.html">hash join</a> it holds in memory. This is the
+    smaller input, by bytes, or by rows if the bytes are not known.</p>
   <div class="card">
     <div class="row" id="joins"></div>
     <pre id="joinPlan"></pre>
@@ -99,24 +103,25 @@ WHERE amount &gt; 10 + 10
     <tr><td>equal keys</td><td>hash join</td></tr>
     <tr><td>equal keys, <code>prefer_hash_join = false</code>, more than one partition</td><td>sort merge
       join</td></tr>
-    <tr><td>equal keys, both inputs never end</td><td>symmetric hash join</td></tr>
+    <tr><td>equal keys, and both inputs are <a href="data-sources.html#providers">streams that never
+      end</a></td><td>symmetric hash join</td></tr>
     <tr><td><code>ASOF JOIN &hellip; MATCH_CONDITION (a.t &gt;= b.t)</code></td><td>as-of join</td></tr>
   </table>
   <p class="mute">Source:
     <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/core/src/physical_planner.rs">physical_planner.rs</a>.</p>
 
   <h2>Statistics: how the planner estimates the number of rows</h2>
-  <p>Files give exact numbers of rows, minimum and maximum. Each operator then estimates its own output.
-    Take the filter <code>amount &gt; 20</code> on values from 10 to 50. The planner estimates 6 of 8
-    rows and marks the number as inexact. The correct number is 5. If the planner has no statistics, it
-    expects a filter to keep 20% of the rows.</p>
+  <p><a href="writes.html#statistics">Parquet files</a> give exact numbers of rows, minimum and maximum. Each
+    operator then estimates its own output. Take the filter <code>amount &gt; 20</code> on values from 10 to
+    50. The planner estimates 6 of 8 rows and marks the number as inexact. The correct number is 5. If the
+    planner has no statistics, it expects a filter to keep 20% of the rows.</p>
   <p>If exact statistics already contain the answer, the engine does not read the table. <code>SELECT
     max(amount), count(*) FROM orders</code> becomes a plan with two constants.</p>
 
   <h2>Views and stored plans</h2>
-  <p>A view is a stored logical plan. The planner puts it into the query and optimizes both together, so
-    a filter outside the view still reaches the file. There are no materialized views and there is no
-    plan cache. A prepared statement keeps its logical plan. See <a href="clients.html">Clients</a>.</p>
+  <p>A view is a stored logical plan. The planner puts it into the query and optimizes both together, so a
+    filter outside the view still reaches the file. The engine does not keep the plan of a query for the next
+    one. A <a href="clients.html#prepared">prepared statement</a> keeps its logical plan.</p>
 </main>
 <script src="../assets/databases.js"></script>
 <script src="../assets/site.js"></script>

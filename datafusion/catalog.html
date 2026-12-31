@@ -24,8 +24,10 @@
     <ol class="steps">
       <li><b>A query has the name <code>Orders</code>.</b> A full name has three parts: the catalog, the
         <b>schema</b> and the table. A schema is a group of tables. The query gives only one part.</li>
-      <li><b>The table is <code>orders</code>, but the query says <code>Orders</code>.</b> The two names are not equal.</li>
-      <li><b>The engine changes the name to lower case, so it finds the table.</b> It does this with each name that has no double
+      <li><b>The table is <code>orders</code>, but the query says <code>Orders</code>.</b> The two names are
+        not equal.</li>
+      <li><b>The engine changes the name to lower case, so it finds the table.</b> It does this with each name
+        that has no double
         quotes.</li>
       <li><b>The settings supply the parts that you did not write.</b> By default they are
         <code>datafusion</code> and <code>public</code>.</li>
@@ -42,7 +44,7 @@
   <p><b>The built-in catalog is only in memory.</b> When the program ends, the definitions are lost, but
     the files stay. The program must register the tables again when it next starts.</p>
   <p><b>A catalog can be slow.</b> For this reason, the engine gets all tables of the statement from the
-    catalog before the planner starts.</p>
+    catalog before the <a href="parsing.html">planner</a> starts. The planner makes a plan from the text.</p>
   <p><b>Double quotes keep capital letters.</b> <code>FROM "Orders"</code> fails if the catalog has only the table
     <code>orders</code>.</p>
 
@@ -62,7 +64,9 @@
         <div class="tree"><b>TableProvider</b> <span>orders: a folder or a file</span></div>
         <div class="tree"><b>TableProvider</b> <span>big_orders: a view</span></div>
       </div>
-      <div class="tree"><b>SchemaProvider</b> <span>information_schema: made on request</span></div>
+      <div class="tree"><b>SchemaProvider</b> <span>information_schema: tables about the tables, columns and
+        settings. The command-line tool supplies it, and in a program you must set
+        <code>datafusion.catalog.information_schema</code></span></div>
     </div>
   </div>
   <p class="mute">Source:
@@ -75,16 +79,17 @@
       and columns</td><td>new rows, as new files</td></tr>
     <tr><td><code>CREATE TABLE</code></td><td>the rows, as batches in memory</td><td>insert, update,
       delete</td></tr>
-    <tr><td><code>CREATE VIEW</code></td><td>a logical plan</td><td>no</td></tr>
+    <tr><td><code>CREATE VIEW</code></td><td>a <a href="query-journey.html">logical plan</a>, the steps of its
+      query</td><td>no</td></tr>
   </table>
-  <p class="mute">A view keeps the table object that it had at its creation. After <code>DROP
-    TABLE</code> the view still returns the old rows. There are no materialized views. Source:
+  <p class="mute">A view keeps the table object that it had at its creation. After <code>DROP TABLE</code> the
+    view still returns the old rows. There are no materialized views, which store their rows. Source:
     <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/catalog/src/view.rs">view.rs</a>.</p>
 
   <h2>Where the engine finds the columns</h2>
-  <p><code>CREATE EXTERNAL TABLE</code> can omit the list of columns. The engine then reads them from
-    the footer of Parquet files, or from a sample of CSV and JSON files. The files of one table can have
-    different columns. This example has two files in one folder.</p>
+  <p><code>CREATE EXTERNAL TABLE</code> can omit the list of columns. The engine then reads them from the
+    <a href="data-sources-parquet.html#parts">footer</a> of Parquet files, or from a sample of CSV and JSON
+    files. The files of one table can have different columns. This example has two files in one folder.</p>
   <div class="two">
     <div class="file"><b>1.parquet</b><div class="parts"><span class="box">id Int64</span><span
       class="box">name</span></div></div>
@@ -96,9 +101,9 @@
     <tr><td>1</td><td>a</td><td>NULL</td></tr>
     <tr><td>2</td><td>b</td><td>3.5</td></tr>
   </table>
-  <p>The table has the columns of both files. If a file does not have a column, its value is NULL. If
-    the type is different, the scan casts the column. There is no <code>ALTER TABLE</code>. To change
-    columns, create the table again.</p>
+  <p>The table has the columns of both files. If a file does not have a column, its value is NULL. If the type
+    is different, the scan casts the column: it changes the values to the other type. There is no <code>ALTER
+    TABLE</code>. To change columns, create the table again.</p>
   <p class="mute">Source:
     <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-expr-adapter/src/schema_rewriter.rs">schema_rewriter.rs</a>.</p>
 
@@ -109,13 +114,14 @@
       tables in memory and in files. A query fails if it reads a CSV file with NULL in such a
       column</td></tr>
     <tr><td><code>DEFAULT</code></td><td>used by <code>INSERT</code></td></tr>
-    <tr><td><code>PRIMARY KEY</code>, <code>UNIQUE</code></td><td><b>no check</b>. You can insert the
-      same key two times. The optimizer expects unique keys: with two equal keys, <code>SELECT
-      DISTINCT</code> on that column returned both rows</td></tr>
+    <tr><td><code>PRIMARY KEY</code>, <code>UNIQUE</code></td><td><b>no check</b>. You can insert the same key
+      two times. The <a href="query-planning.html">optimizer</a> expects unique keys: with two equal keys,
+      <code>SELECT DISTINCT</code> on that column returned both rows</td></tr>
     <tr><td><code>VARCHAR(3)</code></td><td>the engine ignores the length</td></tr>
   </table>
 
   <h2>Types are Arrow types</h2>
+  <p>Apache Arrow is a standard format for columns in memory. It has its own names for the types.</p>
   <table>
     <tr><th>SQL</th><th>In memory</th></tr>
     <tr><td><code>INT</code>, <code>BIGINT</code></td><td><code>Int32</code>, <code>Int64</code></td></tr>

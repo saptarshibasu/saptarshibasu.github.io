@@ -36,9 +36,11 @@
       <code>datasource</code> and one crate per file format</td><td>how to list, open and write
       files</td></tr>
     <tr><td>Execution</td><td><code>physical-plan</code>, <code>physical-expr</code>,
-      <code>execution</code></td><td>partitions, streams, memory and disk limits</td></tr>
+      <code>execution</code></td><td><a href="partitioning.html">partitions</a>, streams, memory and disk
+      limits</td></tr>
     <tr><td>Logical planning</td><td><code>sql</code>, <code>optimizer</code>, <code>expr</code></td>
-      <td>names, types and relational algebra. They do not know how the engine reads data</td></tr>
+      <td>names, types and <a href="query-planning.html#stages">logical plans</a>. They do not know how the
+        engine reads data</td></tr>
     <tr><td>Base</td><td><code>common</code></td><td>errors, settings, schemas</td></tr>
   </table>
     <p class="mute">Source: the <code>Cargo.toml</code> of each crate, for example
