@@ -139,7 +139,7 @@ async function openSearch(root, id) {
   if (!content.id) content.id = 'content';
   content.tabIndex = -1;
   document.body.prepend(el('a', {className: 'skip', href: '#' + content.id, textContent: 'Skip to the content'}), bar);
-  const home = el('a', {href: root + 'index.html', className: 'home'}, bar);
+  const home = el('a', {href: root + 'index.html', className: 'home', ariaLabel: 'Database internals'}, bar);
   // the drawing of assets/icon.svg, in the color of the theme
   home.innerHTML = '<svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 8v16c0 2.8 5.4 5 12 5s12-2.2 12-5V8"/><path d="M4 16c0 2.8 5.4 5 12 5s12-2.2 12-5"/><ellipse cx="16" cy="8" rx="12" ry="5"/></svg>';
   el('span', {textContent: 'Database internals'}, home);
