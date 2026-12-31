@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en" data-db="datafusion">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Planning and optimization - Apache DataFusion internals</title>
+<meta name="description" content="Planning and optimization in Apache DataFusion: How is the cheapest plan chosen?">
+<link rel="icon" href="../assets/icon.svg">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All databases</a></p></noscript>
+<nav aria-label="Topics"><div id="tabs"></div></nav>
+<header>
+  <h1>Planning and optimization</h1>
+</header>
+<main>
+  <h2>Watch a query being rewritten</h2>
+  <p>The query below is short but clumsy: it takes all columns, adds constants, and uses a subquery.</p>
+<pre>SELECT city FROM (SELECT * FROM orders) t
+WHERE amount &gt; 10 + 10
+  AND city IN (SELECT name FROM cities WHERE country = 'DE')</pre>
+  <div class="card">
+    <div class="row"><button id="prev">Back</button><button id="next">Next step</button>
+      <span class="mute" id="ruleNo"></span></div>
+    <p><b id="rule"></b><br><span id="ruleText"></span></p>
+    <pre id="rulePlan"></pre>
+    <p class="mute">From <code>EXPLAIN VERBOSE</code>, which prints the plan after every rule. Aliases are
+      left out here.</p>
+  </div>
+
+  <h2>Four stages</h2>
+  <div class="card"><table>
+    <tr><th>Stage</th><th>Works on</th><th>How</th></tr>
+    <tr><td>Analyzer</td><td>logical plan</td><td>2 rules that make the plan valid: grouping functions and
+      type casts</td></tr>
+    <tr><td>Logical optimizer</td><td>logical plan</td><td>26 rules in a fixed order. The list is repeated
+      until nothing changes, at most 3 times</td></tr>
+    <tr><td>Physical planner</td><td>makes the physical plan</td><td>chooses an algorithm for each step,
+      such as a hash join</td></tr>
+    <tr><td>Physical optimizer</td><td>physical plan</td><td>a list of rules, run once: join sides,
+      partitions, sorting, pushing filters into files</td></tr>
+  </table>
+    <p class="mute">Source: <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/optimizer/src/optimizer.rs">optimizer.rs</a>,
+      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/core/src/physical_planner.rs">physical_planner.rs</a>,
+      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-optimizer/src/optimizer.rs">physical-optimizer/optimizer.rs</a>.</p></div>
+  <p>Each rule takes a plan and returns a better one. <b>No alternatives are kept and compared.</b> There
+    is no cost number for a plan.</p>
+
+  <h2>Join order</h2>
+  <p>DataFusion joins tables in the order you write them. It does not search for a better order. It only
+    decides which of two inputs a hash join puts in memory: the smaller, by bytes or else by
+    rows.</p>
+  <div class="card">
+    <div class="row" id="joins"></div>
+    <pre id="joinPlan"></pre>
+    <p id="joinText"></p>
+    <p class="mute">big has 100,000 rows, mid 1,000, small 1. Source:
+      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-optimizer/src/join_selection.rs">join_selection.rs</a>.</p>
+  </div>
+  <p>So write the join that removes most rows first.</p>
+
+  <h2>Which join algorithm</h2>
+  <p>How each one works is on <a href="query-execution.html#joins">Query execution</a>.</p>
+  <div class="card"><table>
+    <tr><th>Condition</th><th>Plan</th></tr>
+    <tr><td>no equal keys, no filter</td><td>cross join</td></tr>
+    <tr><td>no equal keys, but a filter such as <code>a.x &gt; b.y</code></td><td>nested loop join</td></tr>
+    <tr><td>equal keys</td><td>hash join</td></tr>
+    <tr><td>equal keys, <code>prefer_hash_join = false</code>, more than one partition</td><td>sort merge
+      join</td></tr>
+    <tr><td>equal keys, both inputs without end</td><td>symmetric hash join</td></tr>
+  </table></div>
+  <p class="mute">Source: <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/core/src/physical_planner.rs">physical_planner.rs</a>.</p>
+
+  <h2>Where statistics come from</h2>
+  <p>Files give exact numbers of rows, minimum and maximum. Each operator then estimates its own output.
+    A filter on <code>amount &gt; 20</code>, with values from 10 to 50, keeps an estimated 6 of 8 rows,
+    marked as inexact; really it is 5. Where nothing is known, a filter is taken to keep 20% of the
+    rows.</p>
+  <p>If the answer is already in exact statistics, the table is not read at all.
+    <code>SELECT max(amount), count(*) FROM orders</code> becomes a plan with two constants.</p>
+
+  <h2>Views and stored plans</h2>
+  <p>A view is a stored logical plan. It is put into the query and optimized with it, so a filter outside
+    the view still reaches the file. There are no materialized views, and plans are not cached. A prepared
+    statement keeps its logical plan; see <a href="clients.html">Clients</a>.</p>
+</main>
+<script src="../assets/databases.js"></script>
+<script src="../assets/site.js"></script>
+<script src="data.js"></script>
+<script>
+/* plan after each rule, from EXPLAIN VERBOSE */
+const rules = [
+  ['Start: the plan as written', 'Names are resolved.',
+    'Projection: city\n  Filter: amount > 10 + 10 AND city IN (subquery)\n    Subquery:\n      Projection: name\n        Filter: country = "DE"\n          TableScan: cities\n    Projection: order_id, city, amount\n      TableScan: orders'],
+  ['Analyzer: type_coercion', 'amount is Int32 and the constants are Int64, so a cast is added.',
+    'Projection: city\n  Filter: CAST(amount AS Int64) > 10 + 10 AND city IN (subquery)\n    Subquery:\n      Projection: name\n        Filter: country = "DE"\n          TableScan: cities\n    Projection: order_id, city, amount\n      TableScan: orders'],
+  ['Logical: simplify_expressions', 'Constants are computed once, and the cast moves to the constant.',
+    'Projection: city\n  Filter: amount > 20 AND city IN (subquery)\n    Subquery:\n      Projection: name\n        Filter: country = "DE"\n          TableScan: cities\n    Projection: order_id, city, amount\n      TableScan: orders'],
+  ['Logical: decorrelate_predicate_subquery', 'The IN subquery becomes a semi join: keep a row if it has a match. The next rule finds that the join has an equal key.',
+    'Projection: city\n  Filter: amount > 20\n    LeftSemi Join: city = name\n      Projection: order_id, city, amount\n        TableScan: orders\n      Projection: name\n        Filter: country = "DE"\n          TableScan: cities'],
+  ['Logical: push_down_filter', 'The filter moves below the join, next to the table. The scan learns of it too.',
+    'Projection: city\n  LeftSemi Join: city = name\n    Projection: order_id, city, amount\n      Filter: amount > 20\n        TableScan: orders, partial_filters=[amount > 20]\n    Projection: name\n      Filter: country = "DE"\n        TableScan: cities'],
+  ['Logical: optimize_projections', 'Columns that nobody needs are dropped. order_id is never read.',
+    'LeftSemi Join: city = name\n  Projection: city\n    Filter: amount > 20\n      TableScan: orders projection=[city, amount], partial_filters=[amount > 20]\n  Projection: name\n    Filter: country = "DE"\n      TableScan: cities projection=[name, country]'],
+  ['Physical planner', 'Each step gets an algorithm. The upper input of the hash join is the one kept in memory.',
+    'HashJoinExec: mode=CollectLeft, join_type=LeftSemi, on=[(city, name)]\n  ProjectionExec: city\n    FilterExec: amount > 20\n      DataSourceExec: orders.parquet, projection=[city, amount]\n  ProjectionExec: name\n    FilterExec: country = DE\n      DataSourceExec: cities, in memory'],
+  ['Physical: join_selection', 'An estimated 1 row of cities against 6 rows of orders: the sides are swapped, and LeftSemi becomes RightSemi.',
+    'HashJoinExec: mode=CollectLeft, join_type=RightSemi, on=[(name, city)]\n  ProjectionExec: name\n    FilterExec: country = DE\n      DataSourceExec: cities, in memory\n  ProjectionExec: city\n    FilterExec: amount > 20\n      DataSourceExec: orders.parquet, projection=[city, amount]'],
+  ['Physical: FilterPushdown, ProjectionPushdown', 'The Parquet reader gets a test for skipping row groups, and the projections join the filters.',
+    'HashJoinExec: mode=CollectLeft, join_type=RightSemi, on=[(name, city)]\n  FilterExec: country = DE, projection=[name]\n    DataSourceExec: cities, in memory\n  FilterExec: amount > 20, projection=[city]\n    DataSourceExec: orders.parquet, projection=[city, amount],\n      pruning_predicate=amount_null_count != row_count AND amount_max > 20']
+];
+let at = 0;
+function step(d) {
+  at += d;
+  $('rule').textContent = rules[at][0];
+  $('ruleText').textContent = rules[at][1];
+  $('rulePlan').textContent = rules[at][2];
+  $('ruleNo').textContent = `${at + 1} of ${rules.length}`;
+  $('prev').disabled = !at;
+  $('next').disabled = at === rules.length - 1;
+}
+$('prev').onclick = () => step(-1);
+$('next').onclick = () => step(1);
+step(0);
+
+/* join order follows the text */
+const joins = [
+  ['small JOIN big', 'HashJoinExec\n  small      kept in memory\n  big', 'The smaller table is already first. Nothing to do.'],
+  ['big JOIN small', 'HashJoinExec\n  small      kept in memory\n  big', 'The two sides are swapped. The result is the same.'],
+  ['big JOIN mid JOIN small', 'HashJoinExec\n  small      kept in memory\n  HashJoinExec\n    mid      kept in memory\n    big', 'big is still joined with mid first, because that is the written order. Only the sides inside each join changed.']
+];
+choices($('joins'), joins.map(j => j[0]), i => {
+  $('joinPlan').textContent = joins[i][1];
+  $('joinText').textContent = joins[i][2];
+});
+</script>
+</body>
+</html>

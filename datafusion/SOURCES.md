@@ -85,15 +85,41 @@ The crate folders and the files listed in `source-map.js`, all checked to exist.
 - `datafusion/datasource/src/write/orchestration.rs`
 - `datafusion/catalog/src/memory/table.rs`
 
+## parsing.html
+
+- `datafusion/sql/src/parser.rs`
+- `datafusion/sql/src/planner.rs`
+- `datafusion/optimizer/src/analyzer/type_coercion.rs`
+
+## query-planning.html
+
+- `datafusion/optimizer/src/optimizer.rs`
+- `datafusion/core/src/physical_planner.rs`
+- `datafusion/physical-optimizer/src/optimizer.rs`
+- `datafusion/physical-optimizer/src/join_selection.rs`
+
+## query-execution.html
+
+- `datafusion/physical-plan/src/execution_plan.rs`
+- `datafusion/physical-plan/src/filter.rs`
+- `datafusion/physical-plan/src/aggregates/group_values/mod.rs`
+- `datafusion/physical-plan/src/joins`
+- `datafusion/physical-plan/src/joins/join_hash_map.rs`
+- `datafusion/physical-expr/src/expressions/dynamic_filters`
+
+## functions.html
+
+- `datafusion/physical-expr/src/expressions/binary.rs`
+- `datafusion/expr-common/src/signature.rs`
+- `datafusion/expr-common/src/accumulator.rs`
+- `datafusion/expr-common/src/groups_accumulator.rs`
+- `datafusion/functions-aggregate/src/average.rs`
+
 ## Not written yet: where to start
 
 Found by name with the scout script in tools/, so check them. "Nothing found" may mean the topic does not apply.
 
 - `core-ideas.html`: nothing found by name
-- `parsing.html`: `datafusion/sql/src/parser.rs`, `datafusion/sql/src/unparser/ast.rs`, `datafusion/sql/src/resolve.rs`, `datafusion/optimizer/src/analyzer/resolve_grouping_function.rs`, `datafusion/optimizer/src/analyzer/mod.rs`, `datafusion/common/src/parsers.rs`, `datafusion/optimizer/src/analyzer/type_coercion.rs`
-- `query-planning.html`: `datafusion/sql/src/unparser/rewrite.rs`, `datafusion/sql/src/planner.rs`, `datafusion/physical-expr/src/planner.rs`, `datafusion/core/src/physical_planner.rs`, `datafusion/functions-nested/src/cardinality.rs`, `datafusion/physical-expr-adapter/src/rewrite.rs`, `datafusion/expr/src/planner.rs`, `datafusion/optimizer/src/optimizer.rs`
-- `query-execution.html`: `datafusion/physical-plan/src/operator_statistics/mod.rs`, `datafusion/physical-plan/src/explain.rs`, `datafusion/expr-common/src/operator.rs`, `datafusion/datasource/src/morsel/mod.rs`, `datafusion/substrait/src/logical_plan/producer/rel/exchange_rel.rs`, `datafusion/substrait/src/logical_plan/consumer/rel/exchange_rel.rs`, `datafusion/datasource/src/morsel/adapters.rs`
-- `functions.html`: `datafusion/physical-expr/src/expressions/cast.rs`, `datafusion/expr-common/src/casts.rs`, `datafusion/expr/src/registry.rs`, `datafusion/spark/src/function/conversion/cast.rs`, `datafusion/physical-plan/src/proto/registry.rs`, `datafusion/physical-plan/src/aggregates/mod.rs`, `datafusion/proto-models/src/registry.rs`, `datafusion/physical-expr/src/expressions/try_cast.rs`
 - `data-sources.html`: `datafusion/core/src/datasource/file_format/csv.rs`, `datafusion/core/src/datasource/physical_plan/csv.rs`, `datafusion/datasource-parquet/src/reader.rs`, `datafusion/core/src/datasource/physical_plan/parquet.rs`, `datafusion/datasource/src/file_scan_config/mod.rs`, `datafusion/core/src/datasource/file_format/parquet.rs`, `datafusion/execution/src/object_store.rs`, `datafusion/core/src/dataframe/parquet.rs`
 - `extensions.html`: `datafusion/expr/src/logical_plan/extension.rs`, `datafusion/common/src/extensions.rs`, `datafusion/substrait/src/extensions.rs`, `datafusion/ffi/src/proto/logical_extension_codec.rs`, `datafusion/ffi/src/proto/physical_extension_codec.rs`, `datafusion/common/src/types/extension.rs`, `datafusion/ffi/src/config/extension_options.rs`, `datafusion/sql/src/unparser/extension_unparser.rs`
 - `partitioning.html`: `datafusion/physical-plan/src/repartition/range.rs`, `datafusion/functions-nested/src/range.rs`, `datafusion/physical-plan/src/coalesce_partitions.rs`, `datafusion/physical-plan/src/joins/key_range_bitmap.rs`, `datafusion/ffi/src/udwf/partition_evaluator.rs`, `datafusion/expr/src/partition_evaluator.rs`, `datafusion/functions-window-common/src/partition.rs`, `datafusion/ffi/src/udwf/range.rs`
