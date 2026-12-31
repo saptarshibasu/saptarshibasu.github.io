@@ -1,7 +1,8 @@
 """Says what is unfinished and what to do next. Usage: python tools/status.py
 
 Run it at the start of a session and after a long conversation was shortened.
-It also names the branch, and the work of other sessions. Needs only Python and git; changes nothing.
+It also names the branch, and the work of other sessions. If the main folder has no work in progress, it brings
+it to the newest main branch. Needs only Python and git.
 """
 import re
 import sys
@@ -10,9 +11,11 @@ if {'-h', '--help'} & set(sys.argv[1:]) and __name__ == '__main__':
     sys.exit(__doc__)
 
 sys.dont_write_bytecode = True
-from branch import git, main_name, merged, work  # noqa: E402
+from branch import fetch, git, main_name, merged, update, work  # noqa: E402
 from source import ROOT, entries  # noqa: E402
 
+fetch()
+update(quiet=True)
 registry = (ROOT / 'assets/databases.js').read_text(encoding='utf-8')
 order = re.findall(r"^  \['([\w-]+\.html)'", registry.partition('const REQUEST_PATH')[0], re.M)
 first = ['index.html', 'source-map.html', 'query-journey.html']

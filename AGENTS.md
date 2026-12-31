@@ -8,7 +8,7 @@ fonts or images. It must work on GitHub Pages and opened from disk.
 work and the next step. Where `python` does not exist, use `python3` in every command.
 
 **Before you change a file, start a branch:** `python tools/branch.py start <name>`, then work only in
-the folder that it prints. Other sessions can be at work at the same time. `guides/branches.md` says
+the folder that it prints: the main folder, or a separate one if another session is at work there. `guides/branches.md` says
 how, and how to end with a pull request.
 
 This file is a router. Find your task, open only the guide it names, and open the next guide when
@@ -58,7 +58,7 @@ The scripts in `tools/`. Each prints its full usage when started with `-h`: do n
 
 | Script | Use it to |
 |---|---|
-| `branch.py` | start a branch with its own folder, see the work of other sessions, open a pull request with the GitHub CLI |
+| `branch.py` | start a branch, bring the main folder up to date, see the work of other sessions, open a pull request with the GitHub CLI |
 | `status.py` | see what is unfinished and what to do next |
 | `new_db.py`, `scout.py` | set up a new database; list the source files likely to answer each topic |
 | `new_topic.py` | start a topic: prints what to answer and where to look |

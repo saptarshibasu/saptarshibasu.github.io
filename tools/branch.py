@@ -1,13 +1,16 @@
-"""One branch, folder and pull request for each piece of work, so that sessions can run in parallel.
+"""One branch and one pull request for each piece of work, so that sessions can run in parallel.
 
-Usage: python tools/branch.py start <name>     make a branch and its own folder, and print the folder
-       python tools/branch.py list             the work in progress, and files that two branches change
+Usage: python tools/branch.py start <name>     make a branch, and print the folder to work in
+       python tools/branch.py list             the work in progress, where to see it, and files that two branches change
+       python tools/branch.py update           bring the main folder up to date, if nobody works in it
        python tools/branch.py pr --title "..." [--body <file>]
                                                add the newest main branch, run all checks, push, open the pull request
        python tools/branch.py clean            remove the folders and branches that are merged
 
-Folders are in .claude/worktrees/, which git ignores. "pr" can be repeated after more commits: it
-updates the same pull request. It never merges: the owner does. It opens the request with the GitHub CLI
+The first piece of work is in the main folder, which switches to its branch: the owner sees it there before
+the merge. If another branch is at work there, "start" makes a separate folder in .claude/worktrees/, which
+git ignores. After the merge the main folder goes back to the newest main branch: "start", "clean", "update"
+and status.py do this. "pr" can be repeated after more commits: it updates the same pull request. It never merges: the owner does. It opens the request with the GitHub CLI
 "gh". If gh is not installed or not signed in, it says so and prints an address to open. Needs only
 Python and git.
 """
@@ -105,6 +108,28 @@ def work():
     return found
 
 
+def update(quiet=False):
+    """The main folder on the newest main branch, if its own branch is merged and it has no changes. False if it is in use."""
+    main, folder = main_name(), main_folder()
+    base, here = f'origin/{main}', git('branch', '--show-current', cwd=folder)
+    if here != main and not (here and merged(here, base)):
+        return False
+    if git('status', '--short', cwd=folder):
+        if not quiet:
+            print(f'The main folder has changes that are not committed, so it stays as it is: {folder.as_posix()}')
+        return False
+    if here != main:
+        git('switch', '-q', main, cwd=folder)
+        print(f'{here} is merged. The main folder is on {main} again.')
+    if git('rev-list', '--count', f'{main}..{base}') != '0':
+        if git('rev-list', '--count', f'{base}..{main}') != '0':
+            print(f'{main} here and on GitHub both have new commits. Nothing was changed.')
+        else:
+            git('merge', '-q', '--ff-only', base, cwd=folder)
+            print(f'The main folder has the newest {main}.')
+    return True
+
+
 def start(name):
     main, here = main_name(), git('branch', '--show-current')
     if not re.fullmatch(r'[a-z0-9][a-z0-9-]*(/[a-z0-9][a-z0-9-]*)?', name):
@@ -128,9 +153,15 @@ def start(name):
         if git('rev-list', '--count', f'{main}..{base}') != '0':
             sys.exit(f'GitHub has other commits too. Bring {main} up to date first.')
         base = main
+    if update():
+        # no other work there: the owner sees this branch in the main folder
+        git('switch', '-q', '--no-track', '-c', name, base, cwd=main_folder())
+        print(f'Branch {name}, in the main folder:\n{main_folder().as_posix()}\nWork there. The owner sees it in index.html of that folder.')
+        return show(overlap=False, but=name)
     folder = main_folder() / '.claude/worktrees' / name.replace('/', '-')
     git('worktree', 'add', '-q', '--no-track', '-b', name, str(folder), base)
-    print(f'Branch {name}, folder:\n{folder.as_posix()}\nChange files only there. Leave the main folder as it is.')
+    print(f'The main folder is in use, so {name} has its own folder:\n{folder.as_posix()}\nChange files only there. '
+          'The owner sees it in index.html of that folder.')
     show(overlap=False, but=name)
 
 
@@ -145,6 +176,8 @@ def show(overlap=True, but=''):
         areas = sorted({f.split('/')[0] + ('/' if '/' in f else '') for f in changed | set(open_files)})
         if areas and 'merged' not in state:
             print(f'    in {", ".join(areas)}')
+        if folder and 'merged' not in state:
+            print(f'    see it: {(folder / "index.html").as_posix()}')
     if not overlap:
         return
     for i, one in enumerate(all_work):
@@ -191,6 +224,7 @@ def pr(args):
 
 def clean():
     fetch()
+    update()
     base, folders, here = f'origin/{main_name()}', worktrees(), git('branch', '--show-current')
     count = 0
     for branch, _, _, _, open_files in work():
@@ -225,5 +259,9 @@ if __name__ == '__main__':
         pr(args[1:])
     elif args == ['clean']:
         clean()
+    elif args == ['update']:
+        fetch()
+        if not update():
+            show(overlap=False)
     else:
         sys.exit(__doc__)
