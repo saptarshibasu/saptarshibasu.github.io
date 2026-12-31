@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en" data-db="datafusion">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Memory and buffers - Apache DataFusion internals</title>
+<meta name="description" content="Memory and buffers in Apache DataFusion: What is kept in memory, and what if it runs out?">
+<link rel="icon" href="../assets/icon.svg">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All databases</a></p></noscript>
+<nav aria-label="Topics"><div id="tabs"></div></nav>
+<header>
+  <h1>Memory and buffers</h1>
+</header>
+<main>
+  <h2>What is in memory</h2>
+  <p>There is no buffer manager, because there are no database pages. Data moves through a query as
+    Arrow batches that are freed when the last user is done. Three kinds of memory matter.</p>
+  <div class="card"><table>
+    <tr><th>Kind</th><th>Examples</th><th>Counted against the limit</th></tr>
+    <tr><td>Batches on the move</td><td>output of a scan or a filter</td><td>no; assumed small</td></tr>
+    <tr><td>State that grows with the input</td><td>hash tables, rows waiting to be sorted</td>
+      <td>yes, if the operator reserves it. Window functions do not</td></tr>
+    <tr><td>File caches</td><td>Parquet footers, file statistics, file lists</td><td>no; each has its own
+      limit</td></tr>
+  </table>
+    <p class="mute">Because part of the memory is not counted, the source advises leaving some room, for
+      example 10%, between the limit and what the machine has.</p></div>
+
+  <h2>Reserve first, then allocate</h2>
+  <p>A <b>MemoryPool</b> gives out permission, not memory. An operator asks for a number of bytes before
+    it grows. If the pool says no, the operator writes its data to disk (a <b>spill</b>) and asks again,
+    or the query fails. There is no limit by default. Give each operator memory and see what
+    happens.</p>
+  <div class="card">
+    <div class="row" id="pools"></div>
+    <div class="row" id="asks"></div>
+    <div id="bars"></div>
+    <p id="poolText"></p>
+    <p class="mute">Simplified: a pool of 100 MB. Sources:
+      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/execution/src/memory_pool/mod.rs">memory_pool/mod.rs</a>,
+      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/execution/src/memory_pool/pool.rs">pool.rs</a>.</p>
+  </div>
+  <div class="card"><table>
+    <tr><th>Pool</th><th>Rule</th><th>Used when</th></tr>
+    <tr><td>Unbounded</td><td>always yes</td><td>by default</td></tr>
+    <tr><td>Greedy</td><td>first come, first served</td>
+      <td><code>SET datafusion.runtime.memory_limit = '2G'</code>, or <code>datafusion-cli -m
+      2g</code></td></tr>
+    <tr><td>Fair</td><td>each operator that can spill gets at most an equal share of what the others
+      leave</td><td>chosen in code, or with <code>--mem-pool-type fair</code></td></tr>
+  </table></div>
+
+  <h2>Who can spill</h2>
+  <div class="card"><table>
+    <tr><th>Operator</th><th>When memory runs out</th></tr>
+    <tr><td>Sort</td><td>sorts what it holds, writes it as one file, continues; merges all files at the
+      end</td></tr>
+    <tr><td>Aggregation, final or single step</td><td>sorts its groups by key and writes their partial
+      results; merges at the end</td></tr>
+    <tr><td>Aggregation, partial step</td><td>does not spill: it sends its groups on early</td></tr>
+    <tr><td>Repartition</td><td>writes waiting batches to disk</td></tr>
+    <tr><td>Sort merge join</td><td>writes rows that share one key</td></tr>
+    <tr><td>Nested loop join</td><td>reads one side in parts and goes over the other side again</td></tr>
+    <tr><td>Hash join</td><td><b>fails</b>. The build side must fit</td></tr>
+  </table></div>
+  <p>A join of 2 million rows with a limit of 5 MB fails like this:</p>
+<pre>Resources exhausted: Additional allocation failed for HashJoinInput ...
+  HashJoinInput#3(can spill: false) consumed 4.9 MB, peak 4.9 MB</pre>
+  <p>With <code>SET datafusion.optimizer.prefer_hash_join = false</code> the planner uses a sort merge
+    join instead, and its sorts can spill.</p>
+  <p class="mute">Source: <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/sorts/sort.rs">sort.rs</a>,
+    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/aggregates/hash_stream.rs">hash_stream.rs</a>,
+    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/joins/hash_join/exec.rs">hash_join/exec.rs</a>,
+    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/joins/nested_loop_join.rs">nested_loop_join.rs</a>.</p>
+
+  <h2>Files written by a spill</h2>
+  <div class="two">
+    <div class="file main"><b>&lt;temp dir&gt;/</b><span>made at the first spill, removed when no longer
+      used</span>
+      <div class="tree"><span class="box">run 1, sorted</span></div>
+      <div class="tree"><span class="box">run 2, sorted</span></div>
+      <div class="tree"><span class="box">run 3, sorted</span></div></div>
+    <div class="file"><b>One run</b><span>Arrow IPC stream format</span>
+      <div class="parts"><span class="box">schema</span><span class="box">batch</span><span
+        class="box">batch</span><span class="box">&hellip;</span><span class="box">end</span></div></div>
+  </div>
+  <p>A batch in a file has the same layout as in memory, so reading it back needs little work.
+    Compression is off by default (<code>spill_compression</code>: <code>lz4_frame</code> or
+    <code>zstd</code>). All files together may take 100 GB; then the query fails. If too many files must
+    be merged for the memory at hand, some are merged first into larger ones.</p>
+  <p class="mute">Source: <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/execution/src/disk_manager.rs">disk_manager.rs</a>,
+    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/spill/in_progress_spill_file.rs">in_progress_spill_file.rs</a>,
+    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/sorts/multi_level_merge.rs">multi_level_merge.rs</a>.</p>
+
+  <h2>Caches</h2>
+  <p>Table data is never cached. What the engine learned about files is, so that a second query need not
+    read it again.</p>
+  <div class="card"><table class="compact">
+    <tr><th>Cache</th><th>Limit</th><th>Stale if</th></tr>
+    <tr><td>File metadata, such as Parquet footers</td><td>50 MB</td><td>size or time changed</td></tr>
+    <tr><td>File statistics</td><td>20 MB</td><td>size or time changed</td></tr>
+    <tr><td>Lists of files in folders</td><td>1 MB</td><td>it does not notice</td></tr>
+  </table>
+    <p class="mute">A full cache drops the entry used least recently. A file that
+      another program adds to a folder can therefore stay unseen. <code>INSERT</code> into the table or
+      <code>DROP TABLE</code> removes the stored list, and <code>list_files_cache_ttl</code> sets a time
+      after which it expires (none by default). In
+      <code>datafusion-cli</code>, <code>SELECT * FROM metadata_cache()</code> shows the first one.
+      Source: <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/execution/src/cache/cache_manager.rs">cache_manager.rs</a>.</p></div>
+</main>
+<script src="../assets/databases.js"></script>
+<script src="../assets/site.js"></script>
+<script>
+/* memory pool simulator */
+const size = 100, ask = 20;
+const users = [['Sort', true], ['Group by', true], ['Hash join', false]];
+let fair = false, held, spilled, failed;
+function draw(text) {
+  $('bars').innerHTML = '';
+  users.forEach(([name, can], i) => {
+    const lane = el('div', {className: 'lane'}, $('bars'));
+    el('b', {textContent: name}, lane);
+    const row = el('div', {className: 'row'}, lane);
+    for (let n = 0; n < held[i]; n += ask) el('span', {className: 'box hi', textContent: `${ask} MB`}, row);
+    if (!held[i]) el('span', {className: 'mute', textContent: 'nothing in memory'}, row);
+    if (spilled[i]) el('span', {className: 'mute', textContent: `${spilled[i]} MB on disk`}, row);
+  });
+  const used = held.reduce((a, b) => a + b);
+  $('poolText').textContent = `${text} Used: ${used} of ${size} MB.`;
+  [...$('asks').children].forEach((b, i) => { b.disabled = failed && i < users.length; });
+}
+const room = i => {
+  const used = held.reduce((a, b) => a + b), fixed = held[2];
+  return fair && users[i][1] ? (size - fixed) / 2 - held[i] : size - used;
+};
+function grow(i) {
+  const [name, can] = users[i];
+  if (room(i) >= ask) { held[i] += ask; return draw(`Granted to ${name}.`); }
+  const why = fair && can ? 'more than its equal share' : 'the pool is full';
+  if (!can) { failed = true; return draw(`Refused: ${why}. ${name} cannot spill, so the query fails. Reset to try again.`); }
+  if (!held[i]) { failed = true; return draw(`Refused: ${why}. ${name} holds nothing that it could spill, so the query fails. Reset to try again.`); }
+  spilled[i] += held[i];
+  held[i] = 0;
+  held[i] += ask;
+  draw(`Refused: ${why}. ${name} wrote its data to disk, freed the memory, and asked again.`);
+}
+function reset() { held = [0, 0, 0]; spilled = [0, 0, 0]; failed = false; draw(fair ? 'Fair pool.' : 'Greedy pool.'); }
+users.forEach(([name], i) => { el('button', {textContent: `${name} +${ask} MB`}, $('asks')).onclick = () => grow(i); });
+el('button', {textContent: 'Reset'}, $('asks')).onclick = reset;
+choices($('pools'), ['Greedy', 'Fair'], i => { fair = i === 1; reset(); });
+</script>
+</body>
+</html>

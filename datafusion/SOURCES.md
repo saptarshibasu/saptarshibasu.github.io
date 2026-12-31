@@ -39,16 +39,57 @@ The crate folders and the files listed in `source-map.js`, all checked to exist.
 - `datafusion/core/src/execution/session_state.rs`
 - `datafusion/core/src/physical_planner.rs`
 
+## clients.html
+
+- `datafusion/core/src/execution/context/mod.rs`
+- `datafusion/core/src/execution/session_state.rs`
+- `datafusion/core/src/dataframe/mod.rs`
+
+## processes.html
+
+- `datafusion/physical-plan/src/repartition/mod.rs`
+- `datafusion/physical-plan/src/sorts/sort_preserving_merge.rs`
+- `datafusion/physical-plan/src/common.rs`
+- `datafusion/physical-plan/src/coop.rs`
+- `datafusion/common-runtime/src/common.rs`
+- `datafusion-examples/examples/query_planning/thread_pools.rs`
+
+## memory.html
+
+- `datafusion/execution/src/memory_pool/mod.rs`
+- `datafusion/execution/src/memory_pool/pool.rs`
+- `datafusion/physical-plan/src/sorts/sort.rs`
+- `datafusion/physical-plan/src/aggregates/hash_stream.rs`
+- `datafusion/physical-plan/src/joins/hash_join/exec.rs`
+- `datafusion/physical-plan/src/joins/nested_loop_join.rs`
+- `datafusion/execution/src/disk_manager.rs`
+- `datafusion/physical-plan/src/spill/in_progress_spill_file.rs`
+- `datafusion/physical-plan/src/sorts/multi_level_merge.rs`
+- `datafusion/execution/src/cache/cache_manager.rs`
+
+## catalog.html
+
+- `datafusion/catalog/src/memory/catalog.rs`
+- `datafusion/session/src/table.rs`
+- `datafusion/catalog/src/view.rs`
+- `datafusion/physical-expr-adapter/src/schema_rewriter.rs`
+- `datafusion/sql/src/planner.rs`
+
+## writes.html
+
+- `datafusion/session/src/table.rs`
+- `datafusion/catalog-listing/src/table.rs`
+- `datafusion/datasource/src/write/demux.rs`
+- `datafusion/common/src/config.rs`
+- `datafusion/datasource-parquet/src/sink.rs`
+- `datafusion/datasource/src/write/orchestration.rs`
+- `datafusion/catalog/src/memory/table.rs`
+
 ## Not written yet: where to start
 
 Found by name with the scout script in tools/, so check them. "Nothing found" may mean the topic does not apply.
 
 - `core-ideas.html`: nothing found by name
-- `clients.html`: `datafusion/physical-plan/src/joins/hash_join/exec/prepared.rs`, `datafusion/ffi/src/session/mod.rs`, `datafusion/core/src/execution/session_state.rs`, `datafusion/physical-expr/src/expressions/in_list/result.rs`, `datafusion/session/src/session.rs`, `datafusion/core/src/execution/session_state_defaults.rs`, `datafusion/session/src/lib.rs`, `datafusion/spark/src/session_state.rs`
-- `processes.html`: `datafusion-cli/src/main.rs`
-- `memory.html`: `datafusion/physical-plan/src/spill/mod.rs`, `datafusion/physical-plan/src/buffer.rs`, `datafusion/execution/src/memory_pool/mod.rs`, `datafusion/execution/src/cache/default_cache.rs`, `datafusion/physical-plan/src/spill/spill_pool.rs`, `datafusion/expr/src/window_frame.rs`, `datafusion/physical-plan/src/aggregates/spill.rs`, `datafusion/execution/src/cache/mod.rs`
-- `catalog.html`: `datafusion/expr/src/logical_plan/ddl.rs`, `datafusion/catalog/src/information_schema.rs`, `datafusion/physical-expr-adapter/src/schema_rewriter.rs`, `datafusion/datasource-parquet/src/schema_coercion.rs`, `datafusion/substrait/src/logical_plan/consumer/types.rs`, `datafusion/expr/src/expr_schema.rs`, `datafusion/optimizer/src/analyzer/type_coercion.rs`, `datafusion/substrait/src/logical_plan/producer/types.rs`
-- `writes.html`: `datafusion/physical-plan/src/analyze.rs`, `datafusion/physical-optimizer/src/update_aggr_exprs.rs`, `datafusion/ffi/src/insert_op.rs`
 - `parsing.html`: `datafusion/sql/src/parser.rs`, `datafusion/sql/src/unparser/ast.rs`, `datafusion/sql/src/resolve.rs`, `datafusion/optimizer/src/analyzer/resolve_grouping_function.rs`, `datafusion/optimizer/src/analyzer/mod.rs`, `datafusion/common/src/parsers.rs`, `datafusion/optimizer/src/analyzer/type_coercion.rs`
 - `query-planning.html`: `datafusion/sql/src/unparser/rewrite.rs`, `datafusion/sql/src/planner.rs`, `datafusion/physical-expr/src/planner.rs`, `datafusion/core/src/physical_planner.rs`, `datafusion/functions-nested/src/cardinality.rs`, `datafusion/physical-expr-adapter/src/rewrite.rs`, `datafusion/expr/src/planner.rs`, `datafusion/optimizer/src/optimizer.rs`
 - `query-execution.html`: `datafusion/physical-plan/src/operator_statistics/mod.rs`, `datafusion/physical-plan/src/explain.rs`, `datafusion/expr-common/src/operator.rs`, `datafusion/datasource/src/morsel/mod.rs`, `datafusion/substrait/src/logical_plan/producer/rel/exchange_rel.rs`, `datafusion/substrait/src/logical_plan/consumer/rel/exchange_rel.rs`, `datafusion/datasource/src/morsel/adapters.rs`

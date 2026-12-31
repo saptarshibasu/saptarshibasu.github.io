@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en" data-db="datafusion">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Writes and maintenance - Apache DataFusion internals</title>
+<meta name="description" content="Writes and maintenance in Apache DataFusion: How does a change reach disk, and who cleans up?">
+<link rel="icon" href="../assets/icon.svg">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All databases</a></p></noscript>
+<nav aria-label="Topics"><div id="tabs"></div></nav>
+<header>
+  <h1>Writes and maintenance</h1>
+</header>
+<main>
+  <h2>Which tables can change</h2>
+  <p>A table decides for itself. The engine plans the statement and calls the table&rsquo;s method; one
+    that is missing gives a "not supported" error.</p>
+  <div class="card"><table class="matrix">
+    <tr><th>Statement</th><th>Table in memory</th><th>Folder of files</th><th>Single file</th></tr>
+    <tr><td>INSERT INTO</td><td>yes</td><td>yes</td><td>no</td></tr>
+    <tr><td>INSERT OVERWRITE</td><td>yes</td><td>no</td><td>no</td></tr>
+    <tr><td>UPDATE, DELETE</td><td>yes</td><td>no</td><td>no</td></tr>
+    <tr><td>TRUNCATE, MERGE</td><td>no</td><td>no</td><td>no</td></tr>
+  </table>
+    <p class="mute">Your own table can support any of them. Source:
+      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/session/src/table.rs">session/table.rs</a>,
+      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/catalog-listing/src/table.rs">catalog-listing/table.rs</a>.</p></div>
+  <p>Table formats such as Delta Lake and Iceberg are separate projects that supply such tables.</p>
+
+  <h2>Writing files</h2>
+  <p><code>INSERT INTO</code> a folder and <code>COPY &hellip; TO</code> take the same path. An insert
+    never changes a file: it adds new ones. Choose where to write 8 rows.</p>
+  <div class="card">
+    <div class="list" id="copies"></div>
+    <pre id="copyFiles"></pre>
+    <p id="copyText"></p>
+  </div>
+  <div class="card">
+    <div class="stages"><span class="box">query</span><span class="mute">&rarr;</span><span
+      class="box">one stream</span><span class="mute">&rarr;</span><span
+      class="box hi">demuxer</span><span class="mute">&rarr;</span><span class="box">one writer per
+      file</span><span class="mute">&rarr;</span><span class="box">object store</span></div>
+    <p>The <b>demuxer</b> decides which file each batch goes to while the query runs. Without
+      partitions it opens up to 4 files and gives them batches in turn. It starts a new file when one
+      reaches 50 million rows or about 4 GB. A query that returns one batch makes one file.</p>
+    <p class="mute">Source: <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/datasource/src/write/demux.rs">demux.rs</a>.</p>
+  </div>
+
+  <h2>Writing one Parquet file</h2>
+  <div class="card"><table>
+    <tr><th>Default</th><th>Value</th></tr>
+    <tr><td>Rows in a row group</td><td>1,048,576</td></tr>
+    <tr><td>Compression</td><td>zstd, level 3, for tables and <code>COPY</code></td></tr>
+    <tr><td>Statistics</td><td>minimum, maximum and number of NULLs for each page</td></tr>
+    <tr><td>Bloom filters</td><td>off</td></tr>
+    <tr><td>Parallel work</td><td>the columns of a row group are compressed at the same time, and joined
+      in order</td></tr>
+  </table>
+    <p class="mute">Source:
+      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/common/src/config.rs">config.rs</a>,
+      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/datasource-parquet/src/sink.rs">sink.rs</a>.</p></div>
+
+  <h2>If something fails</h2>
+  <p>There is no transaction, and <b>files from a failed statement can stay</b>. In a test,
+    <code>COPY</code> of a million rows hit a division by zero near the end. The statement returned the
+    error, but four files with part of the rows were left in the folder. A table over that folder would
+    read them, and running the statement again would add the same rows twice. So write to a new folder
+    and use it only after the statement succeeds.</p>
+  <p>Two inserts at the same time do not overwrite each other, because each statement puts 16 random
+    characters in its file names.</p>
+  <p class="mute">Source: <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/datasource/src/write/orchestration.rs">orchestration.rs</a>.</p>
+
+  <h2>Changing a table in memory</h2>
+  <p>Batches never change. <code>DELETE</code> and <code>UPDATE</code> build new batches and put them in
+    place of the old ones. Here is <code>DELETE FROM orders WHERE city = 'Rome'</code>.</p>
+  <div class="two">
+    <div><b>Before</b><div id="before"></div></div>
+    <div><b>After</b><div id="after"></div></div>
+  </div>
+  <p>Each partition is locked while it is rebuilt, one after another. A query that already took the old
+    batches still sees them. Another query may see one partition changed and the next one not yet.
+    <code>INSERT</code> adds batches to the end. <code>EXPLAIN DELETE</code> changes nothing.</p>
+  <p class="mute">Source: <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/catalog/src/memory/table.rs">memory/table.rs</a>.</p>
+
+  <h2>Upkeep and statistics</h2>
+  <p>Nothing cleans up or joins small files. To do that, <code>COPY</code> the table to a new folder and
+    use that. There is no <code>ANALYZE</code> command that stores statistics. The engine takes them
+    from the files.</p>
+  <div class="card"><table>
+    <tr><th>Statistic</th><th>From</th><th>Used by</th></tr>
+    <tr><td>Rows, size</td><td>Parquet footer; for CSV and JSON it is unknown</td><td>choosing the build
+      side of a join</td></tr>
+    <tr><td>Minimum, maximum, NULLs</td><td>Parquet footer</td><td>skipping files; answering
+      <code>max(amount)</code> and <code>count(*)</code> without reading any rows</td></tr>
+  </table></div>
+</main>
+<script src="../assets/databases.js"></script>
+<script src="../assets/site.js"></script>
+<script src="data.js"></script>
+<script>
+/* files made by COPY and INSERT */
+const copies = [
+  ["COPY orders TO 'out/one.csv'", 'out/one.csv',
+    'A path with a file extension gives exactly one file.'],
+  ["COPY orders TO 'out/dir/' STORED AS CSV", 'out/dir/D9Gqg9zBLtJGL7IJ_0.csv',
+    'A path that ends in / is a folder. The name is 16 random characters and a number. A large result gives _1, _2 and so on.'],
+  ["COPY orders TO 'out/part/' STORED AS PARQUET PARTITIONED BY (city)",
+    'out/part/city=Berlin/8RzWwFIXhrtvVAoQ.parquet\nout/part/city=Paris/8RzWwFIXhrtvVAoQ.parquet\nout/part/city=Rome/8RzWwFIXhrtvVAoQ.parquet',
+    'One file for each city, in a folder named after it. The column city is left out of the files, because the folder name holds it.'],
+  ["INSERT INTO p VALUES (10, 60, 'Oslo')", 'out/part/city=Berlin/8RzWwFIXhrtvVAoQ.parquet\nout/part/city=Oslo/1ezP9QlaHhijG1dV.parquet    <- new\nout/part/city=Paris/8RzWwFIXhrtvVAoQ.parquet\nout/part/city=Rome/8RzWwFIXhrtvVAoQ.parquet',
+    'p is a table over that folder. The insert adds one file and touches no other.']
+];
+choices($('copies'), copies.map(c => c[0]), i => {
+  $('copyFiles').textContent = copies[i][1];
+  $('copyText').textContent = copies[i][2];
+});
+
+/* DELETE builds new batches */
+grid($('before'), columns, orders, {dim: i => orders[i][1] === 'Rome'});
+grid($('after'), columns, orders.filter(r => r[1] !== 'Rome'), {hi: () => true});
+</script>
+</body>
+</html>

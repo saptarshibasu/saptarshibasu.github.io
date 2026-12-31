@@ -96,8 +96,8 @@ const DATABASES = [
     source: 'https://github.com/apache/datafusion/tree/f473f56dcbd4247c8c1ce38c42f674e1d58a5496',
     pages: pagesFor({
       planned: [
-        'core-ideas.html', 'clients.html', 'processes.html', 'memory.html',
-        'catalog.html', 'writes.html', 'parsing.html',
+        'core-ideas.html',
+        'parsing.html',
         'query-planning.html', 'query-execution.html', 'functions.html', 'data-sources.html',
         'extensions.html', 'partitioning.html', 'contribute.html'
       ],

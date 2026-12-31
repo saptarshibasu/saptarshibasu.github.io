@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en" data-db="datafusion">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Processes and threads - Apache DataFusion internals</title>
+<meta name="description" content="Processes and threads in Apache DataFusion: What runs, and what works in the background?">
+<link rel="icon" href="../assets/icon.svg">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All databases</a></p></noscript>
+<nav aria-label="Topics"><div id="tabs"></div></nav>
+<header>
+  <h1>Processes and threads</h1>
+</header>
+<main>
+  <h2>One process, one thread pool</h2>
+  <p>DataFusion runs inside the application&rsquo;s process. It starts no threads of its own. It uses
+    the thread pool of <b>Tokio</b>, a Rust library that runs many small <b>tasks</b> on a few
+    threads. The application owns that pool.</p>
+  <div class="card">
+    <div class="file main"><b>Your process</b>
+      <div class="tree"><b>Tokio runtime</b><span>worker threads, normally one per CPU core</span>
+        <div class="parts"><span class="box">thread 1</span><span class="box">thread 2</span><span
+          class="box">thread 3</span><span class="box">thread 4</span></div></div>
+      <div class="tree"><b>SessionContext</b><span>one or many; settings, catalogs, functions</span></div>
+      <div class="tree"><b>RuntimeEnv</b><span>shared by queries: memory pool, temporary files, caches,
+        object stores</span></div>
+    </div>
+  </div>
+
+  <h2>How a plan becomes tasks</h2>
+  <p>Most operators do not run by themselves. Asking the top one for a batch makes it ask the one
+    below, in the same thread. Only a few operators start tasks: those where partitions meet. This is
+    the plan from <a href="query-journey.html">Query journey</a>. Choose a kind of task.</p>
+  <div class="card">
+    <div class="row" id="kinds"></div>
+    <pre id="plan"></pre>
+    <p id="kindText"></p>
+    <p class="mute">Source: <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/repartition/mod.rs">repartition/mod.rs</a>,
+      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/sorts/sort_preserving_merge.rs">sort_preserving_merge.rs</a>,
+      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/common.rs">common.rs</a>. Each repartition input also
+      has a small task that only watches it for errors.</p>
+  </div>
+  <p>The number of partitions is <code>target_partitions</code>, by default the number of CPU cores. It
+    is not a number of threads. With 4 partitions this query has 10 working tasks, and Tokio decides
+    which thread runs which.</p>
+
+  <h2>Giving the thread back</h2>
+  <p>Tokio cannot interrupt a task. A query that never pauses would block other work on that thread,
+    and could not be cancelled. So operators that produce batches use up a small budget with each
+    batch, and return control when it is spent. The optimizer rule <b>EnsureCooperative</b> adds a
+    <code>CooperativeExec</code> step above operators that do not do this themselves.</p>
+  <p class="mute">Source: <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/coop.rs">coop.rs</a>.</p>
+
+  <h2>Cancelling</h2>
+  <p>There is no cancel command. A program drops the stream of results. Dropping it drops every
+    operator, and each background task is stopped when its owner is dropped. A stopped task ends at its
+    next pause, not at once. In <code>datafusion-cli</code>, Ctrl+C does this.</p>
+  <p class="mute">Source: <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/common-runtime/src/common.rs">common-runtime/common.rs</a>.</p>
+
+  <h2>Reading and computing on the same threads</h2>
+  <p>By default the pool that computes also handles network traffic. With a remote store and busy cores
+    the network work waits, and downloads become slower. The advice in the source is to use two
+    runtimes: one for the query, one for reading and writing.</p>
+  <p class="mute">Example: <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion-examples/examples/query_planning/thread_pools.rs">thread_pools.rs</a>.</p>
+
+  <h2>Shared data and background work</h2>
+  <div class="card"><table>
+    <tr><th>Shared</th><th>Protected by</th></tr>
+    <tr><td>Session state</td><td>a read-write lock, held only to copy or change it</td></tr>
+    <tr><td>Greedy memory pool</td><td>one atomic counter, no lock</td></tr>
+    <tr><td>Fair memory pool</td><td>a mutex</td></tr>
+    <tr><td>List of files still to read</td><td>a mutex, shared by the partitions of a scan</td></tr>
+    <tr><td>Record batches</td><td>nothing needed: they never change once made</td></tr>
+  </table></div>
+  <p>Nothing runs between queries: no checkpoint, no cleanup and no statistics task.</p>
+</main>
+<script src="../assets/databases.js"></script>
+<script src="../assets/site.js"></script>
+<script>
+/* which task runs which operator; numbers are for 4 partitions */
+const lines = [
+  ['SortPreservingMergeExec', 0], ['  ProjectionExec', 1], ['    SortExec', 1],
+  ['      AggregateExec: mode=FinalPartitioned', 1], ['        RepartitionExec: Hash([city], 4)', 2],
+  ['          AggregateExec: mode=Partial', 2], ['            FilterExec', 2],
+  ['              RepartitionExec: RoundRobinBatch(4)', 3], ['                DataSourceExec', 3]
+];
+const kinds = [
+  ['Caller', 'The top operator runs in the task of the program that reads the result. 1 task.'],
+  ['Merge inputs', 'SortPreservingMergeExec starts one task per input partition, each at most one batch ahead. That task runs everything down to the repartition. 4 tasks.'],
+  ['Hash inputs', 'RepartitionExec starts one task per input partition. It computes the batches below it and sends each row to the right queue. 4 tasks.'],
+  ['Round robin input', 'The file is one input here, so one task reads it and hands whole batches to the 4 queues in turn. 1 task.']
+];
+choices($('kinds'), kinds.map(k => k[0]), i => {
+  $('plan').innerHTML = '';
+  lines.forEach(([text, k]) => {
+    const line = el(k === i ? 'b' : 'span', {textContent: text + '\n'}, $('plan'));
+    line.style.opacity = k === i ? 1 : .5;
+  });
+  $('kindText').textContent = kinds[i][1];
+});
+</script>
+</body>
+</html>
