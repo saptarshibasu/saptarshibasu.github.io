@@ -18,7 +18,9 @@ const problems = [], $out = document.getElementById('out');
 const note = text => { if (!problems.includes(text)) problems.push(text); };
 
 function pagesToTest() {
-  const wanted = query.getAll('page');
+  const wanted = query.getAll('page'), folder = query.get('db');
+  // a folder that is not a database, such as a draft: test the pages that the caller names
+  if (folder && !DATABASES.some(d => d.id === folder)) return wanted.map(f => `${folder}/${f}`);
   const dbs = DATABASES.filter(d => !query.get('db') || d.id === query.get('db'));
   const list = dbs.flatMap(d => d.pages.filter(p => !p[4])
     .flatMap(([file]) => ((d.parts || {})[file] || [[file]]).map(([f]) => `${d.id}/${f}`)));
