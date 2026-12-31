@@ -32,6 +32,9 @@ folder, checks its work and opens a pull request. Read the request on GitHub and
 checks run on GitHub too. `python tools/branch.py list` shows all work in progress, and
 `python tools/branch.py clean` removes what is merged.
 
+Pull requests are opened with the GitHub CLI. Install it once (`winget install --id GitHub.cli` on
+Windows, `brew install gh` on macOS) and sign in with `gh auth login`.
+
 ## Check and preview
 
 ```
