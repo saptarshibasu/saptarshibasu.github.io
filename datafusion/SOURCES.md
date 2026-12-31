@@ -56,6 +56,7 @@ The crate folders and the files listed in `source-map.js`, all checked to exist.
 
 ## memory.html
 
+- `datafusion/physical-plan/src/materialized_cte.rs`
 - `datafusion/execution/src/memory_pool/mod.rs`
 - `datafusion/execution/src/memory_pool/pool.rs`
 - `datafusion/physical-plan/src/sorts/sort.rs`
@@ -100,12 +101,14 @@ The crate folders and the files listed in `source-map.js`, all checked to exist.
 
 ## query-execution.html
 
+- `datafusion/physical-plan/src/joins/asof_join.rs`
 - `datafusion/physical-plan/src/execution_plan.rs`
 - `datafusion/physical-plan/src/filter.rs`
 - `datafusion/physical-plan/src/aggregates/group_values/mod.rs`
 - `datafusion/physical-plan/src/joins`
 - `datafusion/physical-plan/src/joins/join_hash_map.rs`
 - `datafusion/physical-expr/src/expressions/dynamic_filters`
+- `datafusion/physical-plan/src/recursive_query.rs`
 
 ## functions.html
 

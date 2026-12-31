@@ -78,7 +78,8 @@
   <h2>What the engine does not check</h2>
   <div class="card"><table>
     <tr><th>Declared</th><th>Effect</th></tr>
-    <tr><td><code>NOT NULL</code></td><td>checked for in-memory tables</td></tr>
+    <tr><td><code>NOT NULL</code></td><td>checked by <code>INSERT</code> and <code>UPDATE</code>, for
+      tables in memory and in files. A query that reads a CSV file with such a missing value fails</td></tr>
     <tr><td><code>DEFAULT</code></td><td>used by <code>INSERT</code></td></tr>
     <tr><td><code>PRIMARY KEY</code>, <code>UNIQUE</code></td><td><b>not checked</b>. You can insert the
       same key twice. The optimizer still trusts it: with two equal keys,

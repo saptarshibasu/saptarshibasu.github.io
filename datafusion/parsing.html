@@ -51,7 +51,10 @@
     <tr><td><code>*</code></td><td>all columns of the tables in <code>FROM</code></td></tr>
     <tr><td>a view</td><td>the plan stored for the view, with an alias</td></tr>
     <tr><td>a <code>WITH</code> name</td><td>a copy of its plan at each use, or one shared result with
-      <code>AS MATERIALIZED</code></td></tr>
+      <code>AS MATERIALIZED</code>. That is a syntax error in the default dialect; it works with
+      <code>postgres</code></td></tr>
+    <tr><td><code>WITH RECURSIVE</code></td><td>a loop; see
+      <a href="query-execution.html#recursive">Recursive queries</a></td></tr>
     <tr><td>a function</td><td>the function object from the session; see
       <a href="functions.html">Functions</a></td></tr>
   </table></div>

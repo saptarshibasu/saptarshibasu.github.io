@@ -41,7 +41,8 @@
     <tr><td>Avro</td><td>yes</td><td>yes</td><td>no</td></tr>
   </table>
     <p class="mute">A library user can leave formats out of the build. Avro is off there unless you ask for
-      it.</p></div>
+      it. A JSON file that is one large array can be read with the option
+      <code>format.newline_delimited</code> set to <code>false</code>.</p></div>
   <p>Files are read through <b>object_store</b>, a Rust library with one interface for local disks and cloud
     stores. The first part of an address chooses the store: <code>s3://</code>, <code>gs://</code>,
     <code>https://</code>, or none for the local disk. <code>datafusion-cli</code> sets these up itself; a

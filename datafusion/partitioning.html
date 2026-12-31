@@ -74,8 +74,9 @@
 <pre>CREATE EXTERNAL TABLE y (order_id INT, city VARCHAR, amount INT, year INT, month INT)
 STORED AS PARQUET PARTITIONED BY (year, month) LOCATION 'y/';</pre>
   <ul>
-    <li>Without a column list, the folder names are found automatically, and the values are text. Then write
-      <code>month = '02'</code>. With <code>month INT</code> as above, <code>month = 2</code> works.</li>
+    <li>Without a column list, the folder names are found automatically, and the values are text, such as
+      <code>'02'</code>. Both <code>month = '02'</code> and <code>month = 2</code> skip folders, because the
+      planner converts the text for a comparison with a number.</li>
     <li>NULL is stored as <code>__HIVE_DEFAULT_PARTITION__</code>.</li>
     <li>If the filter fixes the first folder names, only those folders are listed at all.</li>
   </ul>

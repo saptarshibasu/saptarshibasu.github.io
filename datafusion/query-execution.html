@@ -68,6 +68,8 @@
     <tr><td>NestedLoopJoinExec</td><td>tests every pair of rows, in batches</td></tr>
     <tr><td>CrossJoinExec</td><td>returns every pair</td></tr>
     <tr><td>SymmetricHashJoinExec</td><td>a hash table for both sides, for inputs that never end</td></tr>
+    <tr><td>AsOfJoinExec</td><td>for each left row the nearest right row, such as the last price before a
+      sale; both inputs sorted, the right one held in memory</td></tr>
     <tr><td>PiecewiseMergeJoinExec</td><td>one comparison such as <code>a.x &lt; b.y</code>, with sorted
       inputs; off by default</td></tr>
   </table>
@@ -109,8 +111,19 @@
   </table>
     <p class="mute">Measured with <code>EXPLAIN ANALYZE</code>. Source:
       <a href="https://github.com/apache/datafusion/tree/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-expr/src/expressions/dynamic_filters">dynamic_filters</a>.</p></div>
-  <p>A sort with a limit does the same. <code>ORDER BY id DESC LIMIT 2</code> on this file starts with the last
+  <p>A join can do this only if the join may drop rows of that side. In <code>big LEFT JOIN two</code> every row of
+    <code>big</code> must stay, so there is no filter and all 1,000,000 rows are read.</p>
+  <p>A sort with a limit also sends a filter. <code>ORDER BY id DESC LIMIT 2</code> on this file starts with the last
     row group, sets the filter to <code>id &gt; 999999</code>, and skips the other nine.</p>
+
+  <h2 id="recursive">Recursive queries</h2>
+<pre>WITH RECURSIVE r AS (SELECT 1 AS n
+  UNION ALL SELECT n + 1 FROM r WHERE n &lt; 5)
+SELECT sum(n) FROM r;   -- 15</pre>
+  <p><b>RecursiveQueryExec</b> runs the first part once. Then it runs the second part again and again, each time
+    on the rows of the round before, until a round gives no rows. With <code>UNION</code> a hash table drops
+    rows seen earlier. There is no limit on the number of rounds. Source:
+    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/recursive_query.rs">recursive_query.rs</a>.</p>
 
   <h2>Reading a profile</h2>
   <p><code>EXPLAIN ANALYZE</code> runs the query and prints what each operator did.</p>

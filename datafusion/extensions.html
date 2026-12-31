@@ -104,7 +104,7 @@ ctx.add_optimizer_rule(Arc::new(Watch));</pre>
 /* extension points in the order of a query: [button, title, text, write, register, example] */
 const points = [
   ['Syntax', 'New syntax and operators', 'Gives meaning to operators, types or FROM clauses that the parser accepts but the planner does not know.',
-    'ExprPlanner, TypePlanner or RelationPlanner', 'register_expr_planner, register_relation_planner', 'an arrow operator that reads a field of a JSON text'],
+    'ExprPlanner, TypePlanner or RelationPlanner', 'register_expr_planner, register_relation_planner; for types SessionStateBuilder', 'an arrow operator that reads a field of a JSON text'],
   ['Catalog', 'Your own catalog', 'Tells which tables exist, for example by asking a remote service.',
     'CatalogProvider, SchemaProvider', 'register_catalog', 'a catalog that is shared between programs'],
   ['Table', 'Your own data source', 'Returns a scan operator for chosen columns, filters and limit.',
