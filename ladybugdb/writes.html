@@ -3,134 +3,152 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Writes and maintenance - LadybugDB internals</title>
-<meta name="description" content="Writes and maintenance in LadybugDB: How does a change reach disk, and who cleans up?">
+<title>What happens to one change? - LadybugDB internals</title>
+<meta name="description" content="The places that one change goes through in LadybugDB, from private memory to the data file.">
 <link rel="icon" href="../assets/icon.svg">
 <link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/theme.js"></script>
 </head>
 <body>
 <noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All
   databases</a></p></noscript>
 <nav aria-label="Topics"><div id="tabs"></div></nav>
 <header>
-  <h1>Writes and maintenance</h1>
+  <h1>What happens to one change?</h1>
+  <p class="meta"><span>About 4 minutes</span> <span>You need: <a href="transactions.html">Who sees a change, and when?</a></span>
+    <a href="#details">Go to the details</a></p>
 </header>
 <main>
-  <h2>The path of one change</h2>
-  <p>A change is in three places, one after another, before it is in the data file. Choose a type of
-    change to see what each place holds.</p>
-  <div class="card">
-    <div class="row" id="kind"></div>
-    <div class="lane"><b>During the transaction</b><p id="w0"></p></div>
-    <div class="lane"><b>At commit</b><p id="w1"></p></div>
-    <div class="lane"><b>At checkpoint</b><p id="w2"></p></div>
-    <p class="mute">Source:
-      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/table/node_table.cpp">node_table.cpp</a>,
-      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/table/rel_table.cpp">rel_table.cpp</a>, <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/local_storage/local_storage.cpp">local_storage.cpp</a>.</p>
-  </div>
-  <p>The transaction first writes a log record to a private log. The record goes to the shared log at
-    commit. See <a
-    href="transactions.html#commit">Commit</a>. If you set a property to its current value, the engine writes nothing.</p>
+  <p>A change starts in the private memory of its transaction. The commit writes it to a <b>log</b> on the disk
+    and to the table in memory. Later, a <b>checkpoint</b> writes it to the data file.</p>
 
-  <h2>What you cannot change</h2>
-  <p>You cannot set a primary key, a partition key or a property in a <code>UNIQUE</code> constraint.
-    Delete the node and insert it again. You cannot delete a node that still has relationships.
-    <code>DETACH DELETE</code> deletes the node and its relationships, in both directions.</p>
+  <section class="figure" id="figure" aria-label="Interactive figure: the four places that can hold a new row">
+    <ol class="steps">
+      <li><b>A transaction inserts Eve.</b> The new row is in private memory. No other transaction can see
+        it.</li>
+      <li><b>The transaction commits.</b> Which places hold Eve now?</li>
+      <li><b>The log and the table in memory have Eve.</b> Other transactions can now see the row. The data
+        file did not change.</li>
+      <li><b>A checkpoint runs.</b> It writes the row to the data file. Then the log is not necessary for Eve,
+        and the checkpoint usually deletes it.</li>
+    </ol>
+  </section>
 
-  <h2 id="copy">Bulk load with COPY</h2>
-  <p>An insert of one row at a time needs private storage and a log record for each row. <code>COPY
-    FROM</code> needs neither. It writes compressed pages directly to the data file.</p>
-  <div class="card">
-    <div class="row" id="copySteps"></div>
-    <p id="copyText"></p>
-    <p class="mute">Source:
-      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/processor/operator/persistent/node_batch_insert.cpp">node_batch_insert.cpp</a>,
-      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/processor/operator/persistent/rel_batch_insert.cpp">rel_batch_insert.cpp</a>,
-      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/optimistic_allocator.cpp">optimistic_allocator.cpp</a>.</p>
-  </div>
-  <p><b>Risk of data loss.</b> If <code>auto_checkpoint</code> is off, run <code>CHECKPOINT</code> after
-    the load. Without it, a crash can lose the loaded rows, although the commit succeeded.</p>
-  <p>If the load fails, its new pages are immediately free again, because nothing refers to them. With
-    <code>IGNORE_ERRORS</code>, the load skips bad rows and does not fail. <code>CALL show_warnings()
-    RETURN *</code> shows these rows in a list.</p>
+  <h2>Why does it work this way?</h2>
+  <p><b>The commit needs only a short write.</b> The engine adds the records to the end of the log. If the
+    memory is lost, the log still has the change.</p>
+  <p><b>The checkpoint does the large work once.</b> It compresses the rows of many commits and writes them
+    to pages together.</p>
 
-  <h2 id="space">How the engine uses space again</h2>
-  <p>The engine often writes a changed column to new pages, so the old pages become free. The database
-    keeps a list of free page ranges. It uses these ranges before it makes the file longer.</p>
-  <div class="card">
-    <div class="stages"><span class="box">nothing uses the page</span><span
-      class="mute">&rarr;</span><span class="box">the checkpoint completes</span><span
-      class="mute">&rarr;</span><span class="box">the page joins its neighbors on the free list</span><span
-      class="mute">&rarr;</span><span class="box">the engine writes to the page again</span></div>
-    <p>The page must wait because of a possible crash. Before the checkpoint is complete, a crash
-      returns the database to the previous state, and that state needs the old page.</p>
-    <p>The list groups the ranges by size, so the search for a large range is fast. If the last range of
-      the file is free, the engine removes it and the file becomes shorter.</p>
-    <p class="mute">Source:
-      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/free_space_manager.cpp">free_space_manager.cpp</a>,
-      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/page_manager.cpp">page_manager.cpp</a>.</p>
-  </div>
-  <p>The type of the table decides what a checkpoint does with deleted rows:</p>
-  <div class="card">
-    <table><tr><th>Deleted</th><th>Result for the space</th></tr>
-      <tr><td>Some nodes of a node group</td><td>the rows stay, with a delete mark. The position of a
-      node is its internal number, and relationships refer to it. For this reason, the other nodes
-      cannot move</td></tr>
-      <tr><td>Every node of a node group</td><td>the pages of the group become free</td></tr>
-      <tr><td>Relationships</td><td>when the checkpoint rewrites the region, it omits these
-      relationships. Their space becomes <a href="storage-csr.html">gaps</a> for new ones</td></tr>
-      <tr><td>A whole table</td><td>all its pages become free</td></tr>
-    </table>
-  </div>
-  <p>There is no <code>VACUUM</code> statement. To make a database with many deleted nodes smaller,
-    export it and import it into a new file.</p>
+  <h2>Check yourself</h2>
+  <div class="check" id="check1"><p>A transaction inserted Eve, but it did not commit. The database stops.
+    Is Eve there after the restart?</p></div>
+  <div class="check" id="check2"><p>You delete one node in a large table. After the next checkpoint, is the
+    data file smaller?</p></div>
 
-  <h2 id="statistics">Statistics</h2>
-  <p>The planner estimates how many rows each step returns. It uses this information:</p>
-  <div class="card">
-    <table><tr><th>Fact</th><th>Kept for</th><th>Updated</th></tr>
-      <tr><td>Number of rows</td><td>each node table</td><td>on every insert and load</td></tr>
-      <tr><td>Number of different values, estimated by HyperLogLog (64 small
-      counters)</td><td>each column, except nested types</td><td>on every insert and
-      load</td></tr>
-      <tr><td>Smallest and largest value</td><td>each number, date and timestamp column</td><td>on
-      every insert and load</td></tr>
-      <tr><td>Rows, and average and largest number of neighbors</td><td>each relationship table,
-      in each direction</td><td>on request. The engine then caches the result until the table
-        changes</td></tr>
-    </table>
-    <p class="mute">Source:
-      <a href="https://github.com/LadybugDB/ladybug/tree/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/stats">stats</a>,
-      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/planner/join_order/cardinality_estimator.cpp">cardinality_estimator.cpp</a>.</p>
-  </div>
-  <p>Most of these values only increase. A delete does not decrease them. The last row is a cache.
-    <code>ANALYZE</code> fills it for one table or for all tables. If you do not run it, the first query
-    that needs the numbers computes them. A load into a partitioned table does not update its column
-    statistics.</p>
+  <h2 id="details">In depth</h2>
+  <p>All other facts, with links to the source code. <button id="openAll">Open all</button></p>
+  <details>
+    <summary>What an insert, an update and a delete do in each place</summary>
+    <p>A change is in three places, one after another, before it is in the data file. Choose a type of
+      change to see what each place holds.</p>
+    <div class="card">
+      <div class="row" id="kind"></div>
+      <div class="lane"><b>During the transaction</b><p id="w0"></p></div>
+      <div class="lane"><b>At commit</b><p id="w1"></p></div>
+      <div class="lane"><b>At checkpoint</b><p id="w2"></p></div>
+      <p class="mute">Source:
+        <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/table/node_table.cpp">node_table.cpp</a>,
+        <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/table/rel_table.cpp">rel_table.cpp</a>, <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/local_storage/local_storage.cpp">local_storage.cpp</a>.</p>
+    </div>
+    <p>The transaction first writes a log record to a private log. The record goes to the shared log at
+      commit. See <a
+      href="transactions.html#commit">Commit</a>. If you set a property to its current value, the engine writes nothing.</p>
+  </details>
+  <details>
+    <summary>What you cannot change</summary>
+    <p>You cannot set a primary key, a partition key or a property in a <code>UNIQUE</code> constraint.
+      Delete the node and insert it again. You cannot delete a node that still has relationships.
+      <code>DETACH DELETE</code> deletes the node and its relationships, in both directions.</p>
+  </details>
+  <details id="copy">
+    <summary>Bulk load with <code>COPY</code>, and a risk of data loss</summary>
+    <p>An insert of one row at a time needs private storage and a log record for each row. <code>COPY
+      FROM</code> needs neither. It writes compressed pages directly to the data file.</p>
+    <div class="card">
+      <div class="row" id="copySteps"></div>
+      <p id="copyText"></p>
+      <p class="mute">Source:
+        <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/processor/operator/persistent/node_batch_insert.cpp">node_batch_insert.cpp</a>,
+        <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/processor/operator/persistent/rel_batch_insert.cpp">rel_batch_insert.cpp</a>,
+        <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/optimistic_allocator.cpp">optimistic_allocator.cpp</a>.</p>
+    </div>
+    <p><b>Risk of data loss.</b> If <code>auto_checkpoint</code> is off, run <code>CHECKPOINT</code> after
+      the load. Without it, a crash can lose the loaded rows, although the commit succeeded.</p>
+    <p>If the load fails, its new pages are immediately free again, because nothing refers to them. With
+      <code>IGNORE_ERRORS</code>, the load skips bad rows and does not fail. <code>CALL show_warnings()
+      RETURN *</code> shows these rows in a list.</p>
+  </details>
+  <details id="space">
+    <summary>How the engine uses space again, and what a delete leaves</summary>
+    <p>The engine often writes a changed column to new pages, so the old pages become free. The database
+      keeps a list of free page ranges. It uses these ranges before it makes the file longer.</p>
+    <div class="card">
+      <div class="stages"><span class="box">nothing uses the page</span><span
+        class="mute">&rarr;</span><span class="box">the checkpoint completes</span><span
+        class="mute">&rarr;</span><span class="box">the page joins its neighbors on the free list</span><span
+        class="mute">&rarr;</span><span class="box">the engine writes to the page again</span></div>
+      <p>The page must wait because of a possible crash. Before the checkpoint is complete, a crash
+        returns the database to the previous state, and that state needs the old page.</p>
+      <p>The list groups the ranges by size, so the search for a large range is fast. If the last range of
+        the file is free, the engine removes it and the file becomes shorter.</p>
+      <p class="mute">Source:
+        <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/free_space_manager.cpp">free_space_manager.cpp</a>,
+        <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/page_manager.cpp">page_manager.cpp</a>.</p>
+    </div>
+    <p>The type of the table decides what a checkpoint does with deleted rows:</p>
+    <div class="card">
+      <table><tr><th>Deleted</th><th>Result for the space</th></tr>
+        <tr><td>Some nodes of a node group</td><td>the rows stay, with a delete mark. The position of a
+        node is its internal number, and relationships refer to it. For this reason, the other nodes
+        cannot move</td></tr>
+        <tr><td>Every node of a node group</td><td>the pages of the group become free</td></tr>
+        <tr><td>Relationships</td><td>when the checkpoint rewrites the region, it omits these
+        relationships. Their space becomes <a href="storage-csr.html">gaps</a> for new ones</td></tr>
+        <tr><td>A whole table</td><td>all its pages become free</td></tr>
+      </table>
+    </div>
+    <p>There is no <code>VACUUM</code> statement. To make a database with many deleted nodes smaller,
+      export it and import it into a new file.</p>
+  </details>
+  <details id="statistics">
+    <summary>Statistics: what the planner knows about each table</summary>
+    <p>The planner estimates how many rows each step returns. It uses this information:</p>
+    <div class="card">
+      <table><tr><th>Fact</th><th>Kept for</th><th>Updated</th></tr>
+        <tr><td>Number of rows</td><td>each node table</td><td>on every insert and load</td></tr>
+        <tr><td>Number of different values, estimated by HyperLogLog (64 small
+        counters)</td><td>each column, except nested types</td><td>on every insert and
+        load</td></tr>
+        <tr><td>Smallest and largest value</td><td>each number, date and timestamp column</td><td>on
+        every insert and load</td></tr>
+        <tr><td>Rows, and average and largest number of neighbors</td><td>each relationship table,
+        in each direction</td><td>on request. The engine then caches the result until the table
+          changes</td></tr>
+      </table>
+      <p class="mute">Source:
+        <a href="https://github.com/LadybugDB/ladybug/tree/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/stats">stats</a>,
+        <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/planner/join_order/cardinality_estimator.cpp">cardinality_estimator.cpp</a>.</p>
+    </div>
+    <p>Most of these values only increase. A delete does not decrease them. The last row is a cache.
+      <code>ANALYZE</code> fills it for one table or for all tables. If you do not run it, the first query
+      that needs the numbers computes them. A load into a partitioned table does not update its column
+      statistics.</p>
+  </details>
 </main>
 <script src="../assets/databases.js"></script>
 <script src="../assets/site.js"></script>
-<script>
-/* path of a change */
-const kinds = {
-  'Insert a node': ['The row goes into the private LocalStorage of the transaction. The engine compares its primary key with the keys of the table and of its other new rows.', 'The engine adds the row to the last node group in memory, and the row gets its final position. The indexes get its primary key.', 'The engine compresses the rows in memory and writes them to pages.'],
-  'Insert a relationship': ['The row goes into LocalStorage once, with an index for each direction.', 'The engine copies the row to the forward table and the backward table in memory. Each table adds it to the list of its node.', 'The engine writes each changed CSR region again, with the new neighbors.'],
-  'Update a property': ['UpdateInfo holds the new value, next to the column. Other readers still see the old value. If this transaction inserted the row, the value changes in LocalStorage.', 'The new value gets the commit timestamp and becomes visible.', 'If the new value fits the compression of its segment, the engine changes the segment on its page. If it does not fit, the engine writes the segment to new pages.'],
-  'Delete': ['The row gets a delete version with the ID of this transaction. If this transaction inserted the row, the engine removes it from LocalStorage.', 'The delete version changes to the commit timestamp.', 'The engine saves the delete mark. The section on free space explains it.']
-};
-choices($('kind'), Object.keys(kinds), i => {
-  Object.values(kinds)[i].forEach((text, j) => { $('w' + j).textContent = text; });
-});
-
-/* COPY */
-const copy = [
-  ['1. Read in parallel', 'Threads read different parts of the files. Each thread fills its own node group in memory.'],
-  ['2. Sort relationships', 'This step is only for relationships. The engine first divides the rows by the node group of their node, once for each direction.'],
-  ['3. Write pages', 'The engine compresses a full node group and writes it to new pages. Nothing refers to these pages yet, so no other transaction sees them.'],
-  ['4. Check keys', 'If the table has a hash index, the engine adds each key to it and finds duplicates immediately. If not, the engine sorts and compares the keys at the end.'],
-  ['5. Commit and checkpoint', 'The rows are not in the log, so the commit usually runs a checkpoint. The checkpoint makes the new pages a part of the database.']
-];
-choices($('copySteps'), copy.map(c => c[0]), i => { $('copyText').textContent = copy[i][1]; });
-</script>
+<script src="../assets/lesson.js"></script>
+<script src="writes.js"></script>
 </body>
 </html>

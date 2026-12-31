@@ -65,6 +65,8 @@ The script stops and names the files. Keep the work of both sides:
 
 - `assets/databases.js` and the list in `index.html`: keep both databases. In `planned`, a topic stays
   only if neither side has written it.
+- `assets/contents.js` and `assets/words.js`: keep either version, then run `python tools/contents.py`. It
+  writes both again.
 - `<id>/SOURCES.md`: keep both sections.
 - A page or a guide: read both versions, and write one that has the facts of both.
 

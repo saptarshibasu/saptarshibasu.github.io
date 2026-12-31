@@ -3,128 +3,145 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Data sources and formats - LadybugDB internals</title>
-<meta name="description" content="Data sources and formats in LadybugDB: Which outside files and systems can it read?">
+<title>How does the database read outside files? - LadybugDB internals</title>
+<meta name="description" content="How LadybugDB threads share one file, and which files and databases it can read.">
 <link rel="icon" href="../assets/icon.svg">
 <link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/theme.js"></script>
 </head>
 <body>
 <noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All
   databases</a></p></noscript>
 <nav aria-label="Topics"><div id="tabs"></div></nav>
 <header>
-  <h1>Data sources and formats</h1>
+  <h1>How does the database read outside files?</h1>
+  <p class="meta"><span>About 5 minutes</span> <span>You need: <a href="query-journey.html">What happens to one query?</a></span>
+    <a href="#details">Go to the details</a></p>
 </header>
 <main>
-  <h2>Formats that the database can read and write</h2>
-  <div class="card">
-    <table><tr><th>Source</th><th>How you use it</th><th>Read</th><th>Write</th></tr>
-      <tr><td>CSV, also compressed with gzip</td><td rowspan="3"><code>LOAD FROM</code> to query a
-        file, <code>COPY FROM</code> to load it, <code>COPY (query) TO</code> to write
-        one</td><td>yes</td><td>yes, but not compressed</td></tr>
-      <tr><td>Parquet</td><td>yes</td><td>yes</td></tr>
-      <tr><td>NumPy (<code>.npy</code>), one file per column</td><td>yes</td><td>no</td></tr>
-      <tr><td>Tables in the memory of your program (Arrow)</td><td>through the language
-        package</td><td>yes</td><td>as a <a href="clients.html">query result</a></td></tr>
-      <tr><td>Parquet files as graph tables
-        (<a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/docs/icebug-disk.md">icebug-disk</a>)</td><td><code>CREATE NODE TABLE &hellip; WITH
-        (storage = &hellip;, format = 'icebug-disk')</code></td><td>yes</td><td>no</td></tr>
-      <tr><td>Another LadybugDB file</td><td><code>ATTACH</code></td><td>yes</td><td>no. Your own database is then also read-only until you close it, because the engine refuses <code>DETACH</code> too. The attached database becomes the default. To read your own tables, use <code>USE main</code></td></tr>
-      <tr><td>DuckDB, PostgreSQL, SQLite and others</td><td><code>ATTACH</code>, after you load an
-        <a href="extensions.html">extension</a></td><td>yes</td><td>depends on the
-        extension</td></tr>
-    </table>
-    <p class="mute">Source:
-      <a href="https://github.com/LadybugDB/ladybug/tree/6dacef83c43dff8629d173f2462b7735c863b729/src/processor/operator/persistent/reader">reader</a>, <a href="https://github.com/LadybugDB/ladybug/tree/6dacef83c43dff8629d173f2462b7735c863b729/src/function/export">export</a>,
-      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/binder/bind/bind_file_scan.cpp">bind_file_scan.cpp</a>.</p>
-  </div>
-  <p>If you do not set <code>file_format</code>, the extension of the file name gives the format. A pattern such as <code>data/*.csv</code> reads all files that match, and
-    they must have the same format. For CSV, the engine estimates the separator, the header and the
-    column types from the first rows.</p>
-  <p>The engine opens files through a <b>virtual file system</b>. It sends each path to the part that
-    knows this type of path. The core knows local files. The <code>httpfs</code> extension adds web
-    addresses and object stores such as S3. Source:
-    <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/common/file_system/virtual_file_system.cpp">virtual_file_system.cpp</a>.</p>
+  <p><code>LOAD FROM</code> queries a file, and <code>COPY FROM</code> loads it into a table. For most formats,
+    the engine divides the file into pieces. Many threads then read pieces at the same time.</p>
 
-  <h2>How threads share a scan</h2>
-  <p>Each thread takes one piece at a time. The format decides what a piece is.</p>
-  <div class="card">
-    <table><tr><th>Format</th><th>One piece</th></tr>
-      <tr><td>CSV</td><td>8 KB of the file</td></tr>
-      <tr><td>CSV with compression, or with <code>PARALLEL=FALSE</code></td><td>the whole
-        file: one thread reads it from start to end</td></tr>
-      <tr><td>Parquet</td><td>one <b>row group</b>, a block of rows that the file defines</td></tr>
-      <tr><td>NumPy</td><td>2,048 rows</td></tr>
-    </table>
-  </div>
-  <p>A piece of 8 KB can end inside a row. A simple rule makes sure that the engine reads each row
-    exactly once. This small file has pieces of 12 characters. Choose a piece.</p>
-  <div class="card">
-    <div class="row" id="piece"></div>
-    <div class="cells" id="csv"></div>
-    <p id="csvText"></p>
+  <section class="figure" id="figure" aria-label="Interactive figure: three pieces of a CSV file">
+    <ol class="steps">
+      <li><b>This CSV file has five rows and three pieces.</b> Each thread takes one piece at a time. The sign
+        ↵ is a line break.</li>
+      <li><b>Piece 1 ends inside the row of bob.</b> Which thread reads this row?</li>
+      <li><b>The thread of piece 1 reads the whole row.</b> It continues after the end of its piece, to
+        complete the last row. It reads ada and bob.</li>
+      <li><b>The thread of piece 2 starts after the first line break.</b> The text before it belongs to the
+        previous piece. This thread reads cleo and dan.</li>
+      <li><b>Piece 3 uses the same rule.</b> Its thread reads eve, to the end of the file. The engine reads
+        each row exactly once.</li>
+    </ol>
+  </section>
+
+  <h2>Why does it work this way?</h2>
+  <p><b>A CSV file has no list of its rows.</b> To find the start of each row, a thread must read the text. With
+    pieces of a fixed size, the threads can start immediately.</p>
+  <p><b>Two threads do not have to speak to each other.</b> Each thread uses the same rule, so it knows which
+    rows are its own.</p>
+
+  <h2>Check yourself</h2>
+  <div class="check" id="check1"><p>In a CSV file, a text in quotes contains a line break. You did not change
+    the settings. What can happen?</p></div>
+  <div class="check" id="check2"><p>A file has 50 columns, and your query uses two of them. With which format
+    does the engine not read the other 48?</p></div>
+
+  <h2 id="details">In depth</h2>
+  <p>All other facts, with links to the source code. <button id="openAll">Open all</button></p>
+  <details>
+    <summary>Formats that the database can read and write</summary>
+    <div class="card">
+      <table><tr><th>Source</th><th>How you use it</th><th>Read</th><th>Write</th></tr>
+        <tr><td>CSV, also compressed with gzip</td><td rowspan="3"><code>LOAD FROM</code> to query a
+          file, <code>COPY FROM</code> to load it, <code>COPY (query) TO</code> to write
+          one</td><td>yes</td><td>yes, but not compressed</td></tr>
+        <tr><td>Parquet</td><td>yes</td><td>yes</td></tr>
+        <tr><td>NumPy (<code>.npy</code>), one file per column</td><td>yes</td><td>no</td></tr>
+        <tr><td>Tables in the memory of your program (Arrow)</td><td>through the language
+          package</td><td>yes</td><td>as a <a href="clients.html">query result</a></td></tr>
+        <tr><td>Parquet files as graph tables
+          (<a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/docs/icebug-disk.md">icebug-disk</a>)</td><td><code>CREATE NODE TABLE &hellip; WITH
+          (storage = &hellip;, format = 'icebug-disk')</code></td><td>yes</td><td>no</td></tr>
+        <tr><td>Another LadybugDB file</td><td><code>ATTACH</code></td><td>yes</td><td>no. Your own database is then also read-only until you close it, because the engine refuses <code>DETACH</code> too. The attached database becomes the default. To read your own tables, use <code>USE main</code></td></tr>
+        <tr><td>DuckDB, PostgreSQL, SQLite and others</td><td><code>ATTACH</code>, after you load an
+          <a href="extensions.html">extension</a></td><td>yes</td><td>depends on the
+          extension</td></tr>
+      </table>
+      <p class="mute">Source:
+        <a href="https://github.com/LadybugDB/ladybug/tree/6dacef83c43dff8629d173f2462b7735c863b729/src/processor/operator/persistent/reader">reader</a>, <a href="https://github.com/LadybugDB/ladybug/tree/6dacef83c43dff8629d173f2462b7735c863b729/src/function/export">export</a>,
+        <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/binder/bind/bind_file_scan.cpp">bind_file_scan.cpp</a>.</p>
+    </div>
+    <p>If you do not set <code>file_format</code>, the extension of the file name gives the format. A pattern such as <code>data/*.csv</code> reads all files that match, and
+      they must have the same format. For CSV, the engine estimates the separator, the header and the
+      column types from the first rows.</p>
+    <p>The engine opens files through a <b>virtual file system</b>. It sends each path to the part that
+      knows this type of path. The core knows local files. The <code>httpfs</code> extension adds web
+      addresses and object stores such as S3. Source:
+      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/common/file_system/virtual_file_system.cpp">virtual_file_system.cpp</a>.</p>
+  </details>
+  <details>
+    <summary>The size of a piece, and line breaks inside quotes</summary>
+    <p>Each thread takes one piece at a time. The format decides what a piece is.</p>
+    <div class="card">
+      <table><tr><th>Format</th><th>One piece</th></tr>
+        <tr><td>CSV</td><td>8 KB of the file</td></tr>
+        <tr><td>CSV with compression, or with <code>PARALLEL=FALSE</code></td><td>the whole
+          file: one thread reads it from start to end</td></tr>
+        <tr><td>Parquet</td><td>one <b>row group</b>, a block of rows that the file defines</td></tr>
+        <tr><td>NumPy</td><td>2,048 rows</td></tr>
+      </table>
+    </div>
+    <p>A piece of 8 KB can end inside a row. The rule in the figure makes sure that the
+      engine reads each row exactly once. The figure has pieces of 12 characters.</p>
     <p class="mute">Source:
       <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/processor/operator/persistent/reader/csv/parallel_csv_reader.cpp">parallel_csv_reader.cpp</a>.</p>
-  </div>
-  <p>A line break inside quotes breaks this rule, because a thread cannot distinguish it from the end of
-    a row. The scan stops with an error that recommends <code>PARALLEL=FALSE</code>. With
-    <code>MULTILINE_PARALLEL=TRUE</code>, the engine first searches the file for safe places to divide it.</p>
-
-  <h2>What the source can skip</h2>
-  <p><b>Push down</b> means to give a part of the query to the source. The source then returns less data.</p>
-  <div class="card">
-    <table><tr><th>Source</th><th>Columns that the query does not use</th><th>Filters</th></tr>
-      <tr><td>CSV</td><td>read, but not converted</td><td>the engine applies it after the read</td></tr>
-      <tr><td>Parquet</td><td>not read</td><td>the engine applies it after the read. It does not use the
-        smallest and largest values in the file</td></tr>
-      <tr><td>Attached SQL database, if its extension supports it</td><td>not requested</td><td>sent as
-        <code>WHERE</code></td></tr>
-    </table>
-    <p class="mute">Source:
-      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/optimizer/projection_push_down_optimizer.cpp">projection_push_down_optimizer.cpp</a>,
-      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/optimizer/filter_push_down_optimizer.cpp">filter_push_down_optimizer.cpp</a>,
-      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/processor/operator/persistent/reader/parquet/parquet_reader.cpp">parquet_reader.cpp</a>.</p>
-  </div>
-
-  <h2>A graph in a SQL database</h2>
-  <p>After <code>ATTACH</code>, a <code>MATCH</code> can use the tables of the other database. The table
-    names show the part of the graph:</p>
-  <div class="card">
-    <div class="tree"><b>Attached database</b>
-      <div class="tree"><code>node_person</code>: rows are nodes</div>
-      <div class="tree"><code>rel_knows</code>: rows are relationships. Its foreign keys name the node
-        tables that it connects</div>
-      <div class="tree">any other name: an ordinary table</div></div>
-    <p>There are no neighbor lists for these tables, so a <code>MATCH</code> becomes joins. If every
-      table in the pattern is in the same database, the planner can make one SQL query from the whole
-      pattern. It then sends that query.</p>
-    <p class="mute">Source:
-      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/docs/foreign_rel_table.md">foreign_rel_table.md</a>,
-      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/table/foreign_rel_table.cpp">foreign_rel_table.cpp</a>,
-      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/optimizer/foreign_join_push_down_optimizer.cpp">foreign_join_push_down_optimizer.cpp</a>.</p>
-  </div>
-  <p>You cannot write to relationships of this type.</p>
+    <p>A line break inside quotes breaks this rule, because a thread cannot distinguish it from the end of
+      a row. The scan stops with an error that recommends <code>PARALLEL=FALSE</code>. With
+      <code>MULTILINE_PARALLEL=TRUE</code>, the engine first searches the file for safe places to divide it.</p>
+  </details>
+  <details>
+    <summary>What the engine can skip in each source</summary>
+    <p><b>Push down</b> means to give a part of the query to the source. The source then returns less data.</p>
+    <div class="card">
+      <table><tr><th>Source</th><th>Columns that the query does not use</th><th>Filters</th></tr>
+        <tr><td>CSV</td><td>read, but not converted</td><td>the engine applies it after the read</td></tr>
+        <tr><td>Parquet</td><td>not read</td><td>the engine applies it after the read. It does not use the
+          smallest and largest values in the file</td></tr>
+        <tr><td>Attached SQL database, if its extension supports it</td><td>not requested</td><td>sent as
+          <code>WHERE</code></td></tr>
+      </table>
+      <p class="mute">Source:
+        <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/optimizer/projection_push_down_optimizer.cpp">projection_push_down_optimizer.cpp</a>,
+        <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/optimizer/filter_push_down_optimizer.cpp">filter_push_down_optimizer.cpp</a>,
+        <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/processor/operator/persistent/reader/parquet/parquet_reader.cpp">parquet_reader.cpp</a>.</p>
+    </div>
+  </details>
+  <details>
+    <summary>A graph in a SQL database</summary>
+    <p>After <code>ATTACH</code>, a <code>MATCH</code> can use the tables of the other database. The table
+      names show the part of the graph:</p>
+    <div class="card">
+      <div class="tree"><b>Attached database</b>
+        <div class="tree"><code>node_person</code>: rows are nodes</div>
+        <div class="tree"><code>rel_knows</code>: rows are relationships. Its foreign keys name the node
+          tables that it connects</div>
+        <div class="tree">any other name: an ordinary table</div></div>
+      <p>There are no neighbor lists for these tables, so a <code>MATCH</code> becomes joins. If every
+        table in the pattern is in the same database, the planner can make one SQL query from the whole
+        pattern. It then sends that query.</p>
+      <p class="mute">Source:
+        <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/docs/foreign_rel_table.md">foreign_rel_table.md</a>,
+        <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/table/foreign_rel_table.cpp">foreign_rel_table.cpp</a>,
+        <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/optimizer/foreign_join_push_down_optimizer.cpp">foreign_join_push_down_optimizer.cpp</a>.</p>
+    </div>
+    <p>You cannot write to relationships of this type.</p>
+  </details>
 </main>
 <script src="../assets/databases.js"></script>
 <script src="../assets/site.js"></script>
-<script>
-/* CSV pieces */
-const csvText = 'ada,36\nbob,41\ncleo,29\ndan,50\neve,33\n', size = 12;
-const csvRows = csvText.split('\n').slice(0, -1);
-const starts = csvRows.map((r, i) => csvRows.slice(0, i).join('\n').length + (i ? 1 : 0));
-choices($('piece'), ['Piece 1', 'Piece 2', 'Piece 3'], i => {
-  // a piece reads the rows that start after its first character, or at the start of the file
-  const mine = starts.map(s => s === 0 ? i === 0 : s > i * size && s <= (i + 1) * size);
-  $('csv').textContent = '';
-  [...csvText].forEach((c, p) => {
-    const row = starts.filter(s => s <= p).length - 1, inside = p >= i * size && p < (i + 1) * size;
-    el('div', { className: 'cell' + (mine[row] ? ' hi' : inside ? '' : ' dim'), textContent: c === '\n' ? '\u21b5' : c }, $('csv'));
-  });
-  const names = csvRows.filter((r, j) => mine[j]).map(r => r.split(',')[0]).join(' and ');
-  $('csvText').textContent = `Piece ${i + 1} is characters ${i * size + 1} to ${Math.min((i + 1) * size, csvText.length)}. ` +
-    (i ? 'It starts after the first line break, because the row before the line break belongs to the previous piece.' : '') +
-    `It reads ${names}` + (i < 2 ? '. It continues after its own end, to complete the last row.' : ', to the end of the file.');
-});
-</script>
+<script src="../assets/lesson.js"></script>
+<script src="data-sources.js"></script>
 </body>
 </html>

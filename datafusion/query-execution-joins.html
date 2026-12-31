@@ -3,96 +3,149 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Group by and joins - Apache DataFusion internals</title>
-<meta name="description" content="The hash tables of a DataFusion group by and hash join, all join algorithms, and dynamic filters.">
+<title>How does a join find its matches? - Apache DataFusion internals</title>
+<meta name="description" content="How a hash join in Apache DataFusion finds matching rows, with the group by, the other joins and dynamic filters.">
 <link rel="icon" href="../assets/icon.svg">
 <link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/theme.js"></script>
 </head>
 <body>
 <noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All
   databases</a></p></noscript>
 <nav aria-label="Topics"><div id="tabs"></div></nav>
 <header>
-  <h1>Group by and joins</h1>
+  <h1>How does a join find its matches?</h1>
+  <p class="meta"><span>About 4 minutes</span> <span>You need: <a href="query-execution.html">How
+    do rows move through a plan?</a></span> <a href="#details">Go to the details</a></p>
 </header>
 <main>
-  <h2 id="group-by">Group by</h2>
-  <p>The table for <code>sum(amount) GROUP BY city</code> has three parts. The hash table holds only
-    group numbers. Keys and sums are simple arrays with one position for each group. Add rows to see the
-    change.</p>
-  <div class="card">
-    <div class="row"><button id="addRow">Add next row</button><button id="clearRows">Start again</button></div>
-    <div id="groups"></div>
-    <p id="groupText"></p>
-    <p class="mute">Source:
-      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/aggregates/group_values/mod.rs">group_values</a>. The real code does one of the three steps for the whole batch, and then the next step.</p>
-  </div>
-  <p>With several partitions the aggregation has two steps. Each partition first groups its own rows
-    (<code>Partial</code>). The engine then sends the small results to partitions by the hash of the
-    group key, and adds them (<code>FinalPartitioned</code>). The first step can be useless. If more
-    than 80% of the first 100,000 rows are new groups, it stops, and sends the rows on without groups.</p>
+<p>A join combines the rows of two tables that have the same value, such as the same city. DataFusion
+    usually puts one table in a <b>hash table</b> in memory. It then searches this table for each row of the
+    other one.</p>
 
-  <h2 id="joins">Join algorithms</h2>
-  <div class="card"><table>
-    <tr><th>Operator</th><th>How</th></tr>
-    <tr><td>HashJoinExec</td><td>puts one side in a hash table, then searches it for each row of the
-      other side</td></tr>
-    <tr><td>SortMergeJoinExec</td><td>reads two sorted inputs in parallel</td></tr>
-    <tr><td>NestedLoopJoinExec</td><td>tests every pair of rows, in batches</td></tr>
-    <tr><td>CrossJoinExec</td><td>returns every pair</td></tr>
-    <tr><td>SymmetricHashJoinExec</td><td>a hash table for each side, for inputs that never end</td></tr>
-    <tr><td>AsOfJoinExec</td><td>finds the nearest right row for each left row, such as the last price
-      before a sale. Both inputs are in order. The right input is in memory</td></tr>
-    <tr><td>PiecewiseMergeJoinExec</td><td>one comparison such as <code>a.x &lt; b.y</code>, with sorted
-      inputs. It is off by default</td></tr>
-  </table>
-    <p class="mute"><a href="query-planning.html">Planning</a> explains the choice between them. Source:
-      <a href="https://github.com/apache/datafusion/tree/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/joins">joins</a>.</p></div>
+  <section class="figure" id="figure" aria-label="Interactive figure: a hash join of shops and orders">
+    <ol class="steps">
+      <li><b>You want the shops in the city of each order.</b> There are four shops and many orders. The join
+        reads the smaller table first.</li>
+      <li><b>The join reads all shops into memory.</b> This table is the <b>build side</b>. The join has not
+        read an order.</li>
+      <li><b>It makes the hash table.</b> For each city, the table has the number of the first shop. If a city
+        has more shops, each shop has the number of the next one.</li>
+      <li><b>Now the orders arrive.</b> The first one is from Berlin. How many shops does the join read for this
+        order?</li>
+      <li><b>It reads two shops.</b> The hash table leads to row 0, and row 0 leads to row 2. Each match gives one
+        row of the result.</li>
+    </ol>
+  </section>
 
-  <h2>Inside the hash join</h2>
-  <p>The join reads the complete <b>build side</b> and makes one large batch from it. The table does not
-    store rows. It stores only row numbers. Rows with equal hashes form a chain. Choose a city.</p>
-  <div class="card">
-    <div class="row" id="probes"></div>
-    <div class="two">
-      <div><b>Map</b><div id="jmap"></div></div>
-      <div><b>Build rows and next</b><div id="jrows"></div></div>
+  <h2>Why does it work this way?</h2>
+  <p><b>The join does not compare each order with each shop.</b> A
+    <button class="term" data-means="Hash: a number that the engine computes from a value. Equal values have equal hashes.">hash</button>
+    of the city leads directly to the first shop.</p>
+  <p><b>The table must be complete before the first search.</b> Without a shop that arrives late, an order would lose a
+    match. The complete build side must also <a href="memory.html">fit in memory</a>.</p>
+  <p><b>For this reason, the smaller table is the better build side.</b> The planner
+    <a href="query-planning.html">chooses it</a> if it knows the sizes.</p>
+
+  <h2>Check yourself</h2>
+  <div class="check" id="check1"><p>One table has 10 rows, and the other has 1 million rows. For which one does
+    the planner make the hash table?</p></div>
+  <div class="check" id="check2"><p>An order is from Oslo, and no shop is there. What does the join
+    do?</p></div>
+
+  <h2 id="details">In depth</h2>
+  <p>All other facts, with links to the source code. <button id="openAll">Open all</button></p>
+  <details>
+    <summary>Inside the hash table: row numbers and chains</summary>
+    <p>The join reads the complete <b>build side</b> and makes one large batch from it. The table does not
+      store rows. It stores only row numbers. Rows with equal hashes form a chain. Choose a city.</p>
+    <div class="card">
+      <div class="row" id="probes"></div>
+      <div class="two">
+        <div><b>Map</b><div id="jmap"></div></div>
+        <div><b>Build rows and next</b><div id="jrows"></div></div>
+      </div>
+      <p id="jText"></p>
+      <p class="mute">The table stores each number plus 1, so that 0 can mean "end". Source:
+        <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/joins/join_hash_map.rs">join_hash_map.rs</a>. For one integer key with a
+        small range, the join uses a simple array and no map.</p>
     </div>
-    <p id="jText"></p>
-    <p class="mute">The table stores each number plus 1, so that 0 can mean "end". Source:
-      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/joins/join_hash_map.rs">join_hash_map.rs</a>. For one integer key with a small range, the join uses a simple array and no map.</p>
-  </div>
-  <div class="two">
-    <div class="file main"><b>CollectLeft</b><span>one table for all partitions of the probe side. The
-      planner chooses this mode if a side is under 4 MB. If it does not know the size, the limit is
-      131,072 rows</span></div>
-    <div class="file"><b>Partitioned</b><span>the hash of the join key divides both sides into
-      partitions. Each partition has its own table</span></div>
-  </div>
-
-  <h2 id="dynamic">Dynamic filters</h2>
-  <p>When the build side of a join is complete, the join knows its keys. It sends them to the scan of
-    the other side as a new filter. The scan can then skip data that it has not read. This join has two
-    keys on one side, and a file of 1 million rows on the other side.</p>
+    <p>The figure is simplified. It shows one order at a time, but the join searches for a whole batch.</p>
+  </details>
+  <details>
+    <summary>One table for all threads, or one for each partition</summary>
+    <p>A <b>partition</b> is a part of the rows that has its own stream. The side that the join does not hold in
+      memory is the <b>probe side</b>.</p>
+    <div class="two">
+      <div class="file main"><b>CollectLeft</b><span>one table for all partitions of the probe side. The
+        planner chooses this mode if a side is under 4 MB. If it does not know the size, the limit is
+        131,072 rows</span></div>
+      <div class="file"><b>Partitioned</b><span>the hash of the join key divides both sides into
+        partitions. Each partition has its own table</span></div>
+    </div>
+  </details>
+  <details id="dynamic">
+    <summary>Dynamic filters: how a join helps the scan to skip data</summary>
+    <p>When the build side of a join is complete, the join knows its keys. It sends them to the scan of
+      the other side as a new filter. The scan can then skip data that it has not read. This join has two
+      keys on one side, and a file of 1 million rows on the other side.</p>
 <pre>DataSourceExec: big.parquet, predicate=DynamicFilter
   [ id &gt;= 250001 AND id &lt;= 250007 AND id IN (250001, 250007) ]</pre>
-  <div class="card"><table class="compact">
-    <tr><th></th><th>Without</th><th>With</th></tr>
-    <tr><td>Row groups read</td><td>10 of 10</td><td>1 of 10</td></tr>
-    <tr><td>Rows out of the scan</td><td>1,000,000</td><td>20,480</td></tr>
-    <tr><td>Bytes read</td><td>5.8 MB</td><td>0.4 MB</td></tr>
-  </table>
+    <table class="compact">
+      <tr><th></th><th>Without</th><th>With</th></tr>
+      <tr><td>Row groups read</td><td>10 of 10</td><td>1 of 10</td></tr>
+      <tr><td>Rows out of the scan</td><td>1,000,000</td><td>20,480</td></tr>
+      <tr><td>Bytes read</td><td>5.8 MB</td><td>0.4 MB</td></tr>
+    </table>
     <p class="mute">Source of the numbers: <code>EXPLAIN ANALYZE</code>. Source:
-      <a href="https://github.com/apache/datafusion/tree/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-expr/src/expressions/dynamic_filters">dynamic_filters</a>.</p></div>
-  <p>A join sends a filter only if it may remove rows of the other side. In <code>big LEFT JOIN
-    two</code> every row of <code>big</code> must stay. There is no filter, and the scan reads all
-    1,000,000 rows.</p>
-  <p>A sort with a limit also sends a filter. For <code>ORDER BY id DESC LIMIT 2</code> the scan of this
-    file starts with the last row group. The sort then sends the filter <code>id &gt; 999999</code>, and
-    the scan skips the other nine row groups.</p>
+      <a href="https://github.com/apache/datafusion/tree/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-expr/src/expressions/dynamic_filters">dynamic_filters</a>.</p>
+    <p>A join sends a filter only if it may remove rows of the other side. In <code>big LEFT JOIN
+      two</code> every row of <code>big</code> must stay. There is no filter, and the scan reads all
+      1,000,000 rows.</p>
+    <p>A sort with a limit also sends a filter. For <code>ORDER BY id DESC LIMIT 2</code> the scan of this
+      file starts with the last row group. The sort then sends the filter <code>id &gt; 999999</code>, and
+      the scan skips the other nine row groups.</p>
+  </details>
+  <details id="joins">
+    <summary>All seven join algorithms</summary>
+    <div class="card"><table>
+      <tr><th>Operator</th><th>How</th></tr>
+      <tr><td>HashJoinExec</td><td>puts one side in a hash table, then searches it for each row of the
+        other side</td></tr>
+      <tr><td>SortMergeJoinExec</td><td>reads two sorted inputs in parallel</td></tr>
+      <tr><td>NestedLoopJoinExec</td><td>tests every pair of rows, in batches</td></tr>
+      <tr><td>CrossJoinExec</td><td>returns every pair</td></tr>
+      <tr><td>SymmetricHashJoinExec</td><td>a hash table for each side, for inputs that never end</td></tr>
+      <tr><td>AsOfJoinExec</td><td>finds the nearest right row for each left row, such as the last price
+        before a sale. Both inputs are in order. The right input is in memory</td></tr>
+      <tr><td>PiecewiseMergeJoinExec</td><td>one comparison such as <code>a.x &lt; b.y</code>, with sorted
+        inputs. It is off by default</td></tr>
+    </table></div>
+    <p class="mute"><a href="query-planning.html">Planning</a> explains the choice between them. Source:
+      <a href="https://github.com/apache/datafusion/tree/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/joins">joins</a>.</p>
+  </details>
+  <details id="group-by">
+    <summary>Group by: a hash table for sums</summary>
+    <p>The table for <code>sum(amount) GROUP BY city</code> has three parts. The hash table holds only
+      group numbers. Keys and sums are simple arrays with one position for each group. Add rows to see the
+      change.</p>
+    <div class="card">
+      <div class="row"><button id="addRow">Add next row</button><button id="clearRows">Start again</button></div>
+      <div id="groups"></div>
+      <p id="groupText"></p>
+      <p class="mute">Source:
+        <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/aggregates/group_values/mod.rs">group_values</a>. The real code does one
+        of the three steps for the whole batch, and then the next step.</p>
+    </div>
+    <p>With several partitions the aggregation has two steps. Each partition first groups its own rows
+      (<code>Partial</code>). The engine then sends the small results to partitions by the hash of the
+      group key, and adds them (<code>FinalPartitioned</code>). The first step can be useless. If more
+      than 80% of the first 100,000 rows are new groups, it stops, and sends the rows on without groups.</p>
+  </details>
 </main>
 <script src="../assets/databases.js"></script>
 <script src="../assets/site.js"></script>
+<script src="../assets/lesson.js"></script>
 <script src="data.js"></script>
 <script src="query-execution-joins.js"></script>
 </body>

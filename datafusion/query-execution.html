@@ -7,6 +7,7 @@
 <meta name="description" content="How the operators of a DataFusion plan request batches of rows from each other, and why a query can stop early.">
 <link rel="icon" href="../assets/icon.svg">
 <link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/theme.js"></script>
 </head>
 <body>
 <noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All
@@ -62,8 +63,8 @@ WHERE amount &gt; 20 LIMIT 2;</pre>
   <div class="check" id="check2"><p>The figure has <code>LIMIT 2</code>. You change it to <code>LIMIT 3</code>.
     What does Limit do after the first batch?</p></div>
 
-  <h2 id="details">Details</h2>
-  <p>You do not need these to understand the idea. <button id="openAll">Open all</button></p>
+  <h2 id="details">In depth</h2>
+  <p>All other facts, with links to the source code. <button id="openAll">Open all</button></p>
   <details>
     <summary>The real plan of the figure, and what the engine measured</summary>
     <p>In the real plan the limit is a part of the filter operator, <code>FilterExec</code>. The scan operator

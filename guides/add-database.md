@@ -67,3 +67,6 @@ in the database's entry with full commits: `also: [['<owner>/<repository>', '<co
 Write `index.html` first, then `source-map.html` and `query-journey.html`, which teach you the
 code. Continue in the order of `TOPICS`, and write `core-ideas.html` last, because it links to the
 others. Use `write-topic.md` for each.
+
+When the topics exist, add two lists to the entry: `start`, the pages that a new reader needs first, and
+`deep`, the mechanisms that a reader with experience looks for first. `lessons.md` describes both.

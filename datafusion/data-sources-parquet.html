@@ -7,6 +7,7 @@
 <meta name="description" content="How DataFusion uses the smallest and largest values in a Parquet file to skip data, and when this does not help.">
 <link rel="icon" href="../assets/icon.svg">
 <link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/theme.js"></script>
 </head>
 <body>
 <noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All
@@ -49,8 +50,8 @@
     is <code>amount &gt; 20</code>. Can the engine skip the group?</p></div>
   <div class="check" id="check2"><p>Your queries filter by city, and they read the whole file. What helps?</p></div>
 
-  <h2 id="details">Details</h2>
-  <p>You do not need these to understand the idea. <button id="openAll">Open all</button></p>
+  <h2 id="details">In depth</h2>
+  <p>All other facts, with links to the source code. <button id="openAll">Open all</button></p>
   <details>
     <summary>Three filters on this file, with the measured result</summary>
     <p>The reader checks large parts first and then small parts. It reads only the parts that can hold a

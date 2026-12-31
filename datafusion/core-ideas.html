@@ -3,17 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Core ideas - Apache DataFusion internals</title>
-<meta name="description" content="Core ideas in Apache DataFusion: The few ideas that set it apart.">
+<title>What makes DataFusion different? - Apache DataFusion internals</title>
+<meta name="description" content="The five ideas that make Apache DataFusion different from most query engines.">
 <link rel="icon" href="../assets/icon.svg">
 <link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/theme.js"></script>
 </head>
 <body>
 <noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All
   databases</a></p></noscript>
 <nav aria-label="Topics"><div id="tabs"></div></nav>
 <header>
-  <h1>Core ideas</h1>
+  <h1>What makes DataFusion different?</h1>
+  <p class="meta"><span>About 3 minutes</span> <span>You need: <a href="index.html">What is
+    Apache DataFusion?</a></span>
+    <a href="#details">Go to the details</a></p>
 </header>
 <main>
   <p>DataFusion is a query engine that other projects use to build databases. Five ideas make it
@@ -42,12 +46,19 @@
         MB and not 5.8 MB.</p>
       <a href="query-execution-joins.html#dynamic">Dynamic filters</a></div>
   </div>
-  <p>Other parts are common in analytical engines: <a href="functions.html">functions that work on whole
-    columns</a>, <a href="query-execution.html">operators that request batches</a> and
-    <a href="partitioning.html">partitions that run in parallel</a>. The planner is simpler than in many
-    of them. It has <a href="query-planning.html">no search for the best join order</a>.</p>
+
+  <h2 id="details">In depth</h2>
+  <p>You do not need this to understand the five ideas. <button id="openAll">Open all</button></p>
+  <details>
+    <summary>What DataFusion has in common with other engines</summary>
+    <p>Other parts are common in analytical engines: <a href="functions.html">functions that work on whole
+      columns</a>, <a href="query-execution.html">operators that request batches</a> and
+      <a href="partitioning.html">partitions that run in parallel</a>. The planner is simpler than in many
+      of them. It has <a href="query-planning.html">no search for the best join order</a>.</p>
+  </details>
 </main>
 <script src="../assets/databases.js"></script>
 <script src="../assets/site.js"></script>
+<script src="../assets/lesson.js"></script>
 </body>
 </html>

@@ -3,6 +3,7 @@
 Source paths are checked in the copy that tools/source.py keeps, which is fetched when missing.
 Exit code 1 if there are errors. Needs only Python and git; changes nothing.
 """
+import html.parser
 import re
 import subprocess
 import sys
@@ -11,6 +12,7 @@ if {'-h', '--help'} & set(sys.argv[1:]) and __name__ == '__main__':
     sys.exit(__doc__)
 
 sys.dont_write_bytecode = True
+import contents  # noqa: E402
 from public import problems  # noqa: E402
 from source import ROOT, fetch  # noqa: E402
 
@@ -24,6 +26,30 @@ def read(path):
 def files_in(entry, key):
     m = re.search(rf'\b{key}: \[(.*?)\]', entry, re.S)
     return re.findall(r"'([\w-]+\.html)'", m[1]) if m else []
+
+
+class Tags(html.parser.HTMLParser):
+    """Finds the first end tag that does not fit. These tags need one."""
+    pairs = set('div details summary section table ul ol pre main header nav h1 h2 h3 a b button span code'.split())
+
+    def __init__(self, text):
+        super().__init__()
+        self.stack, self.bad = [], ''
+        self.feed(text)
+        if self.stack and not self.bad:
+            self.bad = f'<{self.stack[-1][0]}> of line {self.stack[-1][1]} is not closed'
+
+    def handle_starttag(self, tag, attrs):
+        if tag in self.pairs:
+            self.stack.append((tag, self.getpos()[0]))
+
+    def handle_endtag(self, tag):
+        if tag not in self.pairs or self.bad:
+            return
+        if self.stack and self.stack[-1][0] == tag:
+            self.stack.pop()
+        else:
+            self.bad = f'</{tag}> in line {self.getpos()[0]} does not fit'
 
 
 def check_page(page):
@@ -85,6 +111,12 @@ def check_database(entry, topics):
         errors.append(f'{db}/NOTICE.txt: must name {field("name")} and github.com/{repo}, '
                       'with no CHANGE-ME left')
 
+    # the links for readers with experience
+    deep = re.search(r'\n    deep: \[(.*?)\n    \]', entry, re.S)
+    for f, _, anchor in (link.partition('#') for link in re.findall(r"\['([^']+)'", deep[1] if deep else '')):
+        if not (folder / f).exists() or anchor and f'id="{anchor}"' not in read(folder / f):
+            errors.append(f'{db}: "deep" in assets/databases.js links to {f}#{anchor}, which does not exist')
+
     # the main repository, then any others the entry lists under "also"
     repos = [(repo, commit)] if repo else []
     also = re.search(r'\balso: \[(.*?\])\s*\]', entry, re.S)
@@ -94,7 +126,7 @@ def check_database(entry, topics):
     wanted, linked = [{} for _ in repos], {}
     for p in sorted([*folder.glob('*.html'), *folder.glob('*.js')]):
         text, name = read(p), f'{db}/{p.name}'
-        if len(text) > 10000:
+        if len(text) > 12000:
             warnings.append(f'{name}: {len(text)} characters, consider splitting')
         if p.suffix == '.html':
             for script in ('../assets/databases.js', '../assets/site.js', p.stem + '.js'):
@@ -103,8 +135,12 @@ def check_database(entry, topics):
                     errors.append(f'{name}: does not load {script}')
             if re.findall(r'<link rel="stylesheet" href="(.*?)"', text) != ['../assets/style.css'] or '<style' in text:
                 errors.append(f'{name}: every page has the same design: load assets/style.css and no other style')
-            if 'class="steps"' in text and 'src="../assets/lesson.js"' not in text:
-                errors.append(f'{name}: a figure in steps needs assets/lesson.js')
+            if re.search('class="steps"|id="openAll"|class="check"', text) and 'src="../assets/lesson.js"' not in text:
+                errors.append(f'{name}: steps, questions and details need assets/lesson.js')
+            if '<p class="meta">' not in text:
+                errors.append(f'{name}: no <p class="meta"> below the title, see guides/lessons.md')
+            if 'src="../assets/theme.js"' not in text:
+                errors.append(f'{name}: no assets/theme.js in <head>, for the theme that the reader chose')
             if 'id="tabs"' not in text:
                 errors.append(f'{name}: no place for the menus, <div id="tabs">')
             if '<meta name="description"' not in text:
@@ -221,6 +257,8 @@ for page in sorted(p for p in ROOT.glob('**/*.html') if '.claude' not in p.relat
     if not only or page.parent.name in (only, ROOT.name, '_template'):
         check_page(page)
 errors += problems()
+if contents.old():
+    errors.append(f'assets: {", ".join(contents.old())} out of date: run python tools/contents.py')
 for w in warnings:
     print('warning:', w)
 for e in errors:

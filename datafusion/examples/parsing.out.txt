@@ -33,3 +33,16 @@ Arrow error: Cast error: Cannot cast string 'abc' to value of Int32 type
 +---+
 | NULL |
 +---+
+
+# a name in quotes keeps its capital letters
+> CREATE TABLE t(city VARCHAR) AS VALUES ('Berlin');
+> SELECT "City" FROM t;
+> SELECT City FROM t;
+Schema error: No field named "City". Did you mean 't.city'?
+Column names are case sensitive. You can use double quotes to refer to the t.city column or disable the datafusion.sql_parser.enable_ident_normalization configuration.
+Valid fields are t.city.
++---+
+| city |
++---+
+| Berlin |
++---+

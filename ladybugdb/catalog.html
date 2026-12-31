@@ -3,98 +3,132 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Catalog and types - LadybugDB internals</title>
-<meta name="description" content="Catalog and types in LadybugDB: How does it know its tables, columns and types?">
+<title>How does the database know its tables and types? - LadybugDB internals</title>
+<meta name="description" content="The LadybugDB catalog: tables, types, and what each transaction sees when a table changes.">
 <link rel="icon" href="../assets/icon.svg">
 <link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/theme.js"></script>
 </head>
 <body>
 <noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All
   databases</a></p></noscript>
 <nav aria-label="Topics"><div id="tabs"></div></nav>
 <header>
-  <h1>Catalog and types</h1>
+  <h1>How does the database know its tables and types?</h1>
+  <p class="meta"><span>About 4 minutes</span> <span>You need: <a href="transactions.html">Who sees a change, and when?</a></span>
+    <a href="#details">Go to the details</a></p>
 </header>
 <main>
-  <h2>Structure of the catalog</h2>
-  <div class="card">
-    <p>The catalog has its own pages. It consists of 11 lists, one after another:</p>
-    <div class="row"><span class="box">tables</span><span class="box">sequences</span><span
-      class="box">functions</span><span class="box">types</span><span
-      class="box">indexes</span><span class="box">constraints</span><span
-      class="box">macros</span><span class="box">internal tables</span><span class="box">internal
-      sequences</span><span class="box">internal functions</span><span
-      class="box">graphs</span></div>
-    <div class="tree"><b>each list</b>: next object ID, number of entries, then the entries
-      <div class="tree"><b>each entry</b>: type, name, object ID, and a mark if it belongs to another entry
-        <div class="tree">table entries add: comment, properties (name, type, default)
-          <div class="tree">node table adds: primary key name, sort and storage settings,
-            partitioning</div>
-          <div class="tree">relationship table adds: multiplicities, storage direction, the pairs of
-            node tables that it connects</div></div></div></div>
-    <p class="mute">Source:
-      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/catalog/catalog.cpp">catalog.cpp</a> and <a href="https://github.com/LadybugDB/ladybug/tree/6dacef83c43dff8629d173f2462b7735c863b729/src/catalog/catalog_entry">catalog_entry</a>.</p>
-  </div>
-  <p>While the database is open, the whole catalog is in memory. If the catalog changed, a <a
-    href="recovery.html">checkpoint</a> writes it to the file again. The <a
-    href="storage-metadata.html">metadata</a> is separate. It records where the data of each table is.</p>
+  <p>The <b>catalog</b> is the list of all tables, with their columns and types. While the database is open,
+    the whole catalog is in memory. If a table changes, its entry gets a new version, so each transaction
+    sees the columns that are correct for it.</p>
 
-  <h2>Schema changes</h2>
-  <p><code>CREATE</code>, <code>ALTER</code> and <code>DROP</code> of a table are part of a transaction,
-    like changes to data. The engine does not edit an entry. A change puts a new version in front of the
-    old version. Each transaction sees its own changes, and the newest version that another transaction
-    committed before it started. This example shows one <code>ALTER TABLE Person ADD age INT64</code>.</p>
-  <div class="card">
-    <div class="row" id="alter"></div>
-    <div class="lane"><b>Versions of Person</b><div class="row" id="versions"></div></div>
-    <table><tr><th>Transaction</th><th>What it sees</th></tr>
-      <tr><td>A, which runs the ALTER</td><td id="seeA"></td></tr>
-      <tr><td>B, which started before the ALTER</td><td id="seeB"></td></tr>
-      <tr><td>C, which starts now</td><td id="seeC"></td></tr>
-    </table>
-    <p id="alterText"></p>
-    <p class="mute">Source:
-      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/catalog/catalog_set.cpp">catalog_set.cpp</a>.</p>
-  </div>
-  <p>If two transactions change the same entry at the same time, the second one gets an error. A dropped
-    table leaves an entry that marks it as deleted. Each change also increases the version number of the
-    catalog. The engine then plans <a href="clients.html">prepared statements</a> again.</p>
+  <section class="figure" id="figure" aria-label="Interactive figure: versions of one catalog entry">
+    <ol class="steps">
+      <li><b>The catalog has one entry for the table Person.</b> It has one version, and every transaction sees
+        its two columns.</li>
+      <li><b>Transaction A adds a column</b> with <code>ALTER TABLE Person ADD age INT64</code>. The engine
+        does not edit the entry. It puts a new version in front, and only A sees it.</li>
+      <li><b>A commits at time 9.</b> B is still open. It started before the <code>ALTER</code>. Which columns
+        does B see now?</li>
+      <li><b>B still sees the old version.</b> It started before 9. C started after 9, so it sees the new
+        version.</li>
+      <li><b>A can also roll back.</b> Then the engine removes the new version, and every transaction sees the
+        old one.</li>
+    </ol>
+  </section>
 
-  <h2>Data types</h2>
-  <p>A <b>logical type</b> gives the meaning of a value. A <b>physical type</b> gives the layout of its
-    bytes. Several logical types can share one physical type, so the code for storage and compression
-    has fewer cases.</p>
-  <div class="card">
-    <table><tr><th>Logical type</th><th>Physical type</th></tr>
-      <tr><td>BOOL, INT8 to INT128, UINT8 to UINT128, FLOAT, DOUBLE</td><td>themselves</td></tr>
-      <tr><td>DATE</td><td>INT32: days since 1 January 1970</td></tr>
-      <tr><td>TIMESTAMP and its variants, SERIAL</td><td>INT64</td></tr>
-      <tr><td>UUID</td><td>INT128</td></tr>
-      <tr><td>DECIMAL(precision, scale)</td><td>a whole number: INT16 for up to 4 digits, INT32 up
-        to 9, INT64 up to 18, INT128 up to 38</td></tr>
-      <tr><td>STRING, BLOB</td><td>a string (see below this table)</td></tr>
-      <tr><td>LIST, MAP</td><td>a list. A map is a list of key and value pairs</td></tr>
-      <tr><td>ARRAY</td><td>an array: every value has the same number of elements</td></tr>
-      <tr><td>STRUCT, UNION, and nodes, relationships and paths in a query</td><td>a struct: one
-        column for each field</td></tr>
-    </table>
-    <p class="mute">Source: <code>getPhysicalType</code> in
-      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/common/types/types.cpp">types.cpp</a>.</p>
-  </div>
-  <p>In memory, a string uses 16 bytes: 4 for the length and 12 for text. Type a string to see its layout.</p>
-  <div class="card">
-    <label class="chk">Text <input type="text" id="str" value="Ladybug" maxlength="40"></label>
-    <div class="row" id="strOut"></div>
-    <p id="strText"></p>
+  <h2>Why does it work this way?</h2>
+  <p><b>A query needs columns that do not change while it runs.</b> With versions, one transaction can change a
+    table while other transactions read it.</p>
+  <p><b>The same rule is true for rows.</b> A transaction sees its own changes, and the newest version that was
+    committed before it started.</p>
+
+  <h2>Check yourself</h2>
+  <div class="check" id="check1"><p>Two open transactions both change the table Person. What does the second
+    one get?</p></div>
+  <div class="check" id="check2"><p>A program prepared a query. Then a column is added to a table. What happens
+    when the program runs the query again?</p></div>
+
+  <h2 id="details">In depth</h2>
+  <p>All other facts, with links to the source code. <button id="openAll">Open all</button></p>
+  <details>
+    <summary>What is in the catalog</summary>
+    <div class="card">
+      <p>The catalog has its own pages. It consists of 11 lists, one after another:</p>
+      <div class="row"><span class="box">tables</span><span class="box">sequences</span><span
+        class="box">functions</span><span class="box">types</span><span
+        class="box">indexes</span><span class="box">constraints</span><span
+        class="box">macros</span><span class="box">internal tables</span><span class="box">internal
+        sequences</span><span class="box">internal functions</span><span
+        class="box">graphs</span></div>
+      <div class="tree"><b>each list</b>: next object ID, number of entries, then the entries
+        <div class="tree"><b>each entry</b>: type, name, object ID, and a mark if it belongs to another entry
+          <div class="tree">table entries add: comment, properties (name, type, default)
+            <div class="tree">node table adds: primary key name, sort and storage settings,
+              partitioning</div>
+            <div class="tree">relationship table adds: multiplicities, storage direction, the pairs of
+              node tables that it connects</div></div></div></div>
+      <p class="mute">Source:
+        <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/catalog/catalog.cpp">catalog.cpp</a> and <a href="https://github.com/LadybugDB/ladybug/tree/6dacef83c43dff8629d173f2462b7735c863b729/src/catalog/catalog_entry">catalog_entry</a>.</p>
+    </div>
+    <p>While the database is open, the whole catalog is in memory. If the catalog changed, a <a
+      href="recovery.html">checkpoint</a> writes it to the file again. The <a
+      href="storage-metadata.html">metadata</a> is separate. It records where the data of each table is.</p>
+  </details>
+  <details>
+    <summary>The rules for a change to a table</summary>
+    <p><code>CREATE</code>, <code>ALTER</code> and <code>DROP</code> of a table are part of a transaction,
+      like changes to data. The engine does not edit an entry. A change puts a new version in front of the
+      old version. Each transaction sees its own changes, and the newest version that another transaction
+      committed before it started.</p>
     <p class="mute">Source:
-      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/include/common/types/string_t.h">string_t.h</a>.</p>
-  </div>
-  <p>On disk, strings have a different layout. <a href="storage-pages.html">Pages and compression</a>
-    explains it, and shows which methods can compress each type. <code>CREATE TYPE</code> gives a new
-    name to a type.</p>
+        <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/catalog/catalog_set.cpp">catalog_set.cpp</a>.</p>
+    <p>If two transactions change the same entry at the same time, the second one gets an error. A dropped
+      table leaves an entry that marks it as deleted. Each change also increases the version number of the
+      catalog. The engine then plans <a href="clients.html">prepared statements</a> again.</p>
+  </details>
+  <details>
+    <summary>Data types: how each type is stored</summary>
+    <p>A <b>logical type</b> gives the meaning of a value. A <b>physical type</b> gives the layout of its
+      bytes. Several logical types can share one physical type, so the code for storage and compression
+      has fewer cases.</p>
+    <div class="card">
+      <table><tr><th>Logical type</th><th>Physical type</th></tr>
+        <tr><td>BOOL, INT8 to INT128, UINT8 to UINT128, FLOAT, DOUBLE</td><td>themselves</td></tr>
+        <tr><td>DATE</td><td>INT32: days since 1 January 1970</td></tr>
+        <tr><td>TIMESTAMP and its variants, SERIAL</td><td>INT64</td></tr>
+        <tr><td>UUID</td><td>INT128</td></tr>
+        <tr><td>DECIMAL(precision, scale)</td><td>a whole number: INT16 for up to 4 digits, INT32 up
+          to 9, INT64 up to 18, INT128 up to 38</td></tr>
+        <tr><td>STRING, BLOB</td><td>a string (see the next box)</td></tr>
+        <tr><td>LIST, MAP</td><td>a list. A map is a list of key and value pairs</td></tr>
+        <tr><td>ARRAY</td><td>an array: every value has the same number of elements</td></tr>
+        <tr><td>STRUCT, UNION, and nodes, relationships and paths in a query</td><td>a struct: one
+          column for each field</td></tr>
+      </table>
+      <p class="mute">Source: <code>getPhysicalType</code> in
+        <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/common/types/types.cpp">types.cpp</a>.</p>
+    </div>
+  </details>
+  <details>
+    <summary>How a string is stored</summary>
+    <p>In memory, a string uses 16 bytes: 4 for the length and 12 for text. Type a string to see its layout.</p>
+    <div class="card">
+      <label class="chk">Text <input type="text" id="str" value="Ladybug" maxlength="40"></label>
+      <div class="row" id="strOut"></div>
+      <p id="strText"></p>
+      <p class="mute">Source:
+        <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/include/common/types/string_t.h">string_t.h</a>.</p>
+    </div>
+    <p>On disk, strings have a different layout. <a href="storage-pages.html">Pages and compression</a>
+      explains it, and shows which methods can compress each type. <code>CREATE TYPE</code> gives a new
+      name to a type.</p>
+  </details>
 </main>
 <script src="../assets/databases.js"></script>
 <script src="../assets/site.js"></script>
+<script src="../assets/lesson.js"></script>
 <script src="catalog.js"></script>
 </body>
 </html>

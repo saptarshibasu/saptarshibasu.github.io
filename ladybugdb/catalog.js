@@ -1,20 +1,49 @@
-/* versions of a catalog entry */
+/* versions of a catalog entry, newest first, and what transactions A, B and C see */
 const oldV = 'id, name', newV = 'id, name, age';
 const alter = [
-  ['1. Before', [['committed at 5', oldV]], [oldV, oldV, oldV], 'There is one version, and every transaction sees it.'],
-  ['2. ALTER runs', [['written by A', newV], ['committed at 5', oldV]], [newV, oldV, oldV], 'The new version has the ID of transaction A, so only A sees it.'],
-  ['3. A commits', [['committed at 9', newV], ['committed at 5', oldV]], ['finished', oldV, newV], 'The commit time, 9, replaces the ID. B started before 9, so it still sees the old version. C started after 9, so it sees the new version.'],
-  ['If A rolls back', [['committed at 5', oldV]], ['finished', oldV, oldV], 'The engine removes the new version.']
+  [[['committed at 5', oldV]], [oldV, oldV, oldV]],
+  [[['written by A', newV], ['committed at 5', oldV]], [newV, oldV, oldV]],
+  [[['committed at 9', newV], ['committed at 5', oldV]], ['finished', '?', '?']],
+  [[['committed at 9', newV], ['committed at 5', oldV]], ['finished', oldV, newV]],
+  [[['committed at 5', oldV]], ['finished', oldV, oldV]]
 ];
-choices($('alter'), alter.map(a => a[0]), i => {
-  $('versions').textContent = '';
-  alter[i][1].forEach(([when, cols], j) => {
-    if (j) el('span', { className: 'mute', textContent: '\u2192' }, $('versions'));
-    el('span', { className: 'box' + (j === 0 ? ' hi' : ''), textContent: `${cols} (${when})` }, $('versions'));
-  });
-  ['seeA', 'seeB', 'seeC'].forEach((id, j) => { $(id).textContent = alter[i][2][j]; });
-  $('alterText').textContent = alter[i][3];
+const who = ['A, which runs the ALTER', 'B, which started before the ALTER', 'C, which starts now'];
+const fig = steps($('figure'), {
+  names: ['Next: add a column', 'Next: commit', 'Show me', 'Next: a rollback'],
+  guess: {
+    at: 2,
+    answers: [
+      ['id, name, age', '<b>No.</b> B started before the commit, so the new version stays hidden from it.'],
+      ['id, name', '<b>✓ Yes.</b> The new version has the commit time 9, and B started before that.'],
+      ['None: B gets an error', '<b>No.</b> The old version is still there, so B can continue.']
+    ],
+    shown: 'B sees <code>id, name</code>. The new version has the commit time 9, and B started before that.'
+  },
+  draw: i => {
+    versions.innerHTML = '';
+    const [list, sees] = alter[i];
+    list.forEach(([when, cols], v) => el('div', {
+      className: 'cell' + ((i === 1 || i === 2) && v === 0 ? ' changed' : ''), innerHTML: `<b>${cols}</b><small>${when}</small>`
+    }, versions));
+    view.innerHTML = '<tr><th>Transaction</th><th>What it sees</th></tr>'
+      + who.map((name, t) => `<tr><td>${name}</td><td>${sees[t]}</td></tr>`).join('');
+  }
 });
+el('p', {className: 'label', innerHTML: '<b>Versions of the entry Person</b>, the newest first'}, fig.picture);
+const versions = el('div', {className: 'cells'}, fig.picture);
+const view = el('table', {}, fig.picture);
+fig.show(0);
+
+ask($('check1'), [
+  ['An error', 'Only one open transaction can change an entry.', true],
+  ['A second new version', 'Two new versions of one entry cannot exist at the same time.'],
+  ['It waits', 'The engine does not wait here. The second transaction gets an error.']
+]);
+ask($('check2'), [
+  ['It uses the old plan', 'The version number of the catalog changed, so the engine does not use the old plan.'],
+  ['The engine plans it again', 'Each change increases the version number of the catalog. The engine sees this and makes a new plan.', true],
+  ['It fails', 'The engine makes a new plan. The program does not have to prepare the query again.']
+]);
 
 /* a string in memory */
 function drawString() {

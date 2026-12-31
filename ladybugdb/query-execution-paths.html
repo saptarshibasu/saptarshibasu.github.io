@@ -3,85 +3,88 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Variable-length paths - LadybugDB internals</title>
-<meta name="description" content="Variable-length paths in LadybugDB: How paths of varying length are searched level by level.">
+<title>How does a search follow many relationships? - LadybugDB internals</title>
+<meta name="description" content="How LadybugDB finds the nodes that a path of many relationships can reach, one hop at a time.">
 <link rel="icon" href="../assets/icon.svg">
 <link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/theme.js"></script>
 </head>
 <body>
 <noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All
   databases</a></p></noscript>
 <nav aria-label="Topics"><div id="tabs"></div></nav>
 <header>
-  <h1>Variable-length paths</h1>
+  <h1>How does a search follow many relationships?</h1>
+  <p class="meta"><span>About 4 minutes</span> <span>You need: <a href="query-journey.html">What
+    happens to one query?</a></span> <a href="#details">Go to the details</a></p>
 </header>
 <main>
-  <h2>Search with a frontier</h2>
-  <pre id="recQuery"></pre>
-  <p>The search goes from level to level. The nodes that it reaches in one iteration are the next
-    <b>frontier</b>. This shortest-path search visits each node one time. <code>B:1</code> means that
-    the search reached B in 1 hop.</p>
-  <div class="card">
-    <svg id="bfs" viewBox="0 0 420 200" width="100%" style="max-width:560px" role="img" aria-label="Breadth-first search over a small graph"></svg>
-    <div class="row"><button id="bfsStep">Next
-      iteration</button><button id="bfsReset">Reset</button></div>
-    <p id="bfsText"></p>
-  </div>
-  <div class="card">
-    <h3>Which paths count</h3>
-    <div class="row" id="semantics"></div>
-    <p id="semText"></p>
-  </div>
-  <p>A frontier starts as a hash map (sparse). It can change to an array (dense) when it grows. A
-    pattern without a limit stops at 30 hops by default (the <code>var_length_extend_max_depth</code>
-    setting). Source: <a href="https://github.com/LadybugDB/ladybug/tree/6dacef83c43dff8629d173f2462b7735c863b729/src/function/gds">src/function/gds/</a>.</p>
+  <p>The search goes from level to level. It starts at one node and follows all its relationships. The nodes
+    that it reaches are the next <b>frontier</b>, and the search continues from them.</p>
+  <p>This query asks which people Bob can reach. The star means many relationships in one path.</p>
+  <pre>MATCH p = (a:Person {name: 'Bob'})
+  -[:Follows* SHORTEST 1..5]-&gt;(b:Person)
+RETURN b.name, length(p)
+ORDER BY b.name;</pre>
+
+  <section class="figure" id="figure" aria-label="Interactive figure: a search from Bob, one hop at a time">
+    <ol class="steps">
+      <li><b>The search starts at Bob.</b> An arrow means “follows”. The frontier has only Bob.</li>
+      <li><b>One hop.</b> The engine follows the arrow from Bob. It reaches Carol, and she is the new
+        frontier.</li>
+      <li><b>Two hops.</b> The engine follows the arrows from Carol. It reaches Alice and Dan.</li>
+      <li><b>Three hops.</b> The arrows from Alice and Dan lead to Bob, Carol, Dan and Alice. What does the
+        search do?</li>
+      <li><b>It stops.</b> It already reached all these people with fewer hops, so the new frontier is empty.
+        The result has Alice, Carol and Dan.</li>
+    </ol>
+  </section>
+
+  <h2>Why does it work this way?</h2>
+  <p><b>The first visit is the shortest path.</b> The search reaches everything at one hop before it goes to
+    two hops. With <code>SHORTEST</code> it visits each node one time, so a circle cannot keep it busy.</p>
+  <p><b>Without <code>SHORTEST</code>, a path can go around a circle.</b> By default, nodes and relationships
+    can repeat. Such a search needs a limit. If the pattern has none, the engine stops at 30 hops.</p>
+
+  <h2>Check yourself</h2>
+  <div class="check" id="check1"><p>The search reached Dan after two hops. Then it finds an arrow from Alice to
+    Dan. How many hops does the result show for Dan?</p></div>
+  <div class="check" id="check2"><p>A pattern has a star, but not <code>SHORTEST</code> and no limit. The graph
+    has a circle. When does the search end?</p></div>
+
+  <h2 id="details">In depth</h2>
+  <p>All other facts, with links to the source code. <button id="openAll">Open all</button></p>
+  <details>
+    <summary>Another search, with six nodes</summary>
+    <pre id="recQuery"></pre>
+    <p>The nodes that the search reaches in one iteration are the next frontier. This shortest-path search
+      visits each node one time. <code>B:1</code> means that the search reached B in 1 hop.</p>
+    <div class="card">
+      <svg id="bfs" viewBox="0 0 420 200" width="100%" style="max-width:560px" role="img" aria-label="Breadth-first search over a small graph"></svg>
+      <div class="row"><button id="bfsStep">Next
+        iteration</button><button id="bfsReset">Reset</button></div>
+      <p id="bfsText"></p>
+    </div>
+  </details>
+  <details>
+    <summary>Which paths count: WALK, TRAIL and ACYCLIC</summary>
+    <p>The examples use the graph with six nodes above. Choose a type of path.</p>
+    <div class="card">
+      <div class="row" id="semantics"></div>
+      <p id="semText"></p>
+    </div>
+  </details>
+  <details>
+    <summary>How the engine stores a frontier, and the limit of 30 hops</summary>
+    <p>A frontier starts as a hash map (sparse). It can change to an array (dense) when it grows. A
+      pattern without a limit stops at 30 hops by default (the <code>var_length_extend_max_depth</code>
+      setting). Source: <a href="https://github.com/LadybugDB/ladybug/tree/6dacef83c43dff8629d173f2462b7735c863b729/src/function/gds">src/function/gds/</a>.</p>
+  </details>
 </main>
 <script src="../assets/databases.js"></script>
 <script src="../assets/site.js"></script>
-<script>
-/* recursive search */
-const at = {A: [40, 100], B: [140, 45], C: [140, 155], D: [260, 45], E: [260, 155], F: [370, 100]};
-const links = ['AB', 'AC', 'BD', 'CD', 'CE', 'DF', 'EF', 'DA'];
-let depth, seen;
-function drawBfs() {
-  const front = Object.keys(seen).filter(n => seen[n] === depth);
-  let svg = '<defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" style="fill:var(--mute)"/></marker></defs>';
-  links.forEach(([a, b]) => {
-    const [x1, y1] = at[a], [x2, y2] = at[b], d = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / d, uy = (y2 - y1) / d;
-    const bend = a + b === 'DA' ? `Q 140 100` : `L`;
-    svg += `<path d="M ${x1 + ux * 21} ${y1 + uy * 21} ${bend} ${x2 - ux * 21} ${y2 - uy * 21}" fill="none" style="stroke:var(--mute);stroke-width:1.5" marker-end="url(#tip)"/>`;
-  });
-  Object.entries(at).forEach(([n, [x, y]]) => {
-    const fill = front.includes(n) ? '--hi' : n in seen ? '--line' : '--card';
-    svg += `<circle cx="${x}" cy="${y}" r="20" style="fill:var(${fill});stroke:var(--acc)"/><text x="${x}" y="${y + 4}" text-anchor="middle">${n}${n in seen ? ':' + seen[n] : ''}</text>`;
-  });
-  $('bfs').innerHTML = svg;
-}
-function resetBfs() {
-  depth = 0;
-  seen = {A: 0};
-  $('bfsStep').disabled = false;
-  $('bfsText').textContent = 'Start at A. The frontier is {A}.';
-  drawBfs();
-}
-$('bfsStep').onclick = () => {
-  const front = Object.keys(seen).filter(n => seen[n] === depth);
-  depth++;
-  links.forEach(([a, b]) => { if (front.includes(a) && !(b in seen)) seen[b] = depth; });
-  const next = Object.keys(seen).filter(n => seen[n] === depth);
-  $('bfsStep').disabled = !next.length;
-  $('bfsText').textContent = next.length ? `Iteration ${depth}: new frontier {${next.join(', ')}}.` : `Iteration ${depth}: there are no new nodes, so the search stops.`;
-  drawBfs();
-};
-$('bfsReset').onclick = resetBfs;
-$('recQuery').textContent = "MATCH (a {name:'A'})-[r* SHORTEST 1..30]->(b) RETURN b.name, length(r);";
-resetBfs();
-const semantics = [
-  ['WALK', 'The default. Nodes and relationships can repeat. A -> B -> D -> A -> B counts.'],
-  ['TRAIL', 'No relationship repeats. A -> B -> D -> A -> C counts. A path with A -> B two times does not count.'],
-  ['ACYCLIC', 'By definition, no node repeats, so only paths such as A -> B -> D -> F count. Version 0.25.0 does not check this completely: a result can contain paths that visit a node two times.']
-];
-choices($('semantics'), semantics.map(x => x[0]), i => { $('semText').textContent = semantics[i][1]; });
-</script>
+<script src="../assets/lesson.js"></script>
+<script src="data.js"></script>
+<script src="query-execution-paths.js"></script>
 </body>
 </html>

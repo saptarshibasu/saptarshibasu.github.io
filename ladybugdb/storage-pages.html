@@ -3,89 +3,155 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Pages and compression - LadybugDB internals</title>
-<meta name="description" content="Pages and compression in LadybugDB: From table to page: groups, segments, page layout and compression methods.">
+<title>How does a column become pages? - LadybugDB internals</title>
+<meta name="description" content="How LadybugDB cuts a column into node groups, segments and pages, and stores its values with fewer bits.">
 <link rel="icon" href="../assets/icon.svg">
 <link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/theme.js"></script>
 </head>
 <body>
 <noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All
   databases</a></p></noscript>
 <nav aria-label="Topics"><div id="tabs"></div></nav>
 <header>
-  <h1>Pages and compression</h1>
+  <h1>How does a column become pages?</h1>
+  <p class="meta"><span>About 4 minutes</span> <span>You need: <a href="storage.html">Where is the data on disk?</a></span>
+    <a href="#details">Go to the details</a></p>
 </header>
 <main>
-  <h2>From table to page</h2>
-  <p>Table &rarr; node groups &rarr; column chunks &rarr; compressed segments &rarr; pages. Choose a
-    table type, then choose each level.</p>
-  <div class="card">
-    <div class="row" id="kinds" style="margin-bottom:8px"></div>
-    <div class="row" id="levels"></div>
-    <div class="cells" id="levelCells"></div>
-    <p id="levelText"></p>
-  </div>
-  <h3>Inside one page</h3>
-  <div class="card">
-    <p>A data page holds only values, from one part of one segment. It has no header. Every page of the
-      part holds the same number of values, so the engine calculates the position of a value. Example:
-      uncompressed INT64, 512 values in each page, first page 40.</p>
-    <div class="run"><b>page 40</b><div class="cells"><div class="cell">value
-      0</div><div class="cell">value
-      1</div><div class="cell dim">&hellip;</div><div class="cell">value 511</div></div></div>
-    <div class="run"><b>page 41</b><div class="cells"><div class="cell">value
-      512</div><div class="cell dim">&hellip;</div><div class="cell hi">value 1000<small>slot
-      488</small></div><div class="cell dim">&hellip;</div></div></div>
-    <p>Value 1000: 1000 ÷ 512 = 1 page after the start, slot 488. Compressed pages hold more values. ALP
-      (for decimals) adds pages at the end for values that it could not convert. Page 0, catalog,
-      metadata and index pages have their own formats.</p>
-  </div>
-  <h3>Page 0: the database header</h3>
-  <div class="card">
-    <p>There is one page 0 for each data file, not one for each table. Tables have no header page.</p>
-    <table><tr><th>Bytes</th><th>Field</th><th>Meaning</th></tr><tr><td><code>0&ndash;3</code></td><td><b>magic
-      bytes</b></td><td>the letters LBUG, which identify the file
-      type</td></tr><tr><td><code>4&ndash;11</code></td><td><b>storage version</b></td><td>the version
-        of the file format</td></tr><tr><td><code>12&ndash;15</code></td><td><b>catalog start
-      page</b></td><td>the first page of the
-        catalog</td></tr><tr><td><code>16&ndash;19</code></td><td><b>catalog page count</b></td><td>the
-        number of pages of the catalog</td></tr><tr><td><code>20&ndash;23</code></td><td><b>metadata start
-      page</b></td><td>the first page of the
-        metadata</td></tr><tr><td><code>24&ndash;27</code></td><td><b>metadata page
-      count</b></td><td>the number of pages of the
-        metadata</td></tr><tr><td><code>28&ndash;43</code></td><td><b>database ID</b></td><td>shows that
-        the WAL and shadow files belong to this database</td></tr><tr><td><code>44</code></td><td><b>header
-      format</b></td><td>the layout of this
-        header</td></tr><tr><td><code>45&ndash;48</code></td><td><b>pages in data file</b></td><td>the
-      size of the file, in pages</td></tr><tr><td><code>49&ndash;4095</code></td><td><b>not used by
-      the header</b></td><td></td></tr></table>
-    <p class="mute">These byte positions are for normal builds. A special debug build adds extra text.
-      Source: <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/database_header.cpp">database_header.cpp</a>.</p>
-  </div>
-  <h3>Compression methods and data types</h3>
-  <p>The data type and the values of a segment decide its method. Choose a method to see its result and
-    its data types.</p>
-  <div class="card">
-    <div class="row" id="methods"></div>
-    <div class="cells" id="methodBefore"></div>
-    <p class="mute">&darr; stored as</p>
-    <div class="cells" id="methodAfter"></div>
-    <p id="methodText"></p>
-    <table class="matrix" id="matrix"></table>
-    <p class="mute">The engine divides strings, lists and structs into parts, and each part uses the
-      methods of its own type. NULL flags use the same methods as BOOL. Character bytes never use
-      bit-packing. If every byte is the same, they use constant compression. Source:
-      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/table/column_chunk_metadata.cpp">column_chunk_metadata.cpp</a> and <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/table/column_chunk_data.cpp">column_chunk_data.cpp</a>.</p>
-  </div>
-  <p>Example of bit-packing:</p>
-  <div class="card">
-    <label>Largest value in the segment
-      <input type="range" id="bits" min="1" max="20" value="7"></label>
-    <p id="bitsText"></p>
-  </div>
+  <p>The engine cuts a column into parts, and stores each part with as few bits as possible in <b>pages</b> of
+    4 KB. All pages of a part hold the same number of values, so the engine can calculate where a value is.</p>
+
+  <section class="figure" id="figure" aria-label="Interactive figure: a column of 300,000 ids becomes pages">
+    <ol class="steps">
+      <li><b>A table has 300,000 rows.</b> This is its column of ids, the numbers from 0 to 299,999.</li>
+      <li><b>The engine cuts the table into node groups.</b> Each <b>node group</b> has 131,072 rows. The last
+        one has the rows that remain.</li>
+      <li><b>It cuts the ids of a group into segments.</b> By default, the engine splits a
+        <b>segment</b> that needs more than 64 pages. So this group has two.</li>
+      <li><b>Look at the first segment.</b> In memory, each id has 8 bytes, so a page of 4 KB has space
+        for 512. How does the engine store these ids in the file?</li>
+      <li><b>It uses only the bits that the values need.</b> The largest id here needs 17 bits. So one page
+        holds 1,927 ids, and the segment has 64 pages, not 238.</li>
+      <li><b>You want the id in row 100,000.</b> 100,000 ÷ 1,927 is 51, remainder 1,723. The engine reads only
+        the page that is 51 pages after the start.</li>
+    </ol>
+  </section>
+
+  <h2>Why does it work this way?</h2>
+  <p><b>Fewer pages, fewer reads.</b> With fewer bits for each value, the file is smaller, and a scan of the
+    column reads fewer pages.</p>
+  <p><b>Each segment has its own method.</b> The values in one part of a column are often similar. The engine
+    can choose a good method for each part.</p>
+  <p><b>No search in the pages.</b> Pages hold only values. The start page and the method are in the
+    <a href="storage-metadata.html">metadata</a>, so the engine needs no list of the pages.</p>
+
+  <h2>Check yourself</h2>
+  <div class="check" id="check1"><p>Another column has the value 7 in each of the 300,000 rows. How many pages
+    do its values need?</p></div>
+  <div class="check" id="check2"><p>The second segment has larger ids: 121,600 to 131,071. But it needs only 14
+    bits for each. Why?</p></div>
+
+  <h2 id="details">In depth</h2>
+  <p>All other facts, with links to the source code. <button id="openAll">Open all</button></p>
+  <details>
+    <summary>Where the numbers in the figure come from</summary>
+    <p>They are the result of a query on a real table with this column. Page 1 is the start page of the first
+      segment, and page 65 of the second.</p>
+    <pre>CALL storage_info('Item') WHERE node_group_id = 0
+  RETURN column_name, num_values, start_page_idx, num_pages,
+    compression;
+
+id,121600,1,64,INTEGER_BITPACKING[17]
+id,9472,65,5,INTEGER_BITPACKING[14]</pre>
+    <p>A page has 4,096 × 8 = 32,768 bits. Divided by 17, this gives 1,927 values.</p>
+    <p class="mute">Source: <code>numValues</code> in
+      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/include/storage/compression/compression.h">compression.h</a>,
+      <code>getPageCursorForPos</code> in
+      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/table/column_reader_writer.cpp">column_reader_writer.cpp</a>.</p>
+  </details>
+  <details>
+    <summary>From table to page: every level, for nodes and relationships</summary>
+    <p>Table &rarr; node groups &rarr; column chunks &rarr; compressed segments &rarr; pages. Choose a
+      table type, then choose each level.</p>
+    <div class="card">
+      <div class="row" id="kinds" style="margin-bottom:8px"></div>
+      <div class="row" id="levels"></div>
+      <div class="cells" id="levelCells"></div>
+      <p id="levelText"></p>
+    </div>
+  </details>
+  <details>
+    <summary>Inside one page: the position of a value without compression</summary>
+    <div class="card">
+      <p>A data page holds only values, from one part of one segment. It has no header. Every page of the
+        part holds the same number of values, so the engine calculates the position of a value. Example:
+        uncompressed INT64, 512 values in each page, first page 40.</p>
+      <div class="run"><b>page 40</b><div class="cells"><div class="cell">value
+        0</div><div class="cell">value
+        1</div><div class="cell dim">&hellip;</div><div class="cell">value 511</div></div></div>
+      <div class="run"><b>page 41</b><div class="cells"><div class="cell">value
+        512</div><div class="cell dim">&hellip;</div><div class="cell hi">value 1000<small>slot
+        488</small></div><div class="cell dim">&hellip;</div></div></div>
+      <p>Value 1000: 1000 ÷ 512 = 1 page after the start, slot 488. Compressed pages hold more values. ALP
+        (for decimals) adds pages at the end for values that it could not convert. Page 0, catalog,
+        metadata and index pages have their own formats.</p>
+    </div>
+  </details>
+  <details>
+    <summary>Page 0: the database header, byte by byte</summary>
+    <div class="card">
+      <p>There is one page 0 for each data file, not one for each table. Tables have no header page.</p>
+      <table><tr><th>Bytes</th><th>Field</th><th>Meaning</th></tr><tr><td><code>0&ndash;3</code></td><td><b>magic
+        bytes</b></td><td>the letters LBUG, which identify the file
+        type</td></tr><tr><td><code>4&ndash;11</code></td><td><b>storage version</b></td><td>the version
+          of the file format</td></tr><tr><td><code>12&ndash;15</code></td><td><b>catalog start
+        page</b></td><td>the first page of the
+          catalog</td></tr><tr><td><code>16&ndash;19</code></td><td><b>catalog page count</b></td><td>the
+          number of pages of the catalog</td></tr><tr><td><code>20&ndash;23</code></td><td><b>metadata start
+        page</b></td><td>the first page of the
+          metadata</td></tr><tr><td><code>24&ndash;27</code></td><td><b>metadata page
+        count</b></td><td>the number of pages of the
+          metadata</td></tr><tr><td><code>28&ndash;43</code></td><td><b>database ID</b></td><td>shows that
+          the WAL and shadow files belong to this database</td></tr><tr><td><code>44</code></td><td><b>header
+        format</b></td><td>the layout of this
+          header</td></tr><tr><td><code>45&ndash;48</code></td><td><b>pages in data file</b></td><td>the
+        size of the file, in pages</td></tr><tr><td><code>49&ndash;4095</code></td><td><b>not used by
+        the header</b></td><td></td></tr></table>
+      <p class="mute">These byte positions are for normal builds. A special debug build adds extra text.
+        Source: <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/database_header.cpp">database_header.cpp</a>.</p>
+    </div>
+  </details>
+  <details>
+    <summary>Compression methods and data types</summary>
+    <p>The data type and the values of a segment decide its method. Choose a method to see its result and
+      its data types.</p>
+    <div class="card">
+      <div class="row" id="methods"></div>
+      <div class="cells" id="methodBefore"></div>
+      <p class="mute">&darr; stored as</p>
+      <div class="cells" id="methodAfter"></div>
+      <p id="methodText"></p>
+      <table class="matrix" id="matrix"></table>
+      <p class="mute">The engine divides strings, lists and structs into parts, and each part uses the
+        methods of its own type. NULL flags use the same methods as BOOL. Character bytes never use
+        bit-packing. If every byte is the same, they use constant compression. Source:
+        <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/table/column_chunk_metadata.cpp">column_chunk_metadata.cpp</a> and <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/table/column_chunk_data.cpp">column_chunk_data.cpp</a>.</p>
+    </div>
+  </details>
+  <details>
+    <summary>Try it: how many bits a value needs</summary>
+    <p>Example of bit-packing:</p>
+    <div class="card">
+      <label>Largest value in the segment
+        <input type="range" id="bits" min="1" max="20" value="7"></label>
+      <p id="bitsText"></p>
+    </div>
+  </details>
 </main>
 <script src="../assets/databases.js"></script>
 <script src="../assets/site.js"></script>
+<script src="../assets/lesson.js"></script>
 <script src="storage-pages.js"></script>
 </body>
 </html>

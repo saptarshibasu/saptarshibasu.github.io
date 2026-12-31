@@ -7,6 +7,7 @@
 <meta name="description" content="How a DataFusion sort continues on the disk when it reaches the memory limit, and why a hash join fails.">
 <link rel="icon" href="../assets/icon.svg">
 <link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/theme.js"></script>
 </head>
 <body>
 <noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All
@@ -56,8 +57,8 @@
   <div class="check" id="check2"><p>A hash join gets a refusal. Its table is not complete. What
     happens?</p></div>
 
-  <h2 id="details">Details</h2>
-  <p>You do not need these to understand the idea. <button id="openAll">Open all</button></p>
+  <h2 id="details">In depth</h2>
+  <p>All other facts, with links to the source code. <button id="openAll">Open all</button></p>
   <details>
     <summary>A real sort, with and without a limit</summary>
     <p>This sort has 2 million rows. <code>EXPLAIN ANALYZE</code> shows how often it wrote to the disk:</p>
@@ -93,7 +94,7 @@
         2g</code></td></tr>
       <tr><td>Fair</td><td>each operator that can spill gets at most an equal share of the memory that the
         other operators do not use</td><td>chosen in code, or with <code>--mem-pool-type fair</code></td></tr>
-    </table></div>
+    </table>
   </details>
   <details>
     <summary>What each operator does if there is not enough memory</summary>
@@ -114,7 +115,7 @@
       <tr><td>Hash join</td><td><b>fails</b>. The build side must fit in memory</td></tr>
       <tr><td>Cross join, as-of join, recursive query</td><td><b>fails</b> if its rows do not fit in
         memory</td></tr>
-    </table></div>
+    </table>
     <p class="mute">Source:
       <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/sorts/sort.rs">sort.rs</a>,
       <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/aggregates/hash_stream.rs">hash_stream.rs</a>,

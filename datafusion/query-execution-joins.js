@@ -1,3 +1,50 @@
+/* a join of four shops with the orders. Simplified: one order at a time, and row numbers from 0 */
+const shops = ['Berlin', 'Paris', 'Berlin', 'Rome'], firstShop = {Berlin: 0, Paris: 1, Rome: 3}, nextShop = {0: 2};
+const fig = steps($('figure'), {
+  names: ['Next: read the shops', 'Next: the hash table', 'Next: the orders', 'Show me'],
+  guess: {
+    at: 3,
+    answers: [
+      ['All four', '<b>No.</b> The hash table leads to the shops in Berlin. The join does not read the shops in Paris and Rome.'],
+      ['Only one', '<b>No.</b> The hash table has only the first shop in Berlin, but this shop has the number of the next one.'],
+      ['Two', '<b>✓ Yes.</b> The hash table leads to the first shop in Berlin, and this shop leads to the second one.']
+    ],
+    shown: 'Two. The hash table leads to the first shop in Berlin, and this shop leads to the second one.'
+  },
+  draw: i => {
+    picture.innerHTML = '';
+    const row = text => {
+      el('p', {className: 'label', innerHTML: text}, picture);
+      return el('div', {className: 'cells'}, picture);
+    };
+    const cell = (box, name, small, mark) => el('div', {className: 'cell' + mark, innerHTML: `<b>${name}</b><small>${small}</small>`}, box);
+    const shopRow = row(`<b>shops</b>, ${i ? 'in memory' : 'not read yet'}`);
+    shops.forEach((city, n) => cell(shopRow, city, `row ${n}` + (i > 1 && n in nextShop ? `, next: ${nextShop[n]}` : ''),
+      !i ? ' free' : i === 1 || i === 2 && n in nextShop ? ' changed' : i === 4 && city === 'Berlin' ? ' on' : ''));
+    const table = row('<b>Hash table</b>, the first shop of each city');
+    Object.keys(firstShop).forEach(city => i < 2 ? cell(table, '?', 'empty', ' free')
+      : cell(table, city, `row ${firstShop[city]}`, i === 2 ? ' changed' : i === 4 && city === 'Berlin' ? ' on' : ''));
+    const orderRow = row(`<b>orders</b>, ${i < 3 ? 'not read yet' : 'the first one arrives'}`);
+    orders.slice(0, 4).forEach((order, n) => orderCell(orderRow, order, i > 2 && !n ? ' on' : ' free'));
+    const result = row('<b>Result</b>');
+    if (i < 4) return cell(result, 'no rows', 'yet', ' free');
+    [0, 2].forEach(n => cell(result, 'order 1', `with shop row ${n}`, ' changed'));
+  }
+});
+const picture = el('div', {}, fig.picture);
+fig.picture.style.minHeight = '340px';
+fig.show(0);
+
+ask($('check1'), [
+  ['The table with 10 rows', 'The complete build side must be in memory. The planner chooses the smaller input.', true],
+  ['The table with 1 million rows', 'The hash table would then need much more memory. The planner chooses the smaller input.']
+]);
+ask($('check2'), [
+  ['It compares the order with every shop', 'This is not necessary. The hash of Oslo is not in the hash table, so there is no match.'],
+  ['It finds no match in the hash table', 'The hash of Oslo is not there, so the join reads no shop.', true],
+  ['It adds Oslo to the hash table', 'The hash table has only the cities of the shops. The join only searches it for each order.']
+]);
+
 /* group table */
 let taken = 0;
 function showGroups() {
