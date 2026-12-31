@@ -7,6 +7,9 @@ import re
 import subprocess
 import sys
 
+if {'-h', '--help'} & set(sys.argv[1:]) and __name__ == '__main__':
+    sys.exit(__doc__)
+
 sys.dont_write_bytecode = True
 from source import ROOT, entries  # noqa: E402
 

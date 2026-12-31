@@ -26,8 +26,9 @@ commit and the new one. Do not write the pages again from the start.
 6. **Commits that touch no listed file:** search their subjects in the file the report names, for
    `feat`, `add`, `support`, `remove`, `default` and `deprecate`. Something new may belong on a page,
    or make a `planned` or `omit` topic apply.
-7. **Run the examples again** on the new version, as in `run-database.md`. Measured numbers, plans,
-   messages and counts change without a change in the files a page lists.
+7. **Run the examples again** on the new version: build it, then `python tools/run.py <id> --check`. It
+   prints only the results that changed. Correct the pages that state them, then save the new results
+   with `--save`. Numbers, plans and messages can change without a change in the files a page lists.
 8. Read `core-ideas.html` last, against the changed pages. Delete the "Still to check" section, and
    run both checks on the whole database.
 

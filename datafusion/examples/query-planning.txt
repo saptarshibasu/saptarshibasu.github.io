@@ -1,0 +1,11 @@
+# joins stay in the written order; only the sides change
+SET datafusion.execution.target_partitions = 1;
+SET datafusion.explain.format = 'indent';
+CREATE TABLE big AS SELECT value%3 AS k, value AS v FROM generate_series(1,100000);
+CREATE TABLE mid AS SELECT value AS k FROM generate_series(1,1000);
+CREATE TABLE small AS SELECT 1 AS k;
+EXPLAIN SELECT 1 FROM big a JOIN mid m ON a.v=m.k JOIN small s ON a.k=s.k;
+
+# the answer comes from the statistics of the file
+SET datafusion.explain.format = 'indent';
+EXPLAIN SELECT max(amount), count(*) FROM 'orders.parquet';

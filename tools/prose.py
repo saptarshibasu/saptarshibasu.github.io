@@ -15,6 +15,9 @@ from html import unescape
 from html.parser import HTMLParser
 from pathlib import Path
 
+if {'-h', '--help'} & set(sys.argv[1:]) and __name__ == '__main__':
+    sys.exit(__doc__)
+
 ROOT = Path(__file__).resolve().parent.parent
 BLOCKS = {'p', 'li', 'td', 'th', 'h1', 'h2', 'h3', 'h4', 'div', 'summary', 'caption', 'label', 'button', 'title', 'main', 'ul', 'ol', 'tr', 'table', 'span', 'small', 'header', 'body'}
 # words in -ing that are nouns, technical terms or no verb forms
@@ -34,7 +37,7 @@ OK_PHRASAL = re.compile(r'(?:comes?|came) from|waits? for|waited for|turns? into
 IDIOM = re.compile(r'\b(?:in turn|at once|on the fly|under the hood|out of the box|at a glance|in place|at hand|by hand|from scratch|on top of|at all|for good|the price|pays? off|in a nutshell|rule of thumb|side by side|back and forth|so to speak|to the point|as it were|step by step|free of charge|ahead of time|all the way)\b', re.I)
 GENERATED = re.compile(r'\b(?:delve|seamless\w*|robust\w*|leverag\w*|crucial\w*|pivotal|vibrant|comprehensive\w*|landscape|tapestry|testament|underscore[sd]?|showcas\w*|foster\w*|intricate\w*|nuance\w*|holistic\w*|elegant\w*|powerful\w*|blazing\w*|cutting-edge|game-chang\w*|moreover|furthermore|additionally|importantly|notably|in essence|essentially|simply|just|really|truly|actually|very|quite|clever\w*|neat\w*|worth (?:knowing|noting)|it is important|keep in mind|note that|not only|think of|imagine|let us|here is where|secret|magic\w*|beauty)\b', re.I)
 # technical terms, and names of files and crates, that a rule would refuse
-TERMS = re.compile(r'bit-packing|dynamic programming|operating system|information passing|data skipping|magic bytes|work stealing|missing column|catalog-listing/|catalog-listing|testing\.md|testing guide|working with extensions', re.I)
+TERMS = re.compile(r'bit-packing|dynamic programming|operating system|information passing|data skipping|magic (?:bytes|number)|work stealing|missing column|catalog-listing/|catalog-listing|testing\.md|testing guide|working with extensions', re.I)
 CONTRACTION = re.compile(r"\b\w+(?:n't|'re|'ll|'ve|'d|'m)\b|\b(?:it|that|there|here|what|who|he|she|let)'s\b", re.I)
 IRREGULAR = 'built kept read written made done found held put sent given taken known shown cut set lost left seen stored split hidden chosen thrown brought bought taught caught drawn grown run'
 PASSIVE = re.compile(rf"\b(?:is|are|was|were|be|been|being)\s+(?:(?:not|never|always|only|also|then|first|still|usually|often|already|later)\s+)*(\w+ed|{'|'.join(IRREGULAR.split())})\b", re.I)

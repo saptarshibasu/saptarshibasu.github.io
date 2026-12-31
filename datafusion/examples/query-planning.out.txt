@@ -1,0 +1,42 @@
+# joins stay in the written order; only the sides change
+> SET datafusion.execution.target_partitions = 1;
+> SET datafusion.explain.format = 'indent';
+> CREATE TABLE big AS SELECT value%3 AS k, value AS v FROM generate_series(1,100000);
+> CREATE TABLE mid AS SELECT value AS k FROM generate_series(1,1000);
+> CREATE TABLE small AS SELECT 1 AS k;
+> EXPLAIN SELECT 1 FROM big a JOIN mid m ON a.v=m.k JOIN small s ON a.k=s.k;
++---+---+
+| plan_type | plan |
++---+---+
+| logical_plan | Projection: Int64(1) |
+| |   Inner Join: a.k = s.k |
+| |     Projection: a.k |
+| |       Inner Join: a.v = m.k |
+| |         SubqueryAlias: a |
+| |           TableScan: big projection=[k, v] |
+| |         SubqueryAlias: m |
+| |           TableScan: mid projection=[k] |
+| |     SubqueryAlias: s |
+| |       TableScan: small projection=[k] |
+| physical_plan | ProjectionExec: expr=[1 as Int64(1)] |
+| |   HashJoinExec: mode=CollectLeft, join_type=Inner, on=[(k@0, k@0)] |
+| |     DataSourceExec: partitions=1, partition_sizes=[1] |
+| |     HashJoinExec: mode=CollectLeft, join_type=Inner, on=[(k@0, v@1)], projection=[k@1] |
+| |       DataSourceExec: partitions=1, partition_sizes=[1] |
+| |       DataSourceExec: partitions=1, partition_sizes=[13] |
+| | |
++---+---+
+
+# the answer comes from the statistics of the file
+> SET datafusion.explain.format = 'indent';
+> EXPLAIN SELECT max(amount), count(*) FROM 'orders.parquet';
++---+---+
+| plan_type | plan |
++---+---+
+| logical_plan | Projection: max(orders.parquet.amount), count(Int64(1)) AS count(*) |
+| |   Aggregate: groupBy=[[]], aggr=[[max(orders.parquet.amount), count(Int64(1))]] |
+| |     TableScan: orders.parquet projection=[amount] |
+| physical_plan | ProjectionExec: expr=[50 as max(orders.parquet.amount), 8 as count(*)] |
+| |   PlaceholderRowExec |
+| | |
++---+---+

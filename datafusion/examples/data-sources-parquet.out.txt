@@ -1,0 +1,40 @@
+> SET datafusion.execution.target_partitions = 1;
+> SET datafusion.explain.format = 'indent';
+> EXPLAIN ANALYZE SELECT * FROM 'big.parquet' WHERE id BETWEEN 250001 AND 250010;
+output_rows=10
+output_rows=20.48 K
+row_groups_pruned_statistics=10 total → 1 matched
+page_index_pages_pruned=5 total → 1 matched
+bytes_scanned=293.2 KB
+row_groups_pruned_dynamic_filter=0
+output_rows_skew=0%
+
+> SET datafusion.execution.target_partitions = 1;
+> SET datafusion.explain.format = 'indent';
+> EXPLAIN ANALYZE SELECT * FROM 'big.parquet' WHERE k = 'k7919';
+output_rows=1
+output_rows=100.0 K
+row_groups_pruned_statistics=10 total → 10 matched
+row_groups_pruned_bloom_filter=10 total → 1 matched
+page_index_pages_pruned=5 total → 5 matched
+bytes_scanned=1910.1 KB
+row_groups_pruned_dynamic_filter=0
+output_rows_skew=0%
+
+> SET datafusion.execution.target_partitions = 1;
+> SET datafusion.explain.format = 'indent';
+> EXPLAIN ANALYZE SELECT * FROM 'big.parquet' WHERE v = 5000;
+output_rows=0
+output_rows=0
+row_groups_pruned_statistics=0 total → 0 matched
+page_index_pages_pruned=0 total → 0 matched
+bytes_scanned=0.0 B
+row_groups_pruned_dynamic_filter=0
+output_rows_skew=0%
+
+> SELECT count(*), max(row_group_id) FROM parquet_metadata('big.parquet');
++---+---+
+| count(*) | max(parquet_metadata().row_group_id) |
++---+---+
+| 30 | 9 |
++---+---+

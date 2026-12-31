@@ -41,28 +41,37 @@ folder, building it there with the project's own build tool, and running it on t
 | `_template/` | An empty page for each topic |
 | `guides/topics.md` | What each topic must answer. Read only the section for your topic |
 | `guides/writing.md` | How to write every sentence that a reader sees |
-| `tools/new_db.py` | Sets up a new database: source, entry, Overview, `SOURCES.md`, draft notice |
-| `tools/new_topic.py` | Starts a topic and prints what to answer and where to look |
-| `tools/scout.py` | Lists the source files most likely to answer each topic |
-| `tools/check.py` | Checks links, source paths, structure and sizes: `python tools/check.py <id>` |
-| `tools/links.py` | Fills in short `src:` links and lists them in `SOURCES.md` |
-| `tools/prose.py` | Finds sentences that break the rules of `guides/writing.md`: `python tools/prose.py <id>` |
-| `tools/layout.py` | Opens pages in a hidden browser at four widths and uses every control |
-| `tools/source.py` | Fetches, searches and prints a database's source code at the recorded commit |
-| `tools/changes.py` | Lists the commits since the one a database's pages describe and the pages they affect, and moves the pages to a new commit |
-| `tools/status.py` | Says what is unfinished and what to do next |
-| `tools/hooks/` | A git hook that checks every commit. Turn it on once per clone: `git config core.hooksPath tools/hooks` |
+| `<id>/examples/` | Statements behind the pages and their results on the real database |
+
+The scripts in `tools/`. Each prints its full usage when started with `-h`: do not read their code.
+
+| Script | Use it to |
+|---|---|
+| `status.py` | see what is unfinished and what to do next |
+| `new_db.py`, `scout.py` | set up a new database; list the source files likely to answer each topic |
+| `new_topic.py` | start a topic: prints what to answer and where to look |
+| `source.py` | search and read the source: `find`, `def`, `doc`, `show`, `files`, several in one call |
+| `run.py` | run saved examples on the real database, and compare with the saved results |
+| `page.py` | put a written page in place and run every check on it |
+| `claims.py` | list the sentences to doubt in a review, and what a rewrite lost |
+| `edit.py` | make many small text changes in one call |
+| `changes.py` | list the commits since the recorded one and the pages they affect, and move the pages |
+| `check.py`, `prose.py`, `layout.py`, `links.py`, `public.py` | single checks, which `page.py` and the git hook run |
+
+`tools/hooks/` holds the git hook that checks every commit. Turn it on once per clone:
+`git config core.hooksPath tools/hooks`.
 
 ## Rules for every task
 
 - **Use the scripts** instead of doing their work by hand or writing your own. If one is wrong, fix it.
 - **One topic at a time.** Research it, write it, check it and record its sources before the next.
   Every finished topic leaves the site valid, so stopping between topics is safe.
-- **Search before reading.** In the source, search for names first, then read only the functions on
-  the path you are describing, with `tools/source.py`. Never print a whole large file or an
-  unlimited search: long output fills the context and pushes out what you know.
-- **Write once.** Finish the research for a page, then write the whole file in one step. Do not
-  build it up from many small edits.
+- **Save tokens.** Most of the cost is source code that you print, and all of it is sent again with
+  every later step. Search first (`find`), then print one definition (`def`), not a range of lines or
+  a whole file. Put requests that do not depend on each other in one call. Do not print a file that
+  you just wrote. Do not read a finished page of another database, except the one example that
+  `new_topic.py` names.
+- **Write once.** Finish the research for a page, then write the whole page in one draft.
 - **Keep the state in files.** After a long conversation is shortened, run `python tools/status.py`
   and read only the guide for the next step. Facts not yet on a page are in `SOURCES.md`.
 - **Name no database in the guides, scripts, templates, hooks or skills.** They serve every database.

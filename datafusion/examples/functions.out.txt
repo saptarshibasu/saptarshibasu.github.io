@@ -1,0 +1,54 @@
+# what each expression returns
+> SELECT 1 + NULL AS a, NULL = NULL AS b, NULL IS NOT DISTINCT FROM NULL AS c, NULL AND false AS d, 1 NOT IN (2, NULL) AS e, 'a' || NULL AS f, concat('a', NULL) AS g;
++---+---+---+---+---+---+---+
+| a | b | c | d | e | f | g |
++---+---+---+---+---+---+---+
+| NULL | NULL | true | false | NULL | NULL | a |
++---+---+---+---+---+---+---+
+
+> SELECT count(*), count(x), sum(x) FROM (VALUES (1),(NULL),(3)) t(x);
++---+---+---+
+| count(*) | count(t.x) | sum(t.x) |
++---+---+---+
+| 3 | 2 | 4 |
++---+---+---+
+
+> SELECT x FROM (VALUES (1),(NULL),(3)) t(x) ORDER BY x;
++---+
+| x |
++---+
+| 1 |
+| 3 |
+| NULL |
++---+
+
+# AND hides the error in one order only
+> SELECT x FROM (VALUES (0),(1),(2)) t(x) WHERE x <> 0 AND 10 / x > 0;
++---+
+| x |
++---+
+| 1 |
+| 2 |
++---+
+
+> SELECT x FROM (VALUES (0),(1),(2)) t(x) WHERE 10 / x > 0 AND x <> 0;
+Arrow error: Divide by zero error
+
+> SELECT max(c) - 0 AS largest, 9223372036854775807 + 1 AS wraps FROM (VALUES (1)) t(c);
++---+---+
+| largest | wraps |
++---+---+
+| 1 | -9223372036854775808 |
++---+---+
+
+# number of functions of each kind
+> SET datafusion.catalog.information_schema = true;
+> SELECT function_type, count(DISTINCT routine_name) FROM information_schema.routines GROUP BY 1 ORDER BY 1;
++---+---+
+| function_type | count(DISTINCT information_schema.routines.routine_name) |
++---+---+
+| AGGREGATE | 46 |
+| SCALAR | 262 |
+| TABLE | 8 |
+| WINDOW | 11 |
++---+---+

@@ -7,7 +7,11 @@ import re
 import subprocess
 import sys
 
+if {'-h', '--help'} & set(sys.argv[1:]) and __name__ == '__main__':
+    sys.exit(__doc__)
+
 sys.dont_write_bytecode = True
+from public import problems  # noqa: E402
 from source import ROOT, fetch  # noqa: E402
 
 errors, warnings = [], []
@@ -152,6 +156,10 @@ def check_database(entry, topics):
                 else:
                     wanted[names.get(prefix, 0)].setdefault(path.rstrip('/'), f'{db}/SOURCES.md')
 
+    for example in (folder / 'examples').glob('*.txt'):
+        if example.stem != 'setup' and not example.stem.endswith('.out') and not example.with_suffix('.out.txt').exists():
+            errors.append(f'{db}/examples/{example.name}: no saved result, see tools/run.py')
+
     # does each path exist at the recorded commit?
     missing, plain_paths, checked = [], {}, 0
     for n, (r, c) in enumerate(repos):
@@ -208,6 +216,7 @@ for f in topics:
 for page in sorted(ROOT.glob('**/*.html')):
     if not only or page.parent.name in (only, ROOT.name, '_template'):
         check_page(page)
+errors += problems()
 for w in warnings:
     print('warning:', w)
 for e in errors:

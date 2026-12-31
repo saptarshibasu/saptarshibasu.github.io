@@ -4,6 +4,11 @@ Usage: python tools/source.py <id>                        print its folder, fetc
        python tools/source.py <id> find <regex> [path..]  search; at most 40 matches are printed
        python tools/source.py <id> files <path>           list files with their number of lines
        python tools/source.py <id> show <path> [80-160]   print lines, at most 200
+       python tools/source.py <id> def <name> [path..]    print the definition of a function, class,
+                                                          struct or enum with its comment, at most 80 lines
+       python tools/source.py <id> doc <path> [80]        only the comments of a file, each block with
+                                                          the line of code it describes
+Several requests in one call, with + between them:  ... <id> def Foo src + show src/a.c 1-40
 <id>/<repository> means one of the entry's "also" repositories.
 
 The code is kept in <temporary folder>/database-sources, or in the folder named by the environment
@@ -82,7 +87,44 @@ def fetch(repo, commit):
     return folder
 
 
+KIND = r'(class|struct|enum|union|trait|interface|impl|type|fn|func|function|def|void|record|object)'
+COMMENT = re.compile(r'^\s*(///|//!|//|/\*|\*|#(?!include|define|if|endif|else|\[)|--|""")')
+
+
+def definition(lines, at):
+    """From the comment above line `at` to the end of its body, found by indentation."""
+    top = at
+    while top and (COMMENT.match(lines[top - 1]) or lines[top - 1].lstrip().startswith(('#[', '@', 'template'))):
+        top -= 1
+    depth = len(lines[at]) - len(lines[at].lstrip())
+    end = at
+    for n in range(at + 1, len(lines)):
+        text = lines[n]
+        if text.strip() and len(text) - len(text.lstrip()) <= depth:
+            closes = re.match(r'\s*[)}\]]', text)
+            if closes or text.strip() == '{' or re.match(r'\s*(where|public:|private:|protected:)', text):
+                end = n
+                if closes and '{' not in text:
+                    break
+                continue
+            break
+        end = n
+        if n == at + 1 and lines[at].rstrip().endswith(';'):
+            return top, at
+    while end > at and not lines[end].strip():
+        end -= 1
+    return top, end
+
+
 def main(args):
+    if '+' in args:
+        first, *more = ' '.join('\0' if a == '+' else a.replace(' ', '\1') for a in args).split('\0')
+        parts = [[a.replace('\1', ' ') for a in part.split()] for part in (first, *more)]
+        for n, part in enumerate(parts):
+            part = part if not n else [parts[0][0], *part]
+            print(f'== {" ".join(part[1:])}')
+            main(part)
+        return
     if not args or args[0] in ('-h', '--help'):
         sys.exit(__doc__)
     db, _, which = args[0].partition('/')
@@ -103,13 +145,45 @@ def main(args):
     if len(args) == 1:
         return print(folder)
     action, rest = args[1], args[2:]
-    if not rest or action not in ('find', 'files', 'show'):
+    if not rest or action not in ('find', 'files', 'show', 'def', 'doc'):
         sys.exit(__doc__)
     if action == 'find':
         lines = [x.partition(':')[2][:170] for x in git('grep', '-nIE', '-e', rest[0], commit, '--', *rest[1:])]
         print('\n'.join(lines[:40]) or 'no match')
         if len(lines) > 40:
             print(f'... {len(lines) - 40} more: narrow the pattern or give a path')
+    elif action == 'def':
+        name = re.escape(rest[0])
+        found = git('grep', '-nE', '-e', rf'(^|[^A-Za-z_]){KIND}\b.*[^A-Za-z0-9_]{name}([^A-Za-z0-9_]|$)',
+                    '-e', rf'^[A-Za-z].*[ :*&]{name}\(', commit, '--', *rest[1:])
+        found = [x.partition(':')[2].split(':', 2) for x in found]
+        found = [f for f in found if not COMMENT.match(f[2]) and not re.match(r'\s*(return|use|import|typedef)\b', f[2])]
+        # a body before a declaration, the exact name before a longer line, tests last
+        found.sort(key=lambda f: ('test' in f[0].lower(), f[2].rstrip().endswith(';'), f[2].lstrip().startswith('impl'), len(f[2])))
+        if not found:
+            return print('no definition found: use find')
+        path, line, _ = found[0]
+        lines = git('show', f'{commit}:{path}')
+        top, end = definition(lines, int(line) - 1)
+        print(f'{path}:{top + 1}')
+        body = [n for n in range(top, end + 1) if n < top + 30 or n >= int(line) - 1]  # not a very long comment
+        print('\n'.join(f'{n + 1}\t{lines[n][:150]}' for n in body[:80]))
+        if len(body) > 80:
+            print(f'... to line {end + 1}: use show')
+        if found[1:]:
+            print('also: ' + ', '.join(f'{f[0]}:{f[1]}' for f in found[1:6]) + (' ...' if len(found) > 6 else ''))
+    elif action == 'doc':
+        lines, limit = git('show', f'{commit}:{rest[0]}'), int(rest[1]) if len(rest) > 1 else 80
+        kept = []
+        for n, text in enumerate(lines):
+            is_comment = COMMENT.match(text)
+            if is_comment or (n and COMMENT.match(lines[n - 1]) and text.strip()):
+                kept.append(f'{n + 1}\t{text.strip()[:140]}')
+        licence = re.compile(r'licen[sc]e|copyright|warrant|distributed|apache|contributor', re.I)
+        head = next((i for i, x in enumerate(kept[:25]) if not licence.search(x) and i > 14), 0) if any(licence.search(x) for x in kept[:6]) else 0
+        print('\n'.join(kept[head:head + limit]) or 'no comments')
+        if len(kept) > head + limit:
+            print(f'... {len(kept) - head - limit} more')
     elif action == 'files':
         lines = [x.partition(':')[2] for x in git('grep', '-cI', '', commit, '--', rest[0])]
         lines.sort(key=lambda x: -int(x.rpartition(':')[2]))

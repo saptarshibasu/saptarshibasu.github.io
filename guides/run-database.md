@@ -15,10 +15,17 @@ then reuse the installation for every topic.
 3. **Keep it separate.** Never install a service or connect to a database the owner uses. Use
    throwaway data in a temporary folder, and delete it afterwards.
 
-Write the start command and version once under "Running it" at the top of `<id>/SOURCES.md`, so the
-next session need not work it out again.
+Under "Running it" in `<id>/SOURCES.md`, write once how it was built, and the start command in the
+form that `tools/run.py -h` describes. Then save the evidence for each topic:
 
-For each topic, run what the page claims:
+1. `<id>/examples/setup.txt` makes the test data that all topics share. Make a small table for the
+   diagrams, and one large enough for claims about plans, skipped data and memory.
+2. `<id>/examples/<topic>.txt` holds what the page claims (see the list below), one block each.
+3. `python tools/run.py <id> <topic>` prints the results. Compare them with the page, then run it again
+   with `--save`. For long output, add a `# show:` line, so that only the numbers you need are printed.
+
+Every number that was measured must come from a saved example. An update can then measure it again with
+`python tools/run.py <id> --check`. Put in the examples:
 
 - every example statement, with default settings;
 - every error message quoted;
@@ -27,5 +34,5 @@ For each topic, run what the page claims:
 - for recovery: commit, end the process without closing the database, open it again, count rows.
 
 A result that disagrees with the page is a finding: read the code again before changing the text.
-In `SOURCES.md`, write under the topic what was run and on which version, for example
-"Run on 1.4.2: examples, error messages."
+What a saved example cannot show, such as a crash, a second process or a compiled program: write it
+under the topic in `SOURCES.md`, with the version it was run on.

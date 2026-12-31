@@ -16,5 +16,7 @@ The database: $ARGUMENTS
 4. When nothing is left, run both checks on the whole database and report: what was written, what
    was run on the real database, what was not verified, and mistakes corrected on the way.
 
+Everything needed is in the files, so a topic does not need the conversation about the one before. If
+the context is long, ask for it to be compacted, or say that a new session can continue, after a commit.
 Do not finish a turn between topics just to report progress. If a guide or script was wrong or missing
 something, correct it, keep it free of database names, and commit it separately.

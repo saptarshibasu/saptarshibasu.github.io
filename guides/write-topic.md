@@ -13,8 +13,15 @@ already.)
    page, and the finished page that `new_topic.py` names as an example of depth and form.
 5. `<id>/data.js`, if it exists and the topic needs the running example.
 
-Read the source with `python tools/source.py <id> find|files|show`: it searches the recorded commit
-and limits its output.
+Read the source only with `tools/source.py`. It reads the recorded commit and limits its output. Ask
+for several things in one call:
+
+```
+python tools/source.py <id> find "<regex>" <folder> + def <name> <folder> + doc <file> 40
+```
+
+`def` prints one function or type with its comment. `doc` prints only the comments of a file: use it
+first on a file that you do not know. Use `show <file> 80-160` when both are not enough.
 
 ## 2. Research
 
@@ -28,8 +35,8 @@ and limits its output.
   rolled back, loaded in bulk, reloaded after a restart. For a structure also ask: where is it on
   disk, byte by byte where fixed; where is its definition recorded; how does a query find it?
 - Check defaults. An example statement must work with default settings, or say which setting to
-  change. A test case in the repository is good evidence;
-  running it is better: `run-database.md`.
+  change. A test case in the repository is good evidence. A run is better: put the statements in
+  `<id>/examples/<topic>.txt` and use `tools/run.py`, as in `run-database.md`.
 - Note the file behind each fact as you go. Say what was not verified. Never guess a number, byte
   offset or limit.
 
@@ -70,7 +77,10 @@ values `class="compact"` to stop that. Example data goes in `<id>/data.js`.
 
 ## 4. Record and check
 
-1. Run `python tools/links.py <id> <topic.html>`. It fills in the `src:` links and lists the linked
-   files in the page's section of `SOURCES.md`. Add by hand the files you used without a link.
-2. Follow `review-and-test.md`.
-3. Report what was written, what was checked and what was not. Then take the next topic, or stop.
+1. Write a draft in a temporary folder: the content of `<main>`, then a line `@@script` and the
+   script, if there is one. Run `python tools/page.py put <id> <topic.html> <draft>`. It builds the
+   page, fills in the links, lists the linked files in `SOURCES.md`, runs every check and prints only
+   what is wrong. Correct that with `tools/edit.py` and run `python tools/page.py check <id> <topic.html>`.
+2. Add to the page's section of `SOURCES.md` the files that you used without a link.
+3. Follow `review-and-test.md`, then commit.
+4. Take the next topic, or stop. Report what was written, what was checked and what was not.

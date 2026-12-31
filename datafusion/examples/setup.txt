@@ -1,0 +1,7 @@
+CREATE TABLE t(order_id INT, city VARCHAR, amount INT) AS VALUES (1,'Berlin',30),(2,'Paris',10),(3,'Berlin',50),(4,'Rome',25),(5,'Paris',40),(6,'Rome',15),(7,'Berlin',20),(8,'Paris',35);
+COPY (SELECT * FROM t ORDER BY order_id) TO 'orders.parquet';
+
+SET datafusion.execution.target_partitions = 1;
+SET datafusion.execution.parquet.max_row_group_size = 100000;
+SET datafusion.execution.parquet.data_page_row_count_limit = 20000;
+COPY (SELECT value AS id, value*7%1000 AS v, 'k' || (value*7919%1000000) AS k FROM generate_series(1,1000000)) TO 'big.parquet' STORED AS PARQUET OPTIONS('format.bloom_filter_on_write' 'true');

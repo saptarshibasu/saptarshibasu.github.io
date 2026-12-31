@@ -1,0 +1,35 @@
+> SELEC 1;
+SQL error: ParserError("Expected: an SQL statement, found: SELEC at Line: 1, Column: 1")
+
+> BEGIN;
+This feature is not implemented: Unsupported SQL statement: BEGIN
+
+> SELECT * FROM nothere;
+Error during planning: table 'datafusion.public.nothere' not found
+
+> CREATE VIEW v AS SELECT 1 AS name; SELECT nme FROM v;
+Schema error: No field named nme. Did you mean 'v.name'?
+Valid fields are v.name.
+
+> SELECT sume(1);
+Error during planning: Invalid function 'sume'.
+Did you mean 'sum'?
+
+> SELECT abs('x');
+Error during planning: Function 'abs' expects Numeric but received String. No function matches the given name and argument types 'abs(Utf8)'. You might need to add explicit type casts.
+	Candidate functions:
+	abs(Numeric(1))
+
+> SELECT CAST('abc' AS INT);
+Optimizer rule 'simplify_expressions' failed
+caused by
+Failed to cast field 'lit' from Utf8 to Int32
+caused by
+Arrow error: Cast error: Cannot cast string 'abc' to value of Int32 type
+
+> SELECT TRY_CAST('abc' AS INT);
++---+
+| Utf8("abc") |
++---+
+| NULL |
++---+

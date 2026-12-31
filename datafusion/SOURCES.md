@@ -14,6 +14,10 @@ folder beside the source. Plans, errors and metrics on the pages come from that 
 run on `orders.parquet`, which `COPY` wrote from the rows in `data.js`. Settings changed are named on
 the page.
 
+Command: `{builds}/datafusion/debug/datafusion-cli -q -f {file}`
+
+`examples/` holds the statements behind the pages. `python tools/run.py datafusion --check` runs them all.
+
 ## index.html
 
 - `README.md`

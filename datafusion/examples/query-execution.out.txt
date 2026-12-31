@@ -1,0 +1,36 @@
+> SET datafusion.execution.target_partitions = 1;
+> SET datafusion.explain.format = 'indent';
+> SET datafusion.optimizer.enable_dynamic_filter_pushdown = true;
+> CREATE TABLE few AS VALUES (250001),(250007);
+> EXPLAIN ANALYZE SELECT b.* FROM few JOIN 'big.parquet' b ON few.column1=b.id;
+output_rows=2
+output_rows_skew=0%
+DynamicFilter [ id@0 >= 250001 AND id@0 <= 250007 AND id@0 IN (SET) ([250001, 250007])
+output_rows=20.48 K
+row_groups_pruned_statistics=10 total → 1 matched
+row_groups_pruned_bloom_filter=1 total → 1 matched
+page_index_pages_pruned=5 total → 1 matched
+bytes_scanned=421.2 KB
+row_groups_pruned_dynamic_filter=0
+output_rows_skew=0%
+
+> SET datafusion.execution.target_partitions = 1;
+> SET datafusion.explain.format = 'indent';
+> SET datafusion.optimizer.enable_dynamic_filter_pushdown = false;
+> CREATE TABLE few AS VALUES (250001),(250007);
+> EXPLAIN ANALYZE SELECT b.* FROM few JOIN 'big.parquet' b ON few.column1=b.id;
+output_rows=2
+output_rows_skew=0%
+output_rows=1.00 M
+row_groups_pruned_statistics=10 total → 10 matched
+page_index_pages_pruned=0 total → 0 matched
+bytes_scanned=5.8 MB
+row_groups_pruned_dynamic_filter=0
+output_rows_skew=0%
+
+> WITH RECURSIVE r AS (SELECT 1 AS n UNION ALL SELECT n + 1 FROM r WHERE n < 5) SELECT sum(n) FROM r;
++---+
+| sum(r.n) |
++---+
+| 15 |
++---+

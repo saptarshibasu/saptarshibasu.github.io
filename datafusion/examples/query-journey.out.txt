@@ -1,0 +1,37 @@
+# the steps of the example query
+> SET datafusion.execution.target_partitions = 4;
+> SET datafusion.explain.format = 'indent';
+> CREATE EXTERNAL TABLE orders STORED AS PARQUET LOCATION 'orders.parquet';
+> EXPLAIN SELECT city, sum(amount) AS total FROM orders WHERE amount > 20 GROUP BY city ORDER BY total DESC;
++---+---+
+| plan_type | plan |
++---+---+
+| logical_plan | Sort: total DESC NULLS FIRST |
+| |   Projection: orders.city, sum(orders.amount) AS total |
+| |     Aggregate: groupBy=[[orders.city]], aggr=[[sum(CAST(orders.amount AS Int64))]] |
+| |       Filter: orders.amount > Int32(20) |
+| |         TableScan: orders projection=[city, amount], partial_filters=[orders.amount > Int32(20)] |
+| physical_plan | SortPreservingMergeExec: [total@1 DESC] |
+| |   ProjectionExec: expr=[city@0 as city, sum(orders.amount)@1 as total] |
+| |     SortExec: expr=[sum(orders.amount)@1 DESC], preserve_partitioning=[true] |
+| |       AggregateExec: mode=FinalPartitioned, gby=[city@0 as city], aggr=[sum(orders.amount)] |
+| |         RepartitionExec: partitioning=Hash([city@0], 4), input_partitions=4 |
+| |           AggregateExec: mode=Partial, gby=[city@0 as city], aggr=[sum(orders.amount)] |
+| |             FilterExec: amount@1 > 20 |
+| |               RepartitionExec: partitioning=RoundRobinBatch(4), input_partitions=1 |
+| |                 DataSourceExec: file_groups={1 group: [[<folder>/orders.parquet]]}, projection=[city, amount], file_type=parquet, predicate=amount@2 > 20, pruning_predicate=amount_null_count@1 != row_count@2 AND amount_max@0 > 20, required_guarantees=[] |
+| | |
++---+---+
+
+# its result
+> SET datafusion.execution.target_partitions = 4;
+> SET datafusion.explain.format = 'indent';
+> CREATE EXTERNAL TABLE orders STORED AS PARQUET LOCATION 'orders.parquet';
+> SELECT city, sum(amount) AS total FROM orders WHERE amount > 20 GROUP BY city ORDER BY total DESC;
++---+---+
+| city | total |
++---+---+
+| Berlin | 80 |
+| Paris | 75 |
+| Rome | 25 |
++---+---+

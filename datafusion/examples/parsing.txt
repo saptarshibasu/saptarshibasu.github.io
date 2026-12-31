@@ -1,0 +1,16 @@
+SELEC 1;
+
+BEGIN;
+
+SELECT * FROM nothere;
+
+CREATE VIEW v AS SELECT 1 AS name; SELECT nme FROM v;
+
+SELECT sume(1);
+
+SELECT abs('x');
+
+SELECT CAST('abc' AS INT);
+
+SELECT TRY_CAST('abc' AS INT);
+

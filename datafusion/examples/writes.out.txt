@@ -1,0 +1,30 @@
+# a failed COPY leaves files with part of the rows
+> SET datafusion.execution.target_partitions = 4;
+> COPY (SELECT CASE WHEN value > 900000 THEN 1/(value-value) ELSE value END AS v FROM generate_series(1,1000000)) TO 'out/f/' STORED AS CSV;
+> SELECT count(*) > 0 AS files_left FROM 'out/f/';
+Arrow error: Divide by zero error
++---+
+| files_left |
++---+
+| true |
++---+
+
+# DELETE and UPDATE work on a table in memory, not on files
+> CREATE TABLE m AS SELECT * FROM 'orders.parquet';
+> DELETE FROM m WHERE city = 'Rome';
+> SELECT count(*) FROM m;
+> CREATE EXTERNAL TABLE files STORED AS PARQUET LOCATION 'orders.parquet';
+> DELETE FROM files WHERE city = 'Rome';
++---+
+| count |
++---+
+| 2 |
++---+
++---+
+| count(*) |
++---+
+| 6 |
++---+
+DELETE operation on table 'files'
+caused by
+This feature is not implemented: DELETE not supported for Base table

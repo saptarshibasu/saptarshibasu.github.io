@@ -1,0 +1,11 @@
+# the steps of the example query
+SET datafusion.execution.target_partitions = 4;
+SET datafusion.explain.format = 'indent';
+CREATE EXTERNAL TABLE orders STORED AS PARQUET LOCATION 'orders.parquet';
+EXPLAIN SELECT city, sum(amount) AS total FROM orders WHERE amount > 20 GROUP BY city ORDER BY total DESC;
+
+# its result
+SET datafusion.execution.target_partitions = 4;
+SET datafusion.explain.format = 'indent';
+CREATE EXTERNAL TABLE orders STORED AS PARQUET LOCATION 'orders.parquet';
+SELECT city, sum(amount) AS total FROM orders WHERE amount > 20 GROUP BY city ORDER BY total DESC;

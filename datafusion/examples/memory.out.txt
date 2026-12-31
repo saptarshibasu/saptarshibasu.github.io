@@ -1,0 +1,20 @@
+# a hash join cannot spill
+> SET datafusion.execution.target_partitions = 1;
+> SET datafusion.runtime.memory_limit = '5M';
+> SELECT count(*) FROM generate_series(1,2000000) a(x) JOIN generate_series(1,2000000) b(y) ON a.x=b.y;
+Resources exhausted: Additional allocation failed for HashJoinInput with top memory consumers (across reservations) as:
+  HashJoinInput#3(can spill: false) consumed 4.9 MB, peak 4.9 MB,
+  AggregateStream[0]#4(can spill: false) consumed 8.0 B, peak 8.0 B,
+  DataFusion-Cli#2(can spill: false) consumed 0.0 B, peak 0.0 B.
+Error: Failed to allocate additional 64.0 KB for HashJoinInput with 4.9 MB already allocated for this reservation - 64.0 KB remain available for the total memory pool: greedy(used: 4.9 MB, pool_size: 5.0 MB)
+
+# a sort merge join can
+> SET datafusion.execution.target_partitions = 2;
+> SET datafusion.optimizer.prefer_hash_join = false;
+> SET datafusion.runtime.memory_limit = '64M';
+> SELECT count(*) FROM generate_series(1,2000000) a(x) JOIN generate_series(1,2000000) b(y) ON a.x=b.y;
++---+
+| count(*) |
++---+
+| 2000000 |
++---+
