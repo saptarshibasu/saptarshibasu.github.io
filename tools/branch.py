@@ -1,0 +1,194 @@
+"""One branch, folder and pull request for each piece of work, so that sessions can run in parallel.
+
+Usage: python tools/branch.py start <name>     make a branch and its own folder, and print the folder
+       python tools/branch.py list             the work in progress, and files that two branches change
+       python tools/branch.py pr --title "..." [--body <file>]
+                                               add the newest main branch, run all checks, push, open the pull request
+       python tools/branch.py clean            remove the folders and branches that are merged
+
+Folders are in .claude/worktrees/, which git ignores. "pr" can be repeated after more commits: it
+updates the same pull request. It never merges: the owner does. It opens the request with GitHub's own
+program "gh" if that is installed, and prints an address to open if not. Needs only Python and git.
+"""
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+from urllib.parse import urlencode
+
+sys.dont_write_bytecode = True
+from source import ROOT  # noqa: E402
+
+
+def git(*args, cwd=ROOT, need=True):
+    out = subprocess.run(['git', '-C', str(cwd), *args], capture_output=True)
+    if out.returncode and need:
+        sys.exit(f'git {args[0]} failed:\n' + (out.stderr or out.stdout).decode('utf-8', 'replace').strip())
+    return '' if out.returncode else out.stdout.decode('utf-8', 'replace').strip()
+
+
+def main_name():
+    return git('symbolic-ref', '--short', 'refs/remotes/origin/HEAD', need=False).removeprefix('origin/') or 'master'
+
+
+def main_folder():
+    return Path(git('worktree', 'list', '--porcelain').splitlines()[0].removeprefix('worktree '))
+
+
+def worktrees():
+    """branch -> its folder"""
+    text = git('worktree', 'list', '--porcelain')
+    return {b: Path(f) for f, b in re.findall(r'^worktree (.*)\n(?:.+\n)*?branch refs/heads/(.*)$', text, re.M)}
+
+
+def fetch():
+    if subprocess.run(['git', '-C', str(ROOT), 'fetch', '-q', '--prune', 'origin']).returncode:
+        print('Cannot reach GitHub: this uses what was fetched last.')
+
+
+def files(branch, base):
+    return set(git('diff', '--name-only', f'{base}...{branch}', need=False).splitlines())
+
+
+def merged(branch, base):
+    """True if the branch was pushed and merging it would change nothing: also after a squash merge."""
+    if not branch.startswith('origin/') and not git('config', f'branch.{branch}.merge', need=False):
+        return False    # never pushed: new, or not finished
+    return git('merge-tree', '--write-tree', base, branch, need=False) == git('rev-parse', f'{base}^{{tree}}')
+
+
+def work():
+    """[(branch, folder or None, commits, changed files, uncommitted files)], without the main branch"""
+    main, found = main_name(), []
+    base = f'origin/{main}'
+    folders = worktrees()
+    local = git('for-each-ref', '--format=%(refname:short)', 'refs/heads').splitlines()
+    remote = [b.removeprefix('origin/') for b in git('for-each-ref', '--format=%(refname:short)', 'refs/remotes/origin').splitlines()]
+    for branch in local + [f'origin/{b}' for b in remote if b not in (*local, main, 'HEAD', 'origin')]:
+        if branch == main:
+            continue
+        folder = folders.get(branch)
+        open_files = [x.split(maxsplit=1)[1] for x in git('status', '--short', cwd=folder, need=False).splitlines()] if folder and folder.exists() else []
+        count = git('rev-list', '--count', f'{base}..{branch}', need=False)
+        found.append((branch, folder, int(count or 0), files(branch, base), open_files))
+    return found
+
+
+def start(name):
+    main, here = main_name(), git('branch', '--show-current')
+    if not re.fullmatch(r'[a-z0-9][a-z0-9-]*(/[a-z0-9][a-z0-9-]*)?', name):
+        sys.exit('Use a short name of lower-case letters, digits and hyphens, for example fix-tabs.')
+    if ROOT.resolve() != main_folder().resolve() and here and here != main:
+        return print(f'This session has its own folder already, on the branch {here}. Work here.')
+    fetch()
+    if git('rev-parse', '--verify', '-q', f'refs/heads/{name}', need=False):
+        sys.exit(f'The branch {name} exists: python tools/branch.py list')
+    base = f'origin/{main}'
+    ahead = int(git('rev-list', '--count', f'{base}..{main}', need=False) or 0)
+    if ahead:
+        print(f'{main} here has {ahead} commits that are not on GitHub. The new branch, and its pull request, include them.')
+        if git('rev-list', '--count', f'{main}..{base}') != '0':
+            sys.exit(f'GitHub has other commits too. Bring {main} up to date first.')
+        base = main
+    folder = main_folder() / '.claude/worktrees' / name.replace('/', '-')
+    git('worktree', 'add', '-q', '--no-track', '-b', name, str(folder), base)
+    print(f'Branch {name}, folder:\n{folder.as_posix()}\nChange files only there. Leave the main folder as it is.')
+    show(overlap=False, but=name)
+
+
+def show(overlap=True, but=''):
+    all_work = [w for w in work() if w[0] != but and not (w[0].startswith('origin/') and merged(w[0], f'origin/{main_name()}'))]
+    if not all_work:
+        return print('No other work in progress.')
+    base = f'origin/{main_name()}'
+    for branch, folder, count, changed, open_files in all_work:
+        state = 'merged: remove it with "clean"' if merged(branch, base) else f'{count} commits, {len(changed)} files changed'
+        print(f'{branch}: {state}' + (f', {len(open_files)} not committed' if open_files else ''))
+        areas = sorted({f.split('/')[0] + ('/' if '/' in f else '') for f in changed | set(open_files)})
+        if areas and 'merged' not in state:
+            print(f'    in {", ".join(areas)}')
+    if not overlap:
+        return
+    for i, one in enumerate(all_work):
+        for two in all_work[i + 1:]:
+            both = (one[3] | set(one[4])) & (two[3] | set(two[4]))
+            if both and not merged(one[0], base) and not merged(two[0], base):
+                print(f'Both {one[0]} and {two[0]} change: {", ".join(sorted(both)[:8])}' + (' ...' if len(both) > 8 else ''))
+
+
+def pr(args):
+    title = args[args.index('--title') + 1] if '--title' in args[:-1] else ''
+    body = Path(args[args.index('--body') + 1]).read_text(encoding='utf-8') if '--body' in args[:-1] else ''
+    if not title:
+        sys.exit(__doc__)
+    main, branch = main_name(), git('branch', '--show-current')
+    if not branch or branch == main:
+        sys.exit(f'You are on {branch or "no branch"}. Start one: python tools/branch.py start <name>')
+    if git('status', '--short'):
+        sys.exit('Commit your changes first.')
+    fetch()
+    base = f'origin/{main}'
+    if git('rev-list', '--count', f'{base}..HEAD') == '0':
+        sys.exit('This branch has no commits of its own.')
+    if git('rev-list', '--count', f'HEAD..{base}') != '0':
+        print(f'Adding the newest {main} to this branch.')
+        if subprocess.run(['git', '-C', str(ROOT), 'merge', '-q', '--no-edit', base], capture_output=True).returncode:
+            sys.exit('Both sides changed the same lines in: ' + ', '.join(git('diff', '--name-only', '--diff-filter=U').splitlines())
+                     + '\nCorrect them, commit, and run this again. guides/branches.md says how.')
+    for tool in ('check.py', 'prose.py', 'layout.py'):
+        done = subprocess.run([sys.executable, str(ROOT / 'tools' / tool)], capture_output=True, cwd=ROOT)
+        if done.returncode:
+            sys.exit(f'{tool} found problems, so nothing was pushed:\n' + (done.stdout + done.stderr).decode('utf-8', 'replace')[-3000:])
+        print(f'{tool}: passed')
+    git('push', '-q', '-u', 'origin', branch)
+    print(f'Pushed {branch}.')
+    body = body or '\n'.join('- ' + x for x in git('log', '--no-merges', '--reverse', '--format=%s', f'{base}..HEAD').splitlines())
+    if shutil.which('gh'):
+        def gh(*a, text=None):
+            return subprocess.run(['gh', *a], cwd=ROOT, capture_output=True, input=text and text.encode())
+        made = gh('pr', 'create', '--base', main, '--head', branch, '--title', title, '--body-file', '-', text=body)
+        old = made if made.returncode == 0 else gh('pr', 'view', branch, '--json', 'url', '--jq', '.url')
+        if old.returncode == 0:
+            return print('Pull request: ' + old.stdout.decode().strip().splitlines()[-1])
+        print('gh could not open it: ' + made.stderr.decode('utf-8', 'replace').strip()[:300])
+    repo = re.sub(r'^(https://[^/]*/|git@[^:]*:)|\.git$', '', git('remote', 'get-url', 'origin'))
+    print('Open this address and choose "Create pull request" (if one is open already, it is updated):\n'
+          f'https://github.com/{repo}/compare/{main}...{branch}?' + urlencode({'quick_pull': 1, 'title': title, 'body': body[:4000]}))
+
+
+def clean():
+    fetch()
+    base, folders, here = f'origin/{main_name()}', worktrees(), git('branch', '--show-current')
+    count = 0
+    for branch, _, _, _, open_files in work():
+        if branch.startswith('origin/') or not merged(branch, base):
+            continue
+        if branch == here or open_files:
+            print(f'{branch} is merged, but ' + ('this session uses it.' if branch == here else 'has uncommitted files. Kept.'))
+            continue
+        if branch in folders:
+            done = subprocess.run(['git', '-C', str(ROOT), 'worktree', 'remove', str(folders[branch])], capture_output=True)
+            if done.returncode:
+                print(f'{branch}: its folder is in use, so it was kept. Close the session that uses it.')
+                continue
+        git('branch', '-q', '-D', branch)
+        print(f'Removed {branch}.')
+        count += 1
+    print(f'{count} removed.')
+
+
+if __name__ == '__main__':
+    if hasattr(sys.stdout, 'reconfigure'):
+        sys.stdout.reconfigure(encoding='utf-8')
+    args = sys.argv[1:]
+    if len(args) == 2 and args[0] == 'start':
+        start(args[1])
+    elif args == ['list']:
+        show()
+    elif args[:1] == ['pr']:
+        pr(args[1:])
+    elif args == ['clean']:
+        clean()
+    else:
+        sys.exit(__doc__)

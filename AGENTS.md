@@ -4,6 +4,10 @@ A static site explaining how databases work inside, with interactive diagrams, w
 database's source code. Plain HTML, CSS and JavaScript: no build step, no third-party libraries,
 fonts or images. It must work on GitHub Pages and opened from disk.
 
+**Before you change a file, start a branch:** `python tools/branch.py start <name>`, then work only in
+the folder that it prints. Other sessions can be at work at the same time. `guides/branches.md` says
+how, and how to end with a pull request.
+
 This file is a router. Find your task, open only the guide it names, and open the next guide when
 you reach that step. Do not read all the guides or a whole database folder up front.
 
@@ -42,12 +46,14 @@ folder, building it there with the project's own build tool, and running it on t
 | `_template/` | An empty page for each topic |
 | `guides/topics.md` | What each topic must answer. Read only the section for your topic |
 | `guides/writing.md` | How to write every sentence that a reader sees |
+| `guides/branches.md` | How to work beside other sessions, and how to open a pull request |
 | `<id>/examples/` | Statements behind the pages and their results on the real database |
 
 The scripts in `tools/`. Each prints its full usage when started with `-h`: do not read their code.
 
 | Script | Use it to |
 |---|---|
+| `branch.py` | start a branch with its own folder, see the work of other sessions, open a pull request |
 | `status.py` | see what is unfinished and what to do next |
 | `new_db.py`, `scout.py` | set up a new database; list the source files likely to answer each topic |
 | `new_topic.py` | start a topic: prints what to answer and where to look |
@@ -90,8 +96,10 @@ The scripts in `tools/`. Each prints its full usage when started with `-h`: do n
 - **This repository is public.** No personal names or private information in pages or files. Pages
   say they are mostly AI-generated and name no author. Keep the footer, `disclaimer.html` and each
   `NOTICE.txt`.
-- **Commit after each finished step** when the owner asked for the work to be committed: one commit
-  for the setup, then one per topic. Otherwise ask first. Push only when the owner asks. The commit author is the owner, from their git
-  settings, and the message ends with a `Co-Authored-By:` line for the coding assistant used.
+- **Commit after each finished step** on the branch of the session, without asking: one commit for
+  the setup, then one per topic. When the work is done, push the branch and open a pull request, as
+  in `guides/branches.md`. Never push to the main branch and never merge: the owner does. If the
+  owner says "don't push", commit only. The commit author is the owner, from their git settings, and
+  the message ends with a `Co-Authored-By:` line for the coding assistant used.
   First run `git var GIT_AUTHOR_IDENT`: the email must end in `@users.noreply.github.com`. If it
   does not, set it for this repository only, with `git config --local user.email`.

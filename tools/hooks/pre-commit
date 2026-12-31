@@ -5,11 +5,20 @@ case "$(git var GIT_AUTHOR_IDENT)" in
   *@users.noreply.github.com\>*) ;;
   *) echo "The author email is not a GitHub noreply address. See the last rule in AGENTS.md."; exit 1 ;;
 esac
+main=$(git symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null)
+if [ -n "$main" ] && [ "$(git branch --show-current)" = "${main#origin/}" ]; then
+  echo "Commits go on a branch of their own, not on ${main#origin/}: python tools/branch.py start <name>"
+  exit 1
+fi
+if ! git diff --quiet; then
+  echo "Note: some changes are not in this commit, but the checks below read them too."
+fi
 python=$(command -v python || command -v python3) || { echo "Python not found: nothing checked."; exit 1; }
 if ! out=$("$python" tools/check.py); then
   echo "$out"
   exit 1
 fi
+echo "$out" | grep "^warning" # for example: the source could not be fetched, so its paths were not checked
 # the language of the pages: guides/writing.md
 if ! out=$("$python" tools/prose.py); then
   echo "$out"

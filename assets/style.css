@@ -49,9 +49,10 @@ nav{position:sticky;top:0;background:var(--bg);border-bottom:1px solid var(--lin
 .groups small{margin-left:auto;font-size:12px;color:var(--mute)}
 /* the words of both rows line up; a filled tab reaches past them */
 .topics{padding:8px 0;margin-left:-13px}
-.groups button{font:inherit;font-size:14px;color:var(--mute);background:none;border:0;border-bottom:2px solid transparent;border-radius:0;padding:4px 8px;cursor:pointer}
-.groups button:hover{color:var(--ink)}
-.groups button.on{color:var(--ink);font-weight:600;border-color:var(--acc)}
+.groups a,.groups .planned{font-size:14px;color:var(--mute);border-bottom:2px solid transparent;padding:4px 8px}
+.groups a{text-decoration:none}
+.groups a:hover{color:var(--ink)}
+.groups a.on{color:var(--ink);font-weight:600;border-color:var(--acc)}
 .topics a,.topics .planned{font-size:14px;padding:4px 12px;border-radius:8px;border:1px solid transparent;color:var(--ink)}
 .topics a{text-decoration:none}
 .topics .planned{color:var(--mute)}
@@ -188,7 +189,7 @@ main{overflow-wrap:break-word}
 @media (max-width:900px){.hero{grid-template-columns:1fr}.groups small{display:none}}
 @media (min-width:760px){
   .facts tbody{display:grid;grid-template-columns:1fr 1fr;gap:0 40px}
-  .facts tr{display:grid;grid-template-columns:9em 1fr;border-bottom:1px solid var(--line)}
+  .facts tr{display:grid;grid-template-columns:11em 1fr;border-bottom:1px solid var(--line)}
   .facts :is(td,th){border:0}
 }
 @media (max-width:860px){
@@ -226,4 +227,5 @@ main{overflow-wrap:break-word}
   table:not(.facts,.matrix,.compact) :is(td,th):first-child{position:sticky;left:0;min-width:96px;background:var(--bg)}
   .card:not(:has(>table:first-child)) table:not(.facts,.matrix,.compact) :is(td,th):first-child{background:var(--panel)}
 }
-@media (max-width:359px){.matrix,.compact{display:block;overflow-x:auto}}
+@media (max-width:359px){.compact{display:block;overflow-x:auto}}
+@media (max-width:479px){.matrix{display:block;overflow-x:auto}}

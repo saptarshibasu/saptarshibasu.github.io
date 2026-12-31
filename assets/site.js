@@ -118,26 +118,23 @@ function drawMap(pages, box, groups = $('mapTopics') || box) {
     const a = el('a', {href: file, textContent: title, className: on ? 'on' : ''}, box);
     if (file === current) a.setAttribute('aria-current', 'page');
   };
-  // first row: groups. Second row: the topics of the chosen group.
+  // first row: groups. Second row: the topics of the group of this page.
   const groupRow = el('span', {className: 'groups'}, tabs);
   const topicRow = el('span', {className: 'topics'}, tabs);
   const hint = el('small', {textContent: 'Dashed: not written yet'});
-  const showGroup = name => {
-    topicRow.innerHTML = '';
-    const topics = db.pages.filter(page => page[2] === name);
-    topics.forEach(([file, title, , , planned]) => {
-      if (planned) el('span', {className: 'planned', textContent: title}, topicRow);
-      else link(topicRow, file, title, file === topic);
-    });
-    hint.hidden = !topics.some(page => page[4]);
-    settle(topicRow);
-  };
   const here = (db.pages.find(([file]) => file === topic) || db.pages[0])[2];
   [...new Set(db.pages.map(page => page[2]))].forEach(name => {
-    const b = el('button', {textContent: name}, groupRow);
-    b.onclick = () => { only(groupRow, b); showGroup(name); };
-    if (name === here) b.click();
+    // a group opens its first written topic; a group with none is not a link
+    const first = db.pages.find(page => page[2] === name && !page[4]);
+    if (first) el('a', {href: first[0], textContent: name, className: name === here ? 'on' : ''}, groupRow);
+    else el('span', {className: 'planned', textContent: name}, groupRow);
   });
+  const topics = db.pages.filter(page => page[2] === here);
+  topics.forEach(([file, title, , , planned]) => {
+    if (planned) el('span', {className: 'planned', textContent: title}, topicRow);
+    else link(topicRow, file, title, file === topic);
+  });
+  hint.hidden = !tabs.querySelector('.planned');
   groupRow.append(hint);
   const rows = [groupRow, topicRow];
   if (parts[topic]) {

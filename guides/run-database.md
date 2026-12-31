@@ -5,8 +5,8 @@ that starts with an empty part. Running example statements finds them. Do this o
 then reuse the installation for every topic.
 
 1. **Prefer the recorded commit itself.** If the project builds with one ordinary command and its
-   build tool is installed, build it from the temporary source folder, in the background, with the
-   output in `<temporary folder>/database-builds/<id>`. Use the project's lock file, and a debug
+   build tool is installed, build it in the background, from the folder that
+   `python tools/source.py <id>` prints (this also sets its files to the recorded commit), with the output in `<temporary folder>/database-builds/<id>`. Use the project's lock file, and a debug
    build unless speed matters.
 2. **Otherwise use the official package of the same version.** Ask the owner before downloading it:
    name the file or package, its source, size and version. If the answer is no, go on from the

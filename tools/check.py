@@ -29,7 +29,7 @@ def files_in(entry, key):
 def check_page(page):
     text, name = read(page), page.relative_to(ROOT).as_posix()
     ids = re.findall(r'\sid="([^"$]+)"', text)
-    if 'src:' in re.sub(r'<pre.*?</pre>', '', text, flags=re.S):
+    if re.search(r'["\'`]src:', re.sub(r'<pre.*?</pre>', '', text, flags=re.S)):
         errors.append(f'{name}: short source links left; run python tools/links.py')
     if re.search(r'<\w[^>$]*\sid=[^"\'\s]', text):
         errors.append(f'{name}: put quotes around ids')
@@ -215,7 +215,7 @@ for f in topics:
         errors.append(f'_template/{f}: missing')
     if f'## {f}:' not in guide:
         errors.append(f'guides/topics.md: no section for {f}')
-for page in sorted(ROOT.glob('**/*.html')):
+for page in sorted(p for p in ROOT.glob('**/*.html') if '.claude' not in p.relative_to(ROOT).parts):
     if not only or page.parent.name in (only, ROOT.name, '_template'):
         check_page(page)
 errors += problems()

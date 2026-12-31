@@ -7,13 +7,14 @@ description: Add a database to this site, continue one that is unfinished, or up
 
 The database: $ARGUMENTS
 
+0. Start a branch: `guides/branches.md`.
 1. Run `python tools/status.py`. If it reports this database as unfinished, go on from its "Next" line.
    If the owner asked for an update, or status says one is under way, follow `guides/update-version.md`
    instead of the steps below.
 2. If the database is not in `assets/databases.js`, follow `guides/add-database.md`.
 3. For each topic, in the order of `tools/status.py`: `guides/write-topic.md` with `guides/writing.md`, then the whole of
    `guides/review-and-test.md`, then one commit. Do not ask between topics.
-4. When nothing is left, run both checks on the whole database and report: what was written, what
+4. When nothing is left, open the pull request as in `guides/branches.md` and report its link, what was written, what
    was run on the real database, what was not verified, and mistakes corrected on the way.
 
 Everything needed is in the files, so a topic does not need the conversation about the one before. If
