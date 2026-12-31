@@ -1,0 +1,26 @@
+# NULL
+RETURN NULL AND false AS a, NULL AND true AS b, NULL OR true AS c, NULL OR false AS d, NULL + 1 AS e, NULL = NULL AS f;
+
+# the right side does not run for a row that does not need it
+UNWIND [0, 1, 2] AS x WITH x WHERE x <> 0 AND 10 / x > 5 RETURN x;
+
+UNWIND [0, 1, 2] AS x RETURN CASE WHEN x = 0 THEN 0 ELSE 10 / x END AS r;
+
+CREATE MACRO twice(x) AS x * 2;
+RETURN twice(21);
+
+RETURN list_filter([1, 2, 3], x -> x > 1);
+
+# conversions
+RETURN upper(date('2026-01-02')) AS text;
+
+RETURN upper(BLOB('\\xAA'));
+
+RETURN list_extract([1, 2], 1.5);
+
+RETURN `+`(1, 2);
+
+# avg skips NULL
+UNWIND [10, NULL, 20, 60] AS x RETURN avg(x), sum(x), count(x), count(*);
+
+RETURN to_json({a: 1});

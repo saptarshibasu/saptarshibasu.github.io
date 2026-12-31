@@ -1,0 +1,28 @@
+# default settings
+> CALL current_setting('timeout') RETURN *;
+> CALL current_setting('var_length_extend_max_depth') RETURN *;
+> CALL current_setting('spill_to_disk') RETURN *;
+> CALL current_setting('auto_checkpoint') RETURN *;
+> CALL current_setting('checkpoint_threshold') RETURN *;
+> CALL current_setting('enable_multi_writes') RETURN *;
+> CALL current_setting('pk_validator_spill_threshold') RETURN *;
+timeout
+0
+var_length_extend_max_depth
+30
+spill_to_disk
+True
+auto_checkpoint
+True
+checkpoint_threshold
+16777216
+enable_multi_writes
+True
+pk_validator_spill_threshold
+8589934592
+
+> CREATE USER u;
+Error: Parser exception: Failed parse the statement. Do you forget to load the extension?
+
+> CREATE ROLE r;
+Error: Parser exception: Failed parse the statement. Do you forget to load the extension?

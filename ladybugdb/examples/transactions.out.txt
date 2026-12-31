@@ -1,0 +1,23 @@
+> BEGIN TRANSACTION;
+> CREATE (:Person {id: 10, name: 'Eve', age: 20});
+> MATCH (p:Person) RETURN count(*);
+> ROLLBACK;
+> MATCH (p:Person) RETURN count(*);
+COUNT_STAR()
+5
+COUNT_STAR()
+4
+
+> CALL current_setting('enable_multi_writes') RETURN *;
+enable_multi_writes
+True
+
+# the commit of a COPY runs a checkpoint, so no log is left
+> CALL force_checkpoint_on_close=false;
+> CREATE NODE TABLE N(id INT64 PRIMARY KEY);
+> COPY N FROM (UNWIND range(0, 9999) AS i RETURN i);
+result
+Table N has been created.
+result,skipped_duplicate_pk_count,skipped_duplicate_pks
+10000 tuples have been copied to the N table.,0,[]
+files: graph.db history.txt

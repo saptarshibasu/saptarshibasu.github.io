@@ -24,6 +24,10 @@ form that `tools/run.py -h` describes. Then save the evidence for each topic:
 3. `python tools/run.py <id> <topic>` prints the results. Compare them with the page, then run it again
    with `--save`. For long output, add a `# show:` line, so that only the numbers you need are printed.
 
+Results must repeat exactly: load the test data on one thread, sort the rows, and do not print values
+that depend on the machine. Run each example query of a page and compare its real plan and message with
+the page, also when the source code seems clear.
+
 Every number that was measured must come from a saved example. An update can then measure it again with
 `python tools/run.py <id> --check`. Put in the examples:
 

@@ -7,6 +7,26 @@ Read it with `python tools/source.py ladybugdb`.
 Each section lists the files a page links to or that were read for it; it is not a complete record.
 Add a file when a claim comes from it. Paths are from the top of the source repository.
 
+## Running it
+
+Command: `{builds}/ladybugdb/src/lbug_shell --no_agent --no_stats --no_progress_bar --mode csv -p . graph.db`
+
+Build only the shell, outside the source folder, with a C++20 compiler, CMake, Ninja and OpenSSL 3:
+`cmake -G Ninja -S <source> -B <builds>/ladybugdb -DCMAKE_BUILD_TYPE=Release -DAUTO_UPDATE_GRAMMAR=OFF
+-DBUILD_SHARED_LBUG=OFF -DBUILD_SINGLE_FILE_HEADER=OFF`, then `cmake --build <builds>/ladybugdb
+--target lbug_shell`. `AUTO_UPDATE_GRAMMAR=OFF` keeps the source unchanged. On Windows, run both in the
+developer prompt of Visual Studio, and give `-DOPENSSL_ROOT_DIR` if CMake does not find OpenSSL.
+
+`examples/` holds the statements behind the pages. `python tools/run.py ladybugdb --check` runs them
+all. These claims were run on 0.25.0 by hand, because they need more than one database or start option:
+
+- `ATTACH` of another LadybugDB file: its tables become the default, every write and `DETACH` are
+  refused, also after `USE main`.
+- `-d 64` (a pool of 64 MB) and a large sort: "The buffer pool is full and no memory could be freed".
+- A second process: refused for writes, permitted with `-r`.
+- The bytes of page 0, compared with `storage-pages.html`.
+- A log without a checkpoint: the next open applies it and removes the file.
+
 ## index.html
 
 No source file recorded.

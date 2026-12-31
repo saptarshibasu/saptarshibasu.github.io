@@ -1,0 +1,27 @@
+# the example query: plan, then result
+> EXPLAIN MATCH (a:Person)-[:Follows]->(b:Person) WHERE a.name = 'Alice' RETURN b.name;
+RESULT_COLLECTOR[6]
+Expressions: b.name
+PROJECTION[5]
+Expressions: b.name
+QUERY_PRIMARY_KEY_LOOKUP[0]
+Table: Person
+Key: b._ID
+Alias: b
+Properties: b.name
+FLATTEN[4]
+SCAN_REL_TABLE[3]
+Tables: Follows
+Direction: (a)-[]->(b)
+FILTER[2]
+EQUALS(a.name)
+SCAN_NODE_TABLE[1]
+Tables: Person
+Alias: a
+Properties: a.name
+
+> MATCH (a:Person)-[:Follows]->(b:Person) WHERE a.name = 'Alice' RETURN b.name;
+b.name
+Bob
+Carol
+Dan

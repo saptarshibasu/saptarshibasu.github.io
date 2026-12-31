@@ -1,0 +1,13 @@
+BEGIN TRANSACTION;
+CREATE (:Person {id: 10, name: 'Eve', age: 20});
+MATCH (p:Person) RETURN count(*);
+ROLLBACK;
+MATCH (p:Person) RETURN count(*);
+
+CALL current_setting('enable_multi_writes') RETURN *;
+
+# the commit of a COPY runs a checkpoint, so no log is left
+CALL force_checkpoint_on_close=false;
+# files
+CREATE NODE TABLE N(id INT64 PRIMARY KEY);
+COPY N FROM (UNWIND range(0, 9999) AS i RETURN i);

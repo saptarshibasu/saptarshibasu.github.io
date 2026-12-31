@@ -1,0 +1,49 @@
+# the segments and compression methods of a table of 300,000 rows
+> CALL storage_info('Item') WHERE node_group_id = 0 RETURN column_name, residency, num_values, min, max, start_page_idx, num_pages, compression ORDER BY column_name, start_page_idx;
+column_name,residency,num_values,min,max,start_page_idx,num_pages,compression
+city,ON_DISK,131072,0,4294967295,4294967295,0,UNCOMPRESSED
+city_data,ON_DISK,4,65,89,155,1,UNCOMPRESSED
+city_index,ON_DISK,131072,0,1,150,4,INTEGER_BITPACKING[1]
+city_null,ON_DISK,131072,False,False,4294967295,0,CONSTANT
+city_offset,ON_DISK,2,0,2,154,1,INTEGER_BITPACKING[2]
+flag,ON_DISK,131072,False,True,156,4,BOOLEAN_BITPACKING
+flag_null,ON_DISK,131072,False,False,4294967295,0,CONSTANT
+id,ON_DISK,121600,0,121599,1,64,INTEGER_BITPACKING[17]
+id,ON_DISK,9472,121600,131071,65,5,INTEGER_BITPACKING[14]
+id_null,ON_DISK,121600,False,False,4294967295,0,CONSTANT
+id_null,ON_DISK,9472,False,False,4294967295,0,CONSTANT
+price,ON_DISK,32640,0.000000,326.390000,83,15,"FLOAT_COMPRESSION[15], 0 Exceptions"
+price,ON_DISK,98432,326.400000,1310.710000,98,52,"FLOAT_COMPRESSION[17], 0 Exceptions"
+price_null,ON_DISK,32640,False,False,4294967295,0,CONSTANT
+price_null,ON_DISK,98432,False,False,4294967295,0,CONSTANT
+same,ON_DISK,131072,7,7,4294967295,0,CONSTANT
+same_null,ON_DISK,131072,False,False,4294967295,0,CONSTANT
+small,ON_DISK,131072,0,7,70,13,INTEGER_BITPACKING[3]
+small_null,ON_DISK,131072,False,False,4294967295,0,CONSTANT
+
+> CALL storage_info('Item') WHERE column_name = 'id' RETURN node_group_id, count(*), sum(num_values) ORDER BY node_group_id;
+node_group_id,COUNT_STAR(),SUM(num_values)
+0,2,131072
+1,2,131072
+2,1,37856
+
+# relationships in both directions
+> CALL storage_info('Follows') RETURN DISTINCT table_type, column_name ORDER BY column_name, table_type;
+table_type,column_name
+REL,bwd_NBR_ID
+REL,bwd__ID
+REL,bwd_csr_length
+REL,bwd_csr_offset
+REL,bwd_since
+REL,bwd_since_null
+REL,fwd_NBR_ID
+REL,fwd__ID
+REL,fwd_csr_length
+REL,fwd_csr_offset
+REL,fwd_since
+REL,fwd_since_null
+
+# a change without a checkpoint is in the log
+> CALL force_checkpoint_on_close=false;
+> CREATE (:Person {id: 12, name: 'Gus', age: 20});
+files: graph.db graph.db.wal history.txt

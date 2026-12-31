@@ -9,11 +9,14 @@ An examples file holds blocks with an empty line between them. Each block is one
 line program, so an error in one does not stop the next. Lines at the start of a block:
     # text              what the block shows
     # show: <regex>     print only the parts of the output that match, one a line
-setup.txt runs first, in an empty folder that all blocks share: it makes the test data.
+    # files             also list the files in the folder after the run
+setup.txt runs first, in an empty folder: it makes the test data. Each topic starts with a new copy of
+that folder, and its blocks share it.
 
 <id>/SOURCES.md says how to start the program, under "Running it", with {builds} for the folder of
 builds, {sources} for the folder of source code and {file} for the file with the statements:
     Command: `{builds}/<id>/program --file {file}`
+Without {file}, the program gets the statements on standard input.
 Results are cut at 40 lines a block, and times are replaced by <time>. Needs only Python.
 """
 import difflib
@@ -50,9 +53,10 @@ def run(start, block, folder):
     text = re.sub(r'^#.*\n?', '', block, flags=re.M).strip()
     script = folder / 'statements.txt'
     script.write_text(text + '\n', encoding='utf-8', newline='\n')
+    given = {'stdin': subprocess.DEVNULL} if any('{file}' in a for a in start) else {'input': (text + '\n').encode()}
     try:
         done = subprocess.run([a.replace('{file}', str(script)) for a in start], cwd=folder, timeout=300,
-                              stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+                              **given, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         out = done.stdout.decode('utf-8', 'replace').replace('\r', '')
     except subprocess.TimeoutExpired:
         out = 'stopped after 300 seconds'
@@ -63,11 +67,13 @@ def run(start, block, folder):
             out = re.sub(re.escape(text_of_it), '<folder>', out, flags=re.I)
     out = re.sub(r' +(?=\|)', ' ', re.sub(r'([-=─])\1{3,}', r'\1\1\1', out))
     if show:
-        out = '\n'.join(m[0] for m in re.finditer(show[0], out))
+        out = '\n'.join(m[0].strip() for m in re.finditer(show[0], out))
+    if re.search(r'^# files$', block, re.M):
+        out += '\nfiles: ' + ' '.join(sorted(p.relative_to(folder).as_posix() for p in folder.rglob('*') if p.is_file() and p != script))
     lines = [x.rstrip()[:400] for x in out.splitlines() if x.strip()]
     if len(lines) > 40:
         lines = lines[:40] + [f'... {len(lines) - 40} more lines']
-    return '\n'.join(re.findall(r'^# (?!show:).*', block, re.M) + ['> ' + x for x in text.splitlines()] + lines)
+    return '\n'.join(re.findall(r'^# (?!show:|files$).*', block, re.M) + ['> ' + x for x in text.splitlines()] + lines)
 
 
 def results(db, name, text, start, folder):
@@ -89,6 +95,9 @@ def main(args):
         made = results(db, 'setup', setup.read_text(encoding='utf-8'), start, folder)
         if re.search(r'\berror\b', made, re.I):
             sys.exit('setup.txt failed:\n' + made)
+    ready = folder.with_name(folder.name + '-setup')
+    shutil.rmtree(ready, ignore_errors=True)
+    shutil.copytree(folder, ready)
     if check:
         names = sorted(p.stem for p in examples.glob('*.txt') if p.stem != 'setup' and not p.stem.endswith('.out'))
     changed = 0
@@ -96,6 +105,8 @@ def main(args):
         file = examples / f'{name}.txt'
         if name != '-' and not file.exists():
             sys.exit(f'{db}/examples/{name}.txt does not exist')
+        shutil.rmtree(folder, ignore_errors=True)
+        shutil.copytree(ready, folder)
         new = results(db, name, sys.stdin.read() if name == '-' else file.read_text(encoding='utf-8'), start, folder)
         saved = examples / f'{name}.out.txt'
         if check:
@@ -111,6 +122,7 @@ def main(args):
     if check:
         print(f'{len(names)} files of examples, {changed} changed')
     shutil.rmtree(folder, ignore_errors=True)
+    shutil.rmtree(ready, ignore_errors=True)
     return 1 if changed else 0
 
 

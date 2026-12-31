@@ -1,0 +1,19 @@
+> MATCH (p:Person) WHERE p.age > 30;
+Error: Parser exception: Invalid input <MATCH (p:Person) WHERE p.age > 30;>: expected rule oC_SingleQuery (line: 1, offset: 33)
+"MATCH (p:Person) WHERE p.age > 30;"
+                                  ^
+
+> MATCH (p:Persn) RETURN p;
+Error: Binder exception: Table Persn does not exist.
+
+> MATCH (p:Person) RETURN p.agee;
+Error: Binder exception: Cannot find property agee for p.
+
+> MATCH (p:Person) RETURN q.name;
+Error: Binder exception: Variable q is not in scope.
+
+# a syntax error has a line, a position and a mark
+> MATCH (p:Person) RETRUN p;
+Error: Parser exception: Invalid input <MATCH (p:Person) RETRUN>: expected rule oC_SingleQuery (line: 1, offset: 17)
+"MATCH (p:Person) RETRUN p;"
+                  ^^^^^^

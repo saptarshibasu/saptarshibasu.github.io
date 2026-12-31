@@ -41,8 +41,9 @@
     <p id="costText"></p>
   </div>
   <p>Other operators have their own costs. An extend (index nested loop join) costs <code>input cost +
-    input rows + output rows</code>. A start with few rows, such as a primary key lookup, makes a chain
-    of extends cheap. Row counts are estimates. For an ID join the estimate is <code>probe rows &times;
+    input rows + output rows</code>. A start with few rows, such as a primary key lookup, makes a chain of extends cheap.</p>
+  <p>If few rows need the properties of a node, the planner can read each node directly by its internal ID. <code>EXPLAIN</code> shows this step as <code>QUERY_PRIMARY_KEY_LOOKUP</code>. For more rows it uses a hash join.</p>
+  <p>Row counts are estimates. For an ID join the estimate is <code>probe rows &times;
     build keys / number of nodes</code>.</p>
 
   <h2 id="intersect">Worst-case optimal joins for a triangle</h2>

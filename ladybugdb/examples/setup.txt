@@ -1,0 +1,11 @@
+# the example graph of the pages, and a larger one with random relationships
+CALL threads=1;
+CREATE NODE TABLE Person(id INT64 PRIMARY KEY, name STRING, age INT64);
+CREATE REL TABLE Follows(FROM Person TO Person, since INT64);
+CREATE (:Person {id: 0, name: 'Alice', age: 30}), (:Person {id: 1, name: 'Bob', age: 25}), (:Person {id: 2, name: 'Carol', age: 41}), (:Person {id: 3, name: 'Dan', age: 65});
+UNWIND [[0,1],[0,2],[0,3],[1,2],[2,0],[2,3],[3,0]] AS e MATCH (a:Person {id: e[1]}), (b:Person {id: e[2]}) CREATE (a)-[:Follows {since: 2020}]->(b);
+CREATE NODE TABLE Item(id INT64 PRIMARY KEY, same INT64, small INT64, price DOUBLE, city STRING, flag BOOL);
+COPY Item FROM (UNWIND range(0, 299999) AS i RETURN i, 7, i % 8, i / 100.0, CASE WHEN i % 2 = 0 THEN 'NY' ELSE 'LA' END, i % 2 = 0);
+CREATE REL TABLE Linked(FROM Item TO Item);
+COPY Linked FROM (UNWIND range(0, 299999) AS i RETURN i, (i * 7919 + 13) % 300000);
+CHECKPOINT;

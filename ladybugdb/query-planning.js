@@ -13,7 +13,7 @@ const rules = [
   ['6. Send node IDs to the other side of a join', 'JOIN on b\n  EXTEND a -> b\n  FILTER b.age > 60\n    SCAN b', 'JOIN on b\n  EXTEND a -> b (only marked b)\n  MARK the b that were found\n    FILTER b.age > 60\n      SCAN b',
     'One side runs first and marks its nodes in a semi-mask. The other side can then skip the nodes without a mark.'],
   ['7. Sort and limit together', 'LIMIT 10\n  ORDER BY p.age\n    SCAN p', 'TOP 10 BY p.age\n  SCAN p',
-    'The engine keeps only the best 10 rows in memory, so it does not have to sort all rows.'],
+    'The engine keeps only the best 10 rows in memory, so it does not have to sort all rows. If the query returns other columns, the engine can read them later, only for these rows.'],
   ['8. Decide where to flatten', 'COUNT(*) per a\n  EXTEND a -> b\n    SCAN a', 'COUNT(*) per a\n  EXTEND a -> b (neighbors stay a list)\n    SCAN a',
     'The rules before this one work on a plan without factorization. This rule adds factorization again. It flattens a list only where a step needs single rows.']
 ];

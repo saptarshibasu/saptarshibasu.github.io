@@ -1,0 +1,19 @@
+# 3 followers x 3 followees, from lists
+# show: (?m)(?<=│)\s+(?!\s|ExecutionTime|TotalTime|NumOutput|Physical Plan|-)[^│\s─┌└┐┘][^│\n]*?(?=\s*│)|^[^│┌└\s].*
+EXPLAIN MATCH (x:Person)-[:Follows]->(a:Person)-[:Follows]->(y:Person) RETURN count(*);
+
+MATCH (x:Person)-[:Follows]->(a:Person)-[:Follows]->(y:Person) RETURN count(*);
+
+# many rows: a hash join and not a lookup
+# show: (?m)(?<=│)\s+(?!\s|ExecutionTime|TotalTime|NumOutput|Physical Plan|-)[^│\s─┌└┐┘][^│\n]*?(?=\s*│)|^[^│┌└\s].*
+EXPLAIN MATCH (a:Item)-[:Linked]->(b:Item) RETURN a.id, b.city;
+
+# variable-length paths
+MATCH p = (a:Person {name: 'Bob'})-[:Follows* SHORTEST 1..5]->(b:Person) RETURN b.name, length(p) ORDER BY b.name;
+
+MATCH p = (a:Person {name: 'Bob'})-[:Follows*4..4]->(b:Person) RETURN count(*);
+
+MATCH p = (a:Person {name: 'Bob'})-[:Follows* TRAIL 4..4]->(b:Person) RETURN count(*);
+
+# ACYCLIC also returns paths that visit a node two times
+MATCH p = (a:Person {name: 'Bob'})-[:Follows* ACYCLIC 1..3]->(b:Person) RETURN CAST(list_transform(nodes(p), n -> n.name) AS STRING) AS path ORDER BY path;

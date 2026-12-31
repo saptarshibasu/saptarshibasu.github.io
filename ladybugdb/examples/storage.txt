@@ -1,0 +1,12 @@
+# the segments and compression methods of a table of 300,000 rows
+CALL storage_info('Item') WHERE node_group_id = 0 RETURN column_name, residency, num_values, min, max, start_page_idx, num_pages, compression ORDER BY column_name, start_page_idx;
+
+CALL storage_info('Item') WHERE column_name = 'id' RETURN node_group_id, count(*), sum(num_values) ORDER BY node_group_id;
+
+# relationships in both directions
+CALL storage_info('Follows') RETURN DISTINCT table_type, column_name ORDER BY column_name, table_type;
+
+# a change without a checkpoint is in the log
+CALL force_checkpoint_on_close=false;
+CREATE (:Person {id: 12, name: 'Gus', age: 20});
+# files

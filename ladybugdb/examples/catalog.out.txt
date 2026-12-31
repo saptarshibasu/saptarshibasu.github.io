@@ -1,0 +1,35 @@
+> CALL table_info('Person') RETURN *;
+property id,name,type,default expression,primary key
+0,id,INT64,NULL,True
+1,name,STRING,NULL,False
+2,age,INT64,NULL,False
+
+> CALL show_tables() RETURN * ORDER BY name;
+id,name,type,database name,comment
+2,Follows,REL,main(graph),""
+3,Item,NODE,main(graph),""
+5,Linked,REL,main(graph),""
+0,Person,NODE,main(graph),""
+
+> CREATE TYPE Meters AS INT64;
+> RETURN CAST(5 AS Meters);
+result
+Type Meters(INT64) has been created.
+5
+5
+
+> RETURN typeof(CAST(1.5 AS DECIMAL(4, 1))), typeof([1, 2]), typeof({a: 1}), typeof(map(['a'], [1]));
+"TYPEOF(CAST(1.500000, DECIMAL(4, 1)))","TYPEOF(LIST_CREATION(1,2))",TYPEOF(STRUCT_PACK(1)),"TYPEOF(MAP(LIST_CREATION(a),LIST_CREATION(1)))"
+"DECIMAL(4, 1)",INT64[],STRUCT(a INT64),"MAP(STRING, INT64)"
+
+# an ALTER can roll back
+> BEGIN TRANSACTION;
+> ALTER TABLE Person ADD email STRING;
+> MATCH (p:Person) RETURN p.email LIMIT 1;
+> ROLLBACK;
+> MATCH (p:Person) RETURN p.email LIMIT 1;
+result
+Property email added to table Person.
+p.email
+""
+Error: Binder exception: Cannot find property email for p.

@@ -1,0 +1,165 @@
+# HASH: all partitions exist at the start, and NULL is allowed
+> CREATE NODE TABLE Orders(id INT64 PRIMARY KEY, region STRING) PARTITION BY HASH (region) PARTITIONS 3;
+> CREATE (:Orders {id: 1, region: NULL});
+> MATCH (o:Orders) RETURN o.id, o.region;
+result
+Table Orders has been created.
+o.id,o.region
+1,""
+files: graph.Orders_p0.db graph.Orders_p1.db graph.Orders_p2.db graph.db history.txt
+
+# LIST: the first value goes to _p1
+> CREATE NODE TABLE Shops(id INT64 PRIMARY KEY, region STRING) PARTITION BY LIST (region);
+> CREATE (:Shops {id: 1, region: 'EU'});
+> MATCH (s:Shops_p1) RETURN s.id, s.region;
+result
+Table Shops has been created.
+s.id,s.region
+1,EU
+files: graph.Orders_p0.db graph.Orders_p1.db graph.Orders_p2.db graph.Shops_p0.db graph.Shops_p1.db graph.db history.txt
+
+> CREATE (:Shops {id: 2, region: NULL});
+Error: Runtime exception: Cannot insert into a LIST-partitioned table with a NULL partition-key value.
+
+> CREATE (:Shops_p1 {id: 3, region: 'US'});
+Error: Runtime exception: Partition key violates the constraint of partition Shops_p1. Insert into Shops to route the row automatically.
+
+# RANGE: numbers follow the order in which the days arrive
+> CREATE NODE TABLE Events(id INT64 PRIMARY KEY, time TIMESTAMP) PARTITION BY RANGE (time) INTERVAL '1 day';
+> CREATE (:Events {id: 1, time: timestamp('2026-11-22 09:30:00')});
+> CREATE (:Events {id: 2, time: timestamp('2026-11-19 10:00:00')});
+> CREATE (:Events {id: 3, time: timestamp('2026-11-23 08:00:00')});
+> MATCH (e:Events) RETURN label(e), e.id, e.time ORDER BY e.id;
+result
+Table Events has been created.
+"LABEL(e._ID,[,,,,,,,,,,,,,,Events_p0,Events_p1,Events_p2])",e.id,e.time
+Events_p0,1,2026-11-22 09:30:00
+Events_p1,2,2026-11-19 10:00:00
+Events_p2,3,2026-11-23 08:00:00
+files: graph.Events_p0.db graph.Events_p1.db graph.Events_p2.db graph.Orders_p0.db graph.Orders_p1.db graph.Orders_p2.db graph.Shops_p0.db graph.Shops_p1.db graph.db history.txt
+
+> CREATE (:Events {id: 4, time: NULL});
+Error: Runtime exception: Cannot insert into a daily-partitioned table with a NULL partition-key value.
+
+# pruning
+> EXPLAIN MATCH (e:Events) WHERE e.time >= timestamp('2026-11-22 09:00:00') RETURN e.id;
+RESULT_COLLECTOR[3]
+Expressions: e.id
+PROJECTION[2]
+Expressions: e.id
+FILTER[1]
+GREATER_THAN_EQUALS(e.time)
+SCAN_NODE_TABLE[0]
+Tables: Events_p0
+Events_p2
+Alias: e
+Properties: e.time
+e.id
+
+> EXPLAIN MATCH (e:Events) WHERE e.time = timestamp('2026-11-19 10:00:00') RETURN e.id;
+RESULT_COLLECTOR[3]
+Expressions: e.id
+PROJECTION[2]
+Expressions: e.id
+FILTER[1]
+EQUALS(e.time)
+SCAN_NODE_TABLE[0]
+Tables: Events_p1
+Alias: e
+Properties: e.time
+e.id
+
+> EXPLAIN MATCH (e:Events) WHERE e.time < timestamp('2026-11-01 00:00:00') RETURN e.id;
+RESULT_COLLECTOR[2]
+Expressions: e.id
+PROJECTION[1]
+Expressions: e.id
+EMPTY_RESULT[0]
+
+> EXPLAIN MATCH (e:Events) WHERE date_part('hour', e.time) = 10 RETURN e.id;
+RESULT_COLLECTOR[3]
+Expressions: e.id
+PROJECTION[2]
+Expressions: e.id
+FILTER[1]
+EQUALS(DATE_PART(hour)
+10)
+SCAN_NODE_TABLE[0]
+Tables: Events_p0
+Events_p1
+Events_p2
+Alias: e
+Properties: e.time
+e.id
+
+> EXPLAIN MATCH (e:Events) WHERE e.id = 7 RETURN e.id;
+RESULT_COLLECTOR[3]
+Expressions: e.id
+PROJECTION[2]
+Expressions: e.id
+FILTER[1]
+EQUALS(e.id)
+SCAN_NODE_TABLE[0]
+Tables: Events_p0
+Events_p1
+Events_p2
+Alias: e
+Properties: e.id
+
+> EXPLAIN MATCH (s:Shops) WHERE s.region = 'EU' RETURN s.id;
+RESULT_COLLECTOR[3]
+Expressions: s.id
+PROJECTION[2]
+Expressions: s.id
+FILTER[1]
+EQUALS(s.region)
+SCAN_NODE_TABLE[0]
+Tables: Shops_p1
+Alias: s
+Properties: s.region
+s.id
+
+# a rollback removes the new partition
+> BEGIN TRANSACTION;
+> CREATE (:Events {id: 5, time: timestamp('2026-12-01 00:00:00')});
+> ROLLBACK;
+> CALL show_tables() RETURN name ORDER BY name;
+name
+Events
+Events_p0
+Events_p1
+Events_p2
+Follows
+Item
+Linked
+Orders
+Orders_p0
+Orders_p1
+Orders_p2
+Person
+Shops
+Shops_p0
+Shops_p1
+
+# what is not allowed
+> MATCH (s:Shops) WHERE s.id = 1 SET s.region = 'US';
+Error: Binder exception: Cannot set property region in table Shops_p0 because it is the partition column of partitioned table Shops. Updating the partition key would move the row to another partition, which is not supported. Try delete and then insert with the new value.
+
+> DROP TABLE Events_p0;
+Error: Binder exception: Cannot drop table Events_p0 because it is a partition of partitioned table Events. Drop Events instead.
+
+> ALTER TABLE Events ADD note STRING;
+Error: Binder exception: Cannot ALTER partitioned table Events: ALTER on a partitioned table is not supported yet. Drop and recreate the table instead.
+
+> CREATE ART INDEX ei FOR (e:Events) ON (e.id);
+Error: Binder exception: CREATE INDEX is not supported on partitioned node tables yet. Create the index on a non-partitioned table instead.
+
+> CREATE NODE TABLE W(id INT64 PRIMARY KEY, t TIMESTAMP) PARTITION BY RANGE (t) INTERVAL '2 days';
+Error: Parser exception: Only INTERVAL '1 day' is supported for RANGE partitioning.
+
+# a key is unique only in its partition
+> CREATE (:Shops {id: 1, region: 'US'});
+> MATCH (s:Shops) RETURN s.id, s.region ORDER BY s.region;
+s.id,s.region
+1,EU
+1,US

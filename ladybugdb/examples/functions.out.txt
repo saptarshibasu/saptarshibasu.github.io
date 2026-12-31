@@ -1,0 +1,55 @@
+# NULL
+> RETURN NULL AND false AS a, NULL AND true AS b, NULL OR true AS c, NULL OR false AS d, NULL + 1 AS e, NULL = NULL AS f;
+a,b,c,d,e,f
+False,"",True,"","",""
+
+# the right side does not run for a row that does not need it
+> UNWIND [0, 1, 2] AS x WITH x WHERE x <> 0 AND 10 / x > 5 RETURN x;
+x
+1
+
+> UNWIND [0, 1, 2] AS x RETURN CASE WHEN x = 0 THEN 0 ELSE 10 / x END AS r;
+r
+0
+10
+5
+
+> CREATE MACRO twice(x) AS x * 2;
+> RETURN twice(21);
+result
+Macro: TWICE has been created.
+"*(21,2)"
+42
+
+> RETURN list_filter([1, 2, 3], x -> x > 1);
+"LIST_FILTER(LIST_CREATION(1,2,3),x -> x > 1)"
+"[2,3]"
+
+# conversions
+> RETURN upper(date('2026-01-02')) AS text;
+text
+2026-01-02
+
+> RETURN upper(BLOB('\\xAA'));
+Error: Binder exception: Function UPPER did not receive correct arguments:
+Actual:   (BLOB)
+Expected: (STRING) -> STRING
+
+> RETURN list_extract([1, 2], 1.5);
+Error: Binder exception: Function LIST_EXTRACT did not receive correct arguments:
+Actual:   (INT64[],DOUBLE)
+Expected: (LIST,INT64) -> ANY
+          (STRING,INT64) -> STRING
+          (ARRAY,INT64) -> ANY
+
+> RETURN `+`(1, 2);
+"+(1,2)"
+3
+
+# avg skips NULL
+> UNWIND [10, NULL, 20, 60] AS x RETURN avg(x), sum(x), count(x), count(*);
+AVG(x),SUM(x),COUNT(x),COUNT_STAR()
+30.000000,90,3,4
+
+> RETURN to_json({a: 1});
+Error: Catalog exception: function TO_JSON is not defined. This function exists in the JSON extension. You can install and load the extension by running 'INSTALL JSON; LOAD EXTENSION JSON;'.

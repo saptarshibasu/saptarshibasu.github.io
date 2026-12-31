@@ -1,0 +1,36 @@
+CALL show_indexes() RETURN *;
+
+# the hash index answers equality only
+# show: (?m)(?<=│)\s+(?!\s|ExecutionTime|TotalTime|NumOutput|Physical Plan|-)[^│\s─┌└┐┘][^│\n]*?(?=\s*│)|^[^│┌└\s].*
+EXPLAIN MATCH (p:Item) WHERE p.id = 7 RETURN p.price;
+
+# show: (?m)(?<=│)\s+(?!\s|ExecutionTime|TotalTime|NumOutput|Physical Plan|-)[^│\s─┌└┐┘][^│\n]*?(?=\s*│)|^[^│┌└\s].*
+EXPLAIN MATCH (p:Item) WHERE p.id > 299990 RETURN p.price;
+
+# ART on another property: equality only
+# show: (?m)(?<=│)\s+(?!\s|ExecutionTime|TotalTime|NumOutput|Physical Plan|-)[^│\s─┌└┐┘][^│\n]*?(?=\s*│)|^[^│┌└\s].*
+CREATE ART INDEX item_price FOR (p:Item) ON (p.price);
+CALL show_indexes() RETURN *;
+EXPLAIN MATCH (p:Item) WHERE p.price = 5.0 RETURN p.id;
+EXPLAIN MATCH (p:Item) WHERE p.price > 2999.9 RETURN p.id;
+
+# a second primary key index is refused
+CREATE ART INDEX person_pk FOR (p:Person) ON (p.id);
+
+# ART for the primary key: also ranges
+# show: (?m)(?<=│)\s+(?!\s|ExecutionTime|TotalTime|NumOutput|Physical Plan|-)[^│\s─┌└┐┘][^│\n]*?(?=\s*│)|^[^│┌└\s].*
+CALL enable_default_hash_index=false;
+CREATE NODE TABLE City(ID INT64, PRIMARY KEY(ID));
+COPY City FROM (UNWIND range(0, 99999) AS i RETURN i);
+CREATE ART INDEX city_pk FOR (c:City) ON (c.ID);
+EXPLAIN MATCH (c:City) WHERE c.ID > 99990 RETURN c.ID;
+CALL show_indexes() RETURN *;
+
+# UNIQUE
+# show: (?m)(?<=│)\s+(?!\s|ExecutionTime|TotalTime|NumOutput|Physical Plan|-)[^│\s─┌└┐┘][^│\n]*?(?=\s*│)|^[^│┌└\s].*
+CREATE NODE TABLE Account(id INT64 PRIMARY KEY, email STRING);
+CREATE CONSTRAINT one_email FOR (a:Account) REQUIRE a.email IS UNIQUE;
+CREATE (:Account {id: 1, email: 'a@example.com'});
+CREATE (:Account {id: 2, email: 'a@example.com'});
+CALL show_constraints() RETURN *;
+EXPLAIN MATCH (a:Account) WHERE a.email = 'a@example.com' RETURN a.id;

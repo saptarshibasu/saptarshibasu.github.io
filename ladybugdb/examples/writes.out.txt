@@ -1,0 +1,53 @@
+> MATCH (p:Person) WHERE p.id = 0 SET p.id = 9;
+Error: Binder exception: Cannot set property id in table Person because it is used as primary key. Try delete and then insert.
+
+> MATCH (p:Person) WHERE p.id = 0 DELETE p;
+Error: Runtime exception: Node(nodeOffset: 0) has connected edges in table Follows in the fwd direction, which cannot be deleted. Please delete the edges first or try DETACH DELETE.
+
+> MATCH (p:Person) WHERE p.id = 0 DETACH DELETE p;
+> MATCH ()-[f:Follows]->() RETURN count(*);
+COUNT_STAR()
+2
+
+# bad rows
+> COPY (UNWIND [['1','A','20'], ['2','B','x'], ['3','C','30']] AS r RETURN r[1], r[2], r[3]) TO 'bad.csv' (header=false);
+> CREATE NODE TABLE Loaded(id INT64 PRIMARY KEY, name STRING, age INT64);
+> COPY Loaded FROM 'bad.csv' (header=false);
+> COPY Loaded FROM 'bad.csv' (header=false, IGNORE_ERRORS=true);
+> CALL show_warnings() RETURN *;
+> MATCH (l:Loaded) RETURN count(*);
+result
+Table Loaded has been created.
+Error: Copy exception: Error in file bad.csv on line 2: Conversion exception: Cast failed. Could not convert "x" to INT64. Line/record containing the error: '2,B,x'
+result,skipped_duplicate_pk_count,skipped_duplicate_pks
+2 tuples have been copied to the Loaded table. 1 warnings encountered during copy. Use 'CALL show_warnings() RETURN *' to view the actual warnings. Query ID: 3,0,[]
+query_id,message,file_path,line_number,skipped_line_or_record
+3,"Conversion exception: Cast failed. Could not convert ""x"" to INT64.",bad.csv,2,"2,B,x"
+COUNT_STAR()
+2
+
+> ANALYZE Follows;
+result
+Analyzed 1 table.
+
+> VACUUM;
+Error: Parser exception: mismatched input 'VACUUM' expecting {ALTER, ANALYZE, ATTACH, BEGIN, CALL, CHECKPOINT, COMMENT, COMMIT, COPY, CREATE, DELETE, DETACH, DROP, EXPLAIN, EXPORT, FORCE, IMPORT, INSTALL, LOAD, MATCH, MERGE, OPTIONAL, PROFILE, RETURN, ROLLBACK, SET, SHOW, UNWIND, UNINSTALL, UPDATE, USE, WITH, SP} (line: 1, offset: 0)
+"VACUUM;"
+ ^^^^^^
+"VACUUM;" is not a valid Cypher query. Did you mean to issue a CLI command, e.g., ":help"?
+
+# the pages of a dropped table become free, and the file becomes shorter
+> CALL file_info() RETURN *;
+> DROP TABLE Linked;
+> CHECKPOINT;
+> CALL file_info() RETURN *;
+> CALL fsm_info() RETURN *;
+num_pages
+4757
+result
+Table Linked has been dropped.
+num_pages
+4748
+start_page_idx,num_pages
+4745,1
+3286,1191

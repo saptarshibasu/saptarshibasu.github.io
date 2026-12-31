@@ -1,0 +1,117 @@
+# a count comes from the metadata
+> EXPLAIN MATCH ()-[e:Follows]->() RETURN count(*);
+RESULT_COLLECTOR[2]
+Expressions: COUNT_STAR()
+PROJECTION[1]
+Expressions: COUNT_STAR()
+COUNT_REL_TABLE[0]
+Table: Follows
+
+> EXPLAIN MATCH (p:Item) WHERE p.id = 7 RETURN p.price;
+RESULT_COLLECTOR[2]
+Expressions: p.price
+PROJECTION[1]
+Expressions: p.price
+PRIMARY_KEY_SCAN_NODE_TABLE[0]
+Tables: Item
+Key: 7
+Alias: p
+Index: HASH
+Expressions: p.id
+p.price
+
+> EXPLAIN MATCH (p:Item) RETURN p.id ORDER BY p.price LIMIT 10;
+RESULT_COLLECTOR[7]
+Expressions: p.id
+PROJECTION[6]
+Expressions: p.id
+QUERY_PRIMARY_KEY_LOOKUP[0]
+Table: Item
+Key: p._ID
+Alias: p
+Properties: p.id
+FLATTEN[5]
+TOP_K_SCAN[4]
+Order By: p.price
+Expressions: p.price
+p._ID
+Skip: 0
+Limit: 10
+TOP_K[3]
+Order By: p.price
+Expressions: p.price
+p._ID
+Skip: 0
+Limit: 10
+PROJECTION[2]
+Expressions: p.price
+p._ID
+SCAN_NODE_TABLE[1]
+Tables: Item
+Alias: p
+Properties: p.price
+
+# a triangle: the free choice, then a hint
+> EXPLAIN MATCH (a:Item)-[e:Linked]->(b:Item)-[e2:Linked]->(c:Item), (a)-[e3:Linked]->(c) RETURN count(*);
+INTERSECT[15]
+INTERSECT_BUILD[3]
+INTERSECT_BUILD[7]
+SCAN_REL_TABLE[1]
+SCAN_REL_TABLE[5]
+SCAN_REL_TABLE[9]
+
+> EXPLAIN MATCH (a:Person)-[e:Follows]->(b:Person)-[e2:Follows]->(c:Person), (a)-[e3:Follows]->(c) HINT (((a JOIN e) JOIN b) MULTI_JOIN e2 MULTI_JOIN e3) JOIN c RETURN a.name, b.name, c.name;
+HASH_JOIN_PROBE[24]
+INTERSECT[19]
+INTERSECT_BUILD[4]
+INTERSECT_BUILD[8]
+SCAN_REL_TABLE[2]
+SCAN_REL_TABLE[6]
+HASH_JOIN_PROBE[13]
+SCAN_REL_TABLE[10]
+
+> MATCH (a:Person)-[e:Follows]->(b:Person)-[e2:Follows]->(c:Person), (a)-[e3:Follows]->(c) RETURN a.name, b.name, c.name ORDER BY a.name, b.name, c.name;
+a.name,b.name,c.name
+Alice,Bob,Carol
+Alice,Carol,Dan
+Carol,Alice,Dan
+Carol,Dan,Alice
+
+# relationships in both directions between a and b
+> EXPLAIN MATCH (a:Person)-[e:Follows]->(b:Person)-[e2:Follows]->(a) RETURN a.name, b.name;
+HASH_JOIN_PROBE[6]
+SCAN_REL_TABLE[1]
+SCAN_REL_TABLE[4]
+
+> CREATE VIEW v AS MATCH (p:Person) RETURN p.name;
+Error: Parser exception: Invalid input <CREATE VIEW v>: expected rule oC_Statement (line: 1, offset: 12)
+"CREATE VIEW v AS MATCH (p:Person) RETURN p.name;"
+             ^
+
+# without the optimizer
+> CALL enable_plan_optimizer=false;
+> EXPLAIN MATCH ()-[e:Follows]->() RETURN count(*);
+RESULT_COLLECTOR[10]
+Expressions: COUNT_STAR()
+PROJECTION[9]
+Expressions: COUNT_STAR()
+AGGREGATE_SCAN[8]
+Aggregate: COUNT_STAR()
+AGGREGATE_FINALIZE[7]
+Aggregate: COUNT_STAR()
+AGGREGATE[6]
+Aggregate: COUNT_STAR()
+PROJECTION[5]
+Expressions:
+HASH_JOIN_PROBE[4]
+Keys: ._ID
+SCAN_REL_TABLE[1]
+HASH_JOIN_BUILD[3]
+Tables: Follows
+Keys: ._ID
+Alias: e
+Direction: ()<-[e]-()
+SCAN_NODE_TABLE[0]
+SCAN_NODE_TABLE[2]
+Tables: Person
+Tables: Person

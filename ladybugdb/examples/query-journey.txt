@@ -1,0 +1,5 @@
+# the example query: plan, then result
+# show: (?m)(?<=│)\s+(?!\s|ExecutionTime|TotalTime|NumOutput|Physical Plan|-)[^│\s─┌└┐┘][^│\n]*?(?=\s*│)|^[^│┌└\s].*
+EXPLAIN MATCH (a:Person)-[:Follows]->(b:Person) WHERE a.name = 'Alice' RETURN b.name;
+
+MATCH (a:Person)-[:Follows]->(b:Person) WHERE a.name = 'Alice' RETURN b.name;
