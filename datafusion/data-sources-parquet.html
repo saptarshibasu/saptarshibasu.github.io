@@ -65,7 +65,7 @@
     value. The reader changes the filter into a test on them. For <code>amount &gt; 20</code> the test is:</p>
   <pre>amount_null_count != row_count AND amount_max &gt; 20</pre>
   <p>If the test is false, no row can match, and the reader skips the part. If it is true, there can be
-    a match. Source: <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/pruning/src/pruning_predicate.rs">pruning_predicate.rs</a>.</p>
+    a match. Source: <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/pruning/src/pruning_predicate.rs">pruning_predicate.rs</a>.</p>
 
   <h2 id="parts">The parts of a large file</h2>
   <p>A larger file has many <b>row groups</b>, one after another. By default DataFusion writes up to 1,048,576
@@ -106,9 +106,9 @@
     is not known. It then keeps the footer in a <a href="memory-caches.html">cache</a>. If the filter is a
     <a href="query-execution-joins.html#dynamic">dynamic filter</a>, the reader checks it again before each
     row group. The scan can then stop early.</p>
-  <p>Source: <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/datasource-parquet/src/opener/mod.rs">opener/mod.rs</a>,
-    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/datasource-parquet/src/row_group_filter.rs">row_group_filter.rs</a>,
-    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/datasource-parquet/src/page_filter.rs">page_filter.rs</a>.</p>
+  <p>Source: <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/datasource-parquet/src/opener/mod.rs">opener/mod.rs</a>,
+    <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/datasource-parquet/src/row_group_filter.rs">row_group_filter.rs</a>,
+    <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/datasource-parquet/src/page_filter.rs">page_filter.rs</a>.</p>
 
   <h2>How to filter before the engine reads the other columns</h2>
   <p>With <code>datafusion.execution.parquet.pushdown_filters = true</code>, the reader first decodes

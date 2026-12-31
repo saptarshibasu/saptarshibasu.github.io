@@ -52,7 +52,7 @@
     <tr><td>TRUNCATE, MERGE</td><td>no</td><td>no</td><td>no</td></tr>
   </table>
   <p class="mute">Your own table can support all of them. Source:
-    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/session/src/table.rs">session/table.rs</a>, <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/catalog-listing/src/table.rs">catalog-listing/table.rs</a>.</p>
+    <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/session/src/table.rs">session/table.rs</a>, <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/catalog-listing/src/table.rs">catalog-listing/table.rs</a>.</p>
   <p>Separate projects supply such tables, for example for the table formats Delta Lake and Iceberg.</p>
 
   <h2>Which files a statement makes, with their real names</h2>
@@ -74,7 +74,7 @@
     gives a batch to each file, one after another. It starts a new file when a file has 50 million rows or
     about 4 GB. A query that returns one batch makes one file.</p>
   <p class="mute">Source:
-    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/datasource/src/write/demux.rs">demux.rs</a>.</p>
+    <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/datasource/src/write/demux.rs">demux.rs</a>.</p>
 
   <h2>Defaults for one Parquet file</h2>
   <p><a href="data-sources-parquet.html#parts">The parts of a large file</a> explains row groups and pages.</p>
@@ -88,8 +88,8 @@
       writes them in order</td></tr>
   </table>
   <p class="mute">Source:
-    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/common/src/config.rs">config.rs</a>,
-    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/datasource-parquet/src/sink.rs">sink.rs</a>.</p>
+    <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/common/src/config.rs">config.rs</a>,
+    <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/datasource-parquet/src/sink.rs">sink.rs</a>.</p>
 
   <h2>A test with a failed statement</h2>
   <p>There is no transaction, and <b>files from a failed statement can stay</b>. In a test,
@@ -97,7 +97,7 @@
     returned the error, but four files with a part of the rows stayed in the folder. A table on that
     folder reads these files. A second <code>COPY</code> adds the same rows again.</p>
   <p class="mute">Source:
-    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/datasource/src/write/orchestration.rs">orchestration.rs</a>.</p>
+    <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/datasource/src/write/orchestration.rs">orchestration.rs</a>.</p>
 
   <h2>Changes to a table in memory</h2>
   <p>Batches never change. <code>DELETE</code> and <code>UPDATE</code> make new batches that replace the
@@ -111,7 +111,7 @@
     them. Another query can read one partition after the change and the next partition before it.
     <code>INSERT</code> adds batches at the end. <code>EXPLAIN DELETE</code> changes nothing.</p>
   <p class="mute">Source:
-    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/catalog/src/memory/table.rs">memory/table.rs</a>.</p>
+    <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/catalog/src/memory/table.rs">memory/table.rs</a>.</p>
 
   <h2>Maintenance: how to join small files</h2>
   <p>No command joins small files or removes old ones. To join files, use <code>COPY</code> to write the

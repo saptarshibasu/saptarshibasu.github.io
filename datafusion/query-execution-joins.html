@@ -59,7 +59,7 @@
     </div>
     <p id="jText"></p>
     <p class="mute">The table stores each number plus 1, so that 0 can mean "end". Source:
-      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/joins/join_hash_map.rs">join_hash_map.rs</a>. For one integer key with a
+      <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/physical-plan/src/joins/join_hash_map.rs">join_hash_map.rs</a>. For one integer key with a
       small range, the join uses a simple array and no map.</p>
   </div>
   <p>The figure is simplified. It shows one order at a time, but the join searches for a whole batch.</p>
@@ -90,7 +90,7 @@
     <tr><td>Bytes read</td><td>5.8 MB</td><td>0.4 MB</td></tr>
   </table>
   <p class="mute">Source of the numbers: <code>EXPLAIN ANALYZE</code>. Source:
-    <a href="https://github.com/apache/datafusion/tree/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-expr/src/expressions/dynamic_filters">dynamic_filters</a>.</p>
+    <a href="https://github.com/apache/datafusion/tree/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/physical-expr/src/expressions/dynamic_filters">dynamic_filters</a>.</p>
   <p>A join sends a filter only if it may remove rows of the other side. In <code>big LEFT JOIN
     two</code> every row of <code>big</code> must stay. There is no filter, and the scan reads all
     1,000,000 rows.</p>
@@ -114,7 +114,7 @@
       inputs. It is off by default</td></tr>
   </table></div>
   <p class="mute"><a href="query-planning.html">Planning</a> explains the choice between them. Source:
-    <a href="https://github.com/apache/datafusion/tree/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/joins">joins</a>.</p>
+    <a href="https://github.com/apache/datafusion/tree/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/physical-plan/src/joins">joins</a>.</p>
 
   <h2 id="group-by">Group by: a hash table for sums</h2>
   <p>The table for <code>sum(amount) GROUP BY city</code> has three parts. The hash table holds only
@@ -125,7 +125,7 @@
     <div id="groups"></div>
     <p id="groupText"></p>
     <p class="mute">Source:
-      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/aggregates/group_values/mod.rs">group_values</a>. The real code does one
+      <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/physical-plan/src/aggregates/group_values/mod.rs">group_values</a>. The real code does one
       of the three steps for the whole batch, and then the next step.</p>
   </div>
   <p>With several partitions the aggregation has two steps. Each partition first groups its own rows

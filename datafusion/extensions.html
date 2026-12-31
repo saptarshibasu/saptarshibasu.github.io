@@ -55,7 +55,7 @@
       <div class="tree"><b>You register it with</b><span id="pReg"></span></div>
       <div class="tree"><b>For example</b><span id="pEx"></span></div></div>
     <p class="mute">Source:
-      <a href="https://github.com/apache/datafusion/tree/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/session/src">session</a>, <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/expr/src/planner.rs">expr/planner.rs</a>, <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/optimizer/src/optimizer.rs">optimizer.rs</a>. Complete examples are in <a href="https://github.com/apache/datafusion/tree/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion-examples/examples">datafusion-examples</a>.</p>
+      <a href="https://github.com/apache/datafusion/tree/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/session/src">session</a>, <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/expr/src/planner.rs">expr/planner.rs</a>, <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/optimizer/src/optimizer.rs">optimizer.rs</a>. Complete examples are in <a href="https://github.com/apache/datafusion/tree/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion-examples/examples">datafusion-examples</a>.</p>
   </div>
 
   <h2>The code of the new function</h2>
@@ -118,7 +118,7 @@ ctx.add_optimizer_rule(Arc::new(Watch));</pre>
       DataFusion version on both sides. Python packages exchange objects with this method</td></tr>
   </table>
   <p class="mute">Source:
-    <a href="https://github.com/apache/datafusion/tree/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/ffi">ffi</a>. Rust has no fixed binary layout for its own interfaces. This crate changes each interface into C functions, and back.</p>
+    <a href="https://github.com/apache/datafusion/tree/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/ffi">ffi</a>. Rust has no fixed binary layout for its own interfaces. This crate changes each interface into C functions, and back.</p>
 
   <h2 id="bytes">Plans as bytes, for another machine</h2>
   <p>DataFusion can write a plan as bytes, and another machine can read and run it. Two Rust libraries, or
@@ -126,8 +126,8 @@ ctx.add_optimizer_rule(Arc::new(Watch));</pre>
     version. The crate <code>datafusion-substrait</code> uses Substrait, a format that other engines can also
     read. You must supply the conversion for your own nodes.</p>
   <p class="mute">Source:
-    <a href="https://github.com/apache/datafusion/tree/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/proto">proto</a>,
-    <a href="https://github.com/apache/datafusion/tree/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/substrait">substrait</a>.</p>
+    <a href="https://github.com/apache/datafusion/tree/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/proto">proto</a>,
+    <a href="https://github.com/apache/datafusion/tree/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/substrait">substrait</a>.</p>
 </main>
 <script src="../assets/databases.js"></script>
 <script src="../assets/site.js"></script>

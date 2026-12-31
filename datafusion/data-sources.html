@@ -53,7 +53,7 @@
     <div id="ranges"></div>
     <p id="splitText"></p>
     <p class="mute">8 row groups of 1 MB. Source:
-      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/datasource/src/file_groups.rs">file_groups.rs</a>.</p>
+      <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/datasource/src/file_groups.rs">file_groups.rs</a>.</p>
   </div>
 
   <h2>The end of a range, and files that the engine cannot divide</h2>
@@ -64,8 +64,8 @@
     its values, and you must set an option for such a file. A partition that finishes early takes whole
     files that no other partition has started.</p>
   <p class="mute">Source:
-    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/datasource-parquet/src/row_group_filter.rs">row_group_filter.rs</a>,
-    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/common/src/parquet_config.rs">parquet_config.rs</a>.</p>
+    <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/datasource-parquet/src/row_group_filter.rs">row_group_filter.rs</a>,
+    <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/common/src/parquet_config.rs">parquet_config.rs</a>.</p>
 
   <h2>What the scan receives, and who applies the filter</h2>
   <p>The scan call has three arguments that let the source do less work.</p>
@@ -76,7 +76,7 @@
     <pre id="ansPlan"></pre>
     <p id="ansText"></p>
     <p class="mute">Source:
-      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/expr/src/table_source.rs">table_source.rs</a>.</p>
+      <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/expr/src/table_source.rs">table_source.rs</a>.</p>
   </div>
 
   <h2 id="providers">Everything is a TableProvider: files, memory, streams</h2>
@@ -93,9 +93,9 @@
     <tr><td>your own</td><td>any data. See <a href="extensions.html">Extensions</a></td></tr>
   </table>
   <p class="mute">Source:
-    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/session/src/table.rs">table.rs</a>,
-    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/catalog-listing/src/table.rs">catalog-listing/table.rs</a>,
-    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/catalog/src/streaming.rs">streaming.rs</a>.</p>
+    <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/session/src/table.rs">table.rs</a>,
+    <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/catalog-listing/src/table.rs">catalog-listing/table.rs</a>,
+    <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/catalog/src/streaming.rs">streaming.rs</a>.</p>
 
   <h2>File formats</h2>
   <table class="matrix">

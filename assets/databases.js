@@ -114,9 +114,9 @@ const DATABASES = [
     name: 'Apache DataFusion',
     repo: 'apache/datafusion', // owner/name on GitHub
     summary: 'Extensible SQL and DataFrame query engine in Rust, with Apache Arrow as its memory format.',
-    version: '56.1.0',
-    source: 'https://github.com/apache/datafusion/tree/f473f56dcbd4247c8c1ce38c42f674e1d58a5496',
-    date: '2026-12-24', // of that commit
+    version: '57.0.0-dev',
+    source: 'https://github.com/apache/datafusion/tree/24532746cd97822ddef12b4a693f96fb6b4015b9',
+    date: '2026-12-31', // of that commit
     deep: [
       ['query-execution-joins.html#dynamic', 'Dynamic filters'],
       ['query-execution-joins.html#joins', 'Seven join algorithms'],

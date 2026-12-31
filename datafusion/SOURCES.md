@@ -1,11 +1,38 @@
 # Apache DataFusion sources
 
-Repository: https://github.com/apache/datafusion, version 56.1.0, commit `f473f56dcbd4247c8c1ce38c42f674e1d58a5496`.
+Repository: https://github.com/apache/datafusion, version 57.0.0-dev, commit `24532746cd97822ddef12b4a693f96fb6b4015b9`.
 
 Read it with `python tools/source.py datafusion`.
 
 Each section lists the files a page links to or that were read for it; it is not a complete record.
 Add a file when a claim comes from it. Paths are from the top of the source repository.
+
+## Still to check after the move from `f473f56dcbd4247c8c1ce38c42f674e1d58a5496`
+
+Take a page off this list when it agrees with the new commit. Delete the section at the end.
+
+- `index.html`
+- `source-map.html`
+- `query-journey.html`
+- `clients.html`
+- `processes.html`
+- `memory.html`
+- `memory-caches.html`
+- `catalog.html`
+- `writes.html`
+- `parsing.html`
+- `query-planning.html`
+- `query-execution.html`
+- `query-execution-joins.html`
+- `functions.html`
+- `data-sources.html`
+- `data-sources-parquet.html`
+- `extensions.html`
+- `partitioning.html`
+- `contribute.html`
+- commits that touch no listed file
+- examples run again on the new version
+- `core-ideas.html`
 
 ## Running it
 
@@ -117,7 +144,7 @@ The crate folders and the files listed in `source-map.js`, all checked to exist.
 
 ## query-execution-joins.html
 
-- `datafusion/physical-plan/src/joins/asof_join.rs`
+- `datafusion/physical-plan/src/joins/asof_join/stream.rs`
 - `datafusion/physical-plan/src/aggregates/group_values/mod.rs`
 - `datafusion/physical-plan/src/joins`
 - `datafusion/physical-plan/src/joins/join_hash_map.rs`

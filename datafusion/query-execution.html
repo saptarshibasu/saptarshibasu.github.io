@@ -65,7 +65,7 @@ WHERE amount &gt; 20 LIMIT 2;</pre>
   DataSourceExec: orders.parquet      output_rows=3</pre>
   <p>The program gets a <b>stream</b> from an operator. Each request to the stream gives the next batch. An
     operator can give one stream for each of its <a href="partitioning.html">partitions</a>. Source:
-    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/execution_plan.rs">execution_plan.rs</a>, <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/filter.rs">filter.rs</a>.</p>
+    <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/physical-plan/src/execution_plan.rs">execution_plan.rs</a>, <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/physical-plan/src/filter.rs">filter.rs</a>.</p>
 
   <h2>When the scan reads more than the query needs</h2>
   <p>With several streams, an operator between the scan and the filter divides the batches. Its task reads
@@ -89,7 +89,7 @@ SELECT sum(n) FROM r;   -- 15</pre>
   <p><b>RecursiveQueryExec</b> runs the first part one time. Then it repeats the second part. Each round
     reads the rows of the round before it. The loop ends when a round returns no rows.</p>
   <p>With <code>UNION</code> a hash table removes rows that an earlier round returned. There is no limit on
-    the number of rounds. Source: <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/recursive_query.rs">recursive_query.rs</a>.</p>
+    the number of rounds. Source: <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/physical-plan/src/recursive_query.rs">recursive_query.rs</a>.</p>
 
   <h2>How to read a profile</h2>
   <p><code>EXPLAIN ANALYZE</code> runs the query and prints what each operator did.</p>

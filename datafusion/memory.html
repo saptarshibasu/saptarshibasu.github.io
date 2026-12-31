@@ -72,8 +72,8 @@
     <div id="bars"></div>
     <p id="poolText"></p>
     <p class="mute">Simplified: a pool of 100 MB. Sources:
-      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/execution/src/memory_pool/mod.rs">memory_pool/mod.rs</a>,
-      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/execution/src/memory_pool/pool.rs">pool.rs</a>.</p>
+      <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/execution/src/memory_pool/mod.rs">memory_pool/mod.rs</a>,
+      <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/execution/src/memory_pool/pool.rs">pool.rs</a>.</p>
   </div>
 
   <h2 id="pool-rules">The three rules for the answer</h2>
@@ -110,10 +110,10 @@
       memory</td></tr>
   </table>
   <p class="mute">Source:
-    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/sorts/sort.rs">sort.rs</a>,
-    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/aggregates/hash_stream.rs">hash_stream.rs</a>,
-    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/joins/hash_join/exec.rs">hash_join/exec.rs</a>,
-    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/joins/nested_loop_join.rs">nested_loop_join.rs</a>.</p>
+    <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/physical-plan/src/sorts/sort.rs">sort.rs</a>,
+    <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/physical-plan/src/aggregates/hash_stream.rs">hash_stream.rs</a>,
+    <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/physical-plan/src/joins/hash_join/exec.rs">hash_join/exec.rs</a>,
+    <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/physical-plan/src/joins/nested_loop_join.rs">nested_loop_join.rs</a>.</p>
 
   <h2>The error of a hash join, and what you can change</h2>
   <p>A join of 2 million rows with a limit of 5 MB fails with this message:</p>
@@ -138,9 +138,9 @@
     query fails. If the memory is too small to merge all files together, the engine first merges some of
     them into larger files.</p>
   <p class="mute">Source:
-    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/execution/src/disk_manager.rs">disk_manager.rs</a>,
-    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/spill/in_progress_spill_file.rs">in_progress_spill_file.rs</a>,
-    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/sorts/multi_level_merge.rs">multi_level_merge.rs</a>.</p>
+    <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/execution/src/disk_manager.rs">disk_manager.rs</a>,
+    <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/physical-plan/src/spill/in_progress_spill_file.rs">in_progress_spill_file.rs</a>,
+    <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/physical-plan/src/sorts/multi_level_merge.rs">multi_level_merge.rs</a>.</p>
 
   <h2>What the limit does not count</h2>
   <p>DataFusion has no database file, so it keeps no parts of such a file in memory. Data moves through a query
