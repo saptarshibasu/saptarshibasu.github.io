@@ -38,6 +38,7 @@ No source file recorded.
 - `src/binder`
 - `src/planner`
 - `src/optimizer`
+- `src/processor`
 - `src/processor/map`
 
 ## source-map.html

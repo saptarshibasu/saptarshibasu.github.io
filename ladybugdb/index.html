@@ -1,62 +1,79 @@
 <!DOCTYPE html>
-<html lang="en" data-db="ladybugdb">
+<html lang="en" data-db="ladybugdb" class="lesson">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Overview - LadybugDB internals</title>
-<meta name="description" content="Overview in LadybugDB: Key facts, the data model and a map of the parts.">
+<title>What is LadybugDB? - LadybugDB internals</title>
+<meta name="description" content="LadybugDB in one figure: a graph of people, a question in Cypher, and the answer. With key facts and a map of all topics.">
 <link rel="icon" href="../assets/icon.svg">
-<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/lesson.css">
 </head>
 <body>
 <noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All
   databases</a></p></noscript>
 <nav aria-label="Topics"><div id="tabs"></div></nav>
 <header>
-  <h1>Overview</h1>
-  <p>An embedded property graph database queried with Cypher.</p>
+  <h1>What is LadybugDB?</h1>
+  <p class="meta"><span>About 3 minutes</span> <span>You need: nothing</span> <a href="#topics">Go to all
+    topics</a></p>
 </header>
 <main>
-  <h2>Key facts</h2>
-  <div class="card"><table class="facts">
-    <tr><th>Data model</th><td>Property graph</td></tr>
-    <tr><th>Query language</th><td>Cypher</td></tr>
-    <tr><th>Runs as</th><td>Library in your program</td></tr>
-    <tr><th>Written in</th><td>C++</td></tr>
-    <tr><th>Storage</th><td>Columnar node groups. Relationships in CSR. 4 KB pages</td></tr>
-    <tr><th>Transactions</th><td>MVCC</td></tr>
-    <tr><th>Durability</th><td>Write-ahead log and shadow files</td></tr>
-    <tr><th>Execution</th><td>Vectorized, morsel-driven, factorized</td></tr>
-    <tr><th>Indexes</th><td>Hash (default) and ART</td></tr>
-    <tr><th>License</th><td>MIT</td></tr>
-  </table></div>
-  <h2>How the parts fit together</h2>
+  <p>LadybugDB is a database for <b>graphs</b>: things, and the connections between them. It runs inside
+    your program, and you ask questions in the language Cypher.</p>
+
+  <section class="figure" id="figure" aria-label="Interactive figure: a graph of four people and one question">
+    <ol class="steps">
+      <li>Each person is a <b>node</b>. Each arrow is a <b>relationship</b>: one person follows another.
+        Choose a person.</li>
+      <li><b>Who does Dan follow?</b> In Cypher you write the pattern as you draw it: <code>( )</code> is a
+        node and <code>-[ ]-&gt;</code> is an arrow. What does this query return?</li>
+      <li><b>The query returns one name for each arrow that starts at Dan.</b> Choose a person to change the
+        query.</li>
+    </ol>
+  </section>
+
+  <h2>What is special about it?</h2>
+  <p><b>No server.</b> The database is a library in your program, and the data is in files on your disk.</p>
+  <p><b>Fast steps from node to node.</b> The people that Alice follows are stored next to each other. The
+    engine does not search a table for them.</p>
+  <p>Nodes and relationships can also have <b>properties</b>, such as a name or a date. For this reason, the
+    model has the name <b>property graph</b>.</p>
+
+  <h2>What happens to a request?</h2>
   <div id="map"></div>
-  <h2>What is a property graph?</h2>
-  <p>The database stores data as <b>nodes</b> (things) and <b>relationships</b> (connections). Both can
-    have properties. Choose a person to see their relationships.</p>
-  <div class="two">
-    <div class="card"><svg id="graph" viewBox="0 0 340 220" width="100%" role="group" aria-label="Example graph of four people"></svg></div>
-    <div class="card">
-      <h3>The same question in Cypher</h3>
-      <pre id="graphQuery"></pre>
-      <p>Result: <b id="graphResult"></b></p>
-      <p class="mute">The other pages show how the engine stores this graph and answers this query.</p>
-    </div>
-  </div>
+  <p>The five lessons in <b>Start here</b> show the main parts of this path with the four people above.</p>
+
+  <h2>Check yourself</h2>
+  <div class="check" id="check1"><p>Your program uses LadybugDB. What else must run on the computer?</p></div>
+  <div class="check" id="check2"><p>Which pattern means &ldquo;Bob follows Carol&rdquo;?</p></div>
+
+  <h2 id="details">Details</h2>
+  <p>You do not need these to understand the idea. <button id="openAll">Open all</button></p>
+  <details>
+    <summary>Key facts in one table</summary>
+    <table class="facts">
+      <tr><th>Data model</th><td>Property graph</td></tr>
+      <tr><th>Query language</th><td>Cypher</td></tr>
+      <tr><th>Runs as</th><td>Library in your program</td></tr>
+      <tr><th>Written in</th><td>C++</td></tr>
+      <tr><th>Storage</th><td>Columnar node groups. Relationships in CSR. 4 KB pages</td></tr>
+      <tr><th>Transactions</th><td>MVCC</td></tr>
+      <tr><th>Durability</th><td>Write-ahead log and shadow files</td></tr>
+      <tr><th>Execution</th><td>Vectorized, morsel-driven, factorized</td></tr>
+      <tr><th>Indexes</th><td>Hash (default) and ART</td></tr>
+      <tr><th>License</th><td>MIT</td></tr>
+  </table>
+  </details>
+  <details id="topics">
+    <summary>All topics, and the question that each one answers</summary>
+    <div id="mapTopics"></div>
+  </details>
+  <p class="basis" id="basis"></p>
 </main>
 <script src="../assets/databases.js"></script>
 <script src="../assets/site.js"></script>
+<script src="../assets/lesson.js"></script>
 <script src="data.js"></script>
-<script>
-/* example graph */
-function drawGraph(sel) {
-  drawPeople($('graph'), sel, drawGraph);
-  const out = follows.filter(e => e[0] === sel).map(e => e[1]);
-  $('graphQuery').textContent = `MATCH (a:Person)-[:Follows]->(b:Person)\nWHERE a.name = '${people[sel][0]}'\nRETURN b.name;`;
-  $('graphResult').textContent = out.map(i => people[i][0]).join(', ') || 'no rows';
-}
-drawGraph(0);
-</script>
+<script src="index.js"></script>
 </body>
 </html>

@@ -1,65 +1,120 @@
 <!DOCTYPE html>
-<html lang="en" data-db="ladybugdb">
+<html lang="en" data-db="ladybugdb" class="lesson">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Query journey - LadybugDB internals</title>
-<meta name="description" content="Query journey in LadybugDB: What are the steps of one query?">
+<title>What happens to one query? - LadybugDB internals</title>
+<meta name="description" content="The seven steps of one LadybugDB query, from its text to the rows of the result.">
 <link rel="icon" href="../assets/icon.svg">
-<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/lesson.css">
 </head>
 <body>
 <noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All
   databases</a></p></noscript>
 <nav aria-label="Topics"><div id="tabs"></div></nav>
 <header>
-  <h1>Query journey</h1>
+  <h1>What happens to one query?</h1>
+  <p class="meta"><span>About 4 minutes</span> <span>You need: <a href="index.html">What is
+    LadybugDB?</a></span> <a href="#details">Go to the details</a></p>
 </header>
 <main>
-  <h2>The stages of a query</h2>
-  <p>Choose a stage, or use Back and Next. Entry point: <code>ClientContext::queryNoLock</code> in
-    <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/main/client_context.cpp">src/main/client_context.cpp</a>.</p>
-  <pre>MATCH (a:Person)-[:Follows]->(b:Person) WHERE a.name = 'Alice' RETURN b.name;</pre>
-  <div class="stages" id="stages"></div>
-  <div class="card" id="stage"></div>
-  <div class="row"><button id="prev">&larr; Back</button><button id="next">Next
-    &rarr;</button></div>
-  <p class="mute">A prepared statement can use its stored physical plan again and skip the mapper. Set
-    <code>LBUG_DUMP_LOGICAL</code> to print real logical plans.</p>
+  <p>The engine changes the text of the query into a <b>plan</b>, one step at a time. A plan is a list of
+    small operations. Then the engine runs the plan.</p>
+
+  <section class="figure" id="figure" aria-label="Interactive figure: the seven steps of one query">
+    <ol class="steps">
+      <li><b>Parse.</b> The parser finds the parts of the text. It does not check the names.</li>
+      <li><b>Analyze.</b> The engine decides if the query only reads. This controls the type of the
+        transaction.</li>
+      <li><b>Bind.</b> The binder finds each name in the <b>catalog</b>, the list of all tables. It also
+        checks the types.</li>
+      <li><b>Plan.</b> The planner builds a <b>logical plan</b>: what to do, and in which order. Read it from
+        the bottom to the top.</li>
+      <li><b>Optimize.</b> The optimizer uses fixed rules to make the plan cheaper. This plan is small, so its
+        order does not change.</li>
+      <li><b>Map.</b> Each operation gets one or more <b>physical operators</b>: the code that does the
+        work.</li>
+      <li><b>Execute.</b> The operators run and produce the rows.</li>
+    </ol>
+  </section>
+
+  <h2>Why so many steps?</h2>
+  <p>Each step answers one question. What does the text say? Do the names exist? Which order is cheapest?
+    Which code does the work?</p>
+  <p>You write only <b>what</b> you want. The engine chooses <b>how</b> to get it, so the same query can have a
+    different plan when the tables grow.</p>
+
+  <h2>How do you read the plan?</h2>
+  <p>Rows go from the bottom to the top. Each line gets rows from the line below it.</p>
+  <table>
+    <thead><tr><th>Line in the plan</th><th>What it does here</th></tr></thead>
+    <tbody>
+      <tr><td><code>SCAN a</code></td><td>reads the persons</td></tr>
+      <tr><td><code>FILTER</code></td><td>keeps Alice</td></tr>
+      <tr><td><code>EXTEND a-&gt;b</code></td><td>reads the list of the people that Alice follows</td></tr>
+      <tr><td><code>FLATTEN</code></td><td>sends these people on, one at a time</td></tr>
+      <tr><td><code>LOOKUP b</code></td><td>reads the data of each person</td></tr>
+      <tr><td><code>PROJECTION</code></td><td>keeps only the name</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Check yourself</h2>
+  <div class="check" id="check1"><p>You write <code>Persn</code>, not <code>Person</code>. Which step
+    finds the error?</p></div>
+  <div class="check" id="check2"><p>A program runs the same prepared statement again. Which step can the
+    engine skip?</p></div>
+
+  <h2 id="details">Details</h2>
+  <p>You do not need these to understand the idea. <button id="openAll">Open all</button></p>
+  <details>
+    <summary>Where each step is in the source</summary>
+    <p>Entry point: <code>ClientContext::queryNoLock</code> in
+      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/main/client_context.cpp">src/main/client_context.cpp</a>.</p>
+    <table>
+      <thead><tr><th>Step</th><th>Folder</th></tr></thead>
+      <tbody>
+        <tr><td>Parse</td><td><a href="https://github.com/LadybugDB/ladybug/tree/6dacef83c43dff8629d173f2462b7735c863b729/src/parser">src/parser</a></td></tr>
+        <tr><td>Analyze</td><td><a href="https://github.com/LadybugDB/ladybug/tree/6dacef83c43dff8629d173f2462b7735c863b729/src/parser/visitor">src/parser/visitor</a></td></tr>
+        <tr><td>Bind</td><td><a href="https://github.com/LadybugDB/ladybug/tree/6dacef83c43dff8629d173f2462b7735c863b729/src/binder">src/binder</a></td></tr>
+        <tr><td>Plan</td><td><a href="https://github.com/LadybugDB/ladybug/tree/6dacef83c43dff8629d173f2462b7735c863b729/src/planner">src/planner</a></td></tr>
+        <tr><td>Optimize</td><td><a href="https://github.com/LadybugDB/ladybug/tree/6dacef83c43dff8629d173f2462b7735c863b729/src/optimizer">src/optimizer</a></td></tr>
+        <tr><td>Map</td><td><a href="https://github.com/LadybugDB/ladybug/tree/6dacef83c43dff8629d173f2462b7735c863b729/src/processor/map">src/processor/map</a></td></tr>
+        <tr><td>Execute</td><td><a href="https://github.com/LadybugDB/ladybug/tree/6dacef83c43dff8629d173f2462b7735c863b729/src/processor">src/processor</a></td></tr>
+      </tbody>
+    </table>
+  </details>
+  <details>
+    <summary>What the parser makes</summary>
+    <p>The parser uses the ANTLR grammar. It makes a syntax tree of Statement objects. See
+      <a href="parsing.html">Parsing and binding</a>.</p>
+  </details>
+  <details>
+    <summary>When the plan is different</summary>
+    <p>The table in this example is small, so the planner reads each person <code>b</code> directly by
+      internal ID. For many rows it uses a hash join with a scan of <code>b</code>. The planner also chooses
+      the order of the joins.</p>
+  </details>
+  <details>
+    <summary>What the optimizer can change</summary>
+    <p>It rewrites the plan with rules in a fixed order. The rules move filters and projections down, add
+      semi-masks, and make other changes. See <a href="query-planning.html">Planning and
+      optimization</a>.</p>
+  </details>
+  <details>
+    <summary>How the plan runs</summary>
+    <p>The scheduler divides the plan into pipelines and runs them. See
+      <a href="query-execution.html">Query execution</a>.</p>
+  </details>
+  <details>
+    <summary>Prepared statements, and how to see a real plan</summary>
+    <p>A prepared statement can use its stored physical plan again and skip the mapper.</p>
+    <p>Write <code>EXPLAIN</code> before a query to see its physical plan. Set
+      <code>LBUG_DUMP_LOGICAL</code> to print the logical plans.</p>
+  </details>
 </main>
 <script src="../assets/databases.js"></script>
 <script src="../assets/site.js"></script>
-<script>
-/* query journey */
-const stages = [
-  ['Parse', 'src/parser', 'The parser makes a syntax tree of Statement objects from the text, with the ANTLR grammar. It does not check names.', "Statement: QUERY\n  MATCH pattern (a:Person)-[:Follows]->(b:Person)\n  WHERE a.name = 'Alice'\n  RETURN b.name"],
-  ['Analyze', 'src/parser/visitor', 'Decides if the statement only reads. This controls the type of transaction.', 'read-only: true'],
-  ['Bind', 'src/binder', 'Finds names in the catalog and checks types.', "a, b  -> node table Person\n[..]  -> rel table Follows\na.name, b.name -> STRING"],
-  ['Plan', 'src/planner', 'Builds a logical plan and chooses a join order. The table in this example is small, so the planner reads each person b directly by internal ID. For many rows it uses a hash join with a scan of b.', 'PROJECTION b.name\n  LOOKUP b by internal ID\n    FLATTEN\n      EXTEND a->b\n        FILTER a.name = \'Alice\'\n          SCAN a'],
-  ['Optimize', 'src/optimizer', 'Rewrites the plan with rules in a fixed order. The rules move filters and projections down, add semi-masks, and make other changes. The order of the steps in this small plan does not change.', 'PROJECTION b.name\n  LOOKUP b by internal ID\n    FLATTEN\n      EXTEND a->b\n        FILTER a.name = \'Alice\'\n          SCAN a'],
-  ['Map', 'src/processor/map', 'Each logical operator becomes one or more physical operators.', 'ResultCollector\n  Projection\n    QueryPrimaryKeyLookup\n      Flatten\n        ScanRelTable\n          Filter\n            ScanNodeTable'],
-  ['Execute', 'src/processor', 'The scheduler divides the plan into pipelines and runs them.', 'b.name\n------\nBob\nCarol\nDan']
-];
-let stage = 0;
-stages.forEach((s, i) => {
-  if (i) el('span', {textContent: '→', className: 'mute'}, $('stages'));
-  el('button', {textContent: `${i + 1}. ${s[0]}`}, $('stages')).onclick = () => showStage(i);
-});
-function showStage(i) {
-  stage = Math.max(0, Math.min(stages.length - 1, i));
-  const [name, dir, text, out] = stages[stage];
-  $('stages').querySelectorAll('button').forEach((b, j) => { b.classList.toggle('on', j === stage); b.setAttribute('aria-pressed', j === stage); });
-  $('stage').innerHTML = '';
-  el('h3', {textContent: name}, $('stage'));
-  el('p', {textContent: text}, $('stage'));
-  el('pre', {textContent: out}, $('stage'));
-  el('a', {textContent: dir + '/', href: `${DATABASES.find(d => d.id === 'ladybugdb').source}/${dir}`}, $('stage'));
-  $('prev').disabled = stage === 0;
-  $('next').disabled = stage === stages.length - 1;
-}
-$('prev').onclick = () => showStage(stage - 1);
-$('next').onclick = () => showStage(stage + 1);
-showStage(0);
-</script>
+<script src="../assets/lesson.js"></script>
+<script src="query-journey.js"></script>
 </body>
 </html>

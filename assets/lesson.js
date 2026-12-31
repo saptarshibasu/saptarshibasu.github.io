@@ -14,7 +14,7 @@ function ask(box, answers, done) {
       [...list.children].forEach(c => { c.className = ''; c.removeAttribute('aria-pressed'); });
       b.className = right ? 'right' : 'wrong';
       b.setAttribute('aria-pressed', 'true');
-      reply.innerHTML = (right ? '<b>✓ Yes.</b> ' : '<b>✗ Not quite.</b> ') + reason;
+      reply.innerHTML = (right ? '<b>✓ Yes.</b> ' : '<b>✗ No.</b> ') + reason;
     };
   });
 }
