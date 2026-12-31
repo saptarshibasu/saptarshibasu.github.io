@@ -42,10 +42,13 @@ No source file recorded.
 - `src/optimizer`
 - `src/processor`
 - `src/processor/map`
+- `src/parser/visitor`
 
 ## source-map.html
 
 No source file recorded.
+- `src/`
+- `docs/`
 
 ## storage.html
 

@@ -17,7 +17,7 @@ this guide says only what is different.
 6. **Details**: every other fact, in `<details>` boxes directly in `<main>`. The label says exactly what is
    inside, so that a reader can decide. The last box or the text links to the source.
 
-`assets/lesson.js` adds the menus and the link to the next lesson.
+`assets/site.js` adds the menus and the link to the next lesson.
 
 ## Limits
 
@@ -30,13 +30,11 @@ this guide says only what is different.
   invites the reader to use it.
 - Never remove a fact to make a page short: move it to a box. Use `tools/claims.py --lost` before the
   commit.
-- Use each mark with one meaning, as the top of `assets/lesson.css` says. A cell with data has square
-  corners. A button has round corners.
+- Use each mark with one meaning, as the top of `assets/style.css` says.
 
 ## Build it
 
-Give `<html>` `class="lesson"`, load `assets/lesson.css` in place of `style.css`, and load
-`assets/lesson.js` after `site.js`. In the script of the page:
+A lesson has the same style and menus as every other page. Load `assets/lesson.js` after `site.js`. In the script of the page:
 
 - `steps(box, {names, guess, draw})` returns `{picture, show}`. Fill `picture`, then call `show(0)`.
   `draw(i)` draws step `i`.

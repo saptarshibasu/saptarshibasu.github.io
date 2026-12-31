@@ -101,10 +101,12 @@ def check_database(entry, topics):
                 needed = script.startswith('../') or (folder / script).exists()
                 if needed and f'src="{script}"' not in text:
                     errors.append(f'{name}: does not load {script}')
-            if ('class="lesson"' in text) != ('src="../assets/lesson.js"' in text and 'href="../assets/lesson.css"' in text):
-                errors.append(f'{name}: class="lesson" on <html> goes with assets/lesson.css and assets/lesson.js')
+            if re.findall(r'<link rel="stylesheet" href="(.*?)"', text) != ['../assets/style.css'] or '<style' in text:
+                errors.append(f'{name}: every page has the same design: load assets/style.css and no other style')
+            if 'class="steps"' in text and 'src="../assets/lesson.js"' not in text:
+                errors.append(f'{name}: a figure in steps needs assets/lesson.js')
             if 'id="tabs"' not in text:
-                errors.append(f'{name}: no tab bar, <div id="tabs">')
+                errors.append(f'{name}: no place for the menus, <div id="tabs">')
             if '<meta name="description"' not in text:
                 errors.append(f'{name}: no description')
             if f'data-db="{db}"' not in text:

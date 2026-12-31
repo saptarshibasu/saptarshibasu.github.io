@@ -1,6 +1,6 @@
-/* For pages with class="lesson" on <html>. Load it after site.js.
+/* For pages with a figure in steps, questions or closed details. Load it after site.js.
    ask: one question with a reason for each answer. steps: a figure with Back and Next.
-   The rest builds the menus and the link to the next lesson, and opens the details. */
+   The rest shows the meaning of terms, and opens the details. */
 
 // One question. answers: [text, reason, is it right?]. done runs after a choice, for a figure that continues.
 function ask(box, answers, done) {
@@ -72,57 +72,6 @@ function steps(box, {names, guess, draw}) {
   again.onclick = () => show(0);
   return {picture, show};
 }
-
-// menus: the lessons in order, then every topic. After the last lesson the topics give the next page.
-(() => {
-  const db = DATABASES.find(d => d.id === document.documentElement.dataset.db);
-  const current = location.pathname.split('/').pop() || 'index.html';
-  const start = db.start || [], at = start.findIndex(([file]) => file === current);
-  const nav = document.querySelector('nav'), box = $('tabs');
-  document.querySelector('.sitebar').append(nav);
-  const menu = label => {
-    const d = el('details', {className: 'menu'}, box);
-    el('summary', {textContent: label}, d);
-    return el('div', {}, d);
-  };
-  const link = (list, file, text) => {
-    const a = el('a', {href: file, textContent: text}, el('li', {}, list));
-    if (file === current) a.setAttribute('aria-current', 'page');
-    return a;
-  };
-  if (start.length) {
-    const list = el('ol', {}, menu(at < 0 ? 'Start here' : `Start here · ${at + 1} of ${start.length}`));
-    start.forEach(([file, question]) => link(list, file, question));
-  }
-  const all = menu('All topics');
-  const files = [];
-  [...new Set(db.pages.map(page => page[2]))].forEach(group => {
-    const part = el('div', {}, all);
-    el('b', {textContent: group}, part);
-    const list = el('ul', {}, part);
-    db.pages.filter(page => page[2] === group && !page[4]).forEach(([file, title]) => {
-      files.push([file, title]);
-      const more = ((db.parts || {})[file] || []).filter(([f]) => f !== file);
-      const item = link(list, file, title).parentElement;
-      if (!more.length) return;
-      const inner = el('ul', {}, item);
-      more.forEach(page => { files.push(page); link(inner, ...page); });
-    });
-  });
-  const menus = [...box.children];
-  menus.forEach(m => { m.ontoggle = () => { if (m.open) menus.forEach(o => { if (o !== m) o.open = false; }); }; });
-  document.addEventListener('click', e => menus.forEach(m => { if (!m.contains(e.target)) m.open = false; }));
-  document.addEventListener('keydown', e => menus.forEach(m => {
-    if (e.key === 'Escape' && m.open) { m.open = false; m.firstChild.focus(); }
-  }));
-
-  const next = start[at + 1] || files[files.findIndex(([file]) => file === current) + 1];
-  if (!next) return;
-  const p = el('p', {className: 'next'}, document.querySelector('main'));
-  const done = at >= 0 && at === start.length - 1;
-  el('small', {textContent: done ? 'You finished the lessons. Next topic, with all details:' : at < 0 ? 'Next' : 'Next lesson'}, p);
-  el('a', {href: next[0], textContent: next[1]}, p);
-})();
 
 // the meaning of a term, below its paragraph
 document.querySelectorAll('.term').forEach(b => {

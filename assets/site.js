@@ -43,7 +43,7 @@ function drawMap(pages, box, groups = $('mapTopics') || box) {
       el('span', {textContent: page[3], className: 'mute'}, item);
     });
   });
-  if (pages.some(page => page[4])) el('p', {className: 'mute', textContent: 'Dashed: not written yet.'}, box);
+  if (pages.some(page => page[4])) el('p', {className: 'mute', textContent: 'Dashed line: not written yet.'}, box);
 }
 
 (() => {
@@ -77,10 +77,6 @@ function drawMap(pages, box, groups = $('mapTopics') || box) {
     location.href = `../${other.id}/${page}`;
   };
 
-  // the lessons for a new reader. The lesson pages have a menu for them
-  const isLesson = document.documentElement.classList.contains('lesson');
-  if (db.start && !isLesson) el('a', {href: db.start[0][0], className: 'startHere', textContent: `Start here: ${db.start.length} short lessons`}, bar);
-
   if ($('map')) drawMap(db.pages, $('map'));
 
   // the exact commit is on the Overview only: every source link on the other pages leads to it
@@ -101,64 +97,65 @@ function drawMap(pages, box, groups = $('mapTopics') || box) {
   about.append(' · ');
   el('a', {href: 'NOTICE.txt', textContent: `${db.name} licence notice`}, about);
 
-  // a page in the lesson design has menus, not tabs: lesson.js builds them
-  if (isLesson) return;
-
-  // On narrow screens the tab rows scroll sideways: keep the current choice in view and fade an edge
-  // that hides more. Styles are in style.css.
-  const showEdges = row => {
-    row.classList.toggle('moreLeft', row.scrollLeft > 4);
-    row.classList.toggle('moreRight', row.scrollLeft + row.clientWidth < row.scrollWidth - 4);
+  // menus: the lessons in order, then every topic with its parts
+  const start = db.start || [], at = start.findIndex(([file]) => file === current);
+  const box = $('tabs'), nav = box.parentElement;
+  bar.append(nav);
+  const menu = label => {
+    const d = el('details', {className: 'menu'}, box);
+    el('summary', {textContent: label}, d);
+    return el('div', {}, d);
   };
-  const settle = row => {
-    const on = row.querySelector('.on');
-    row.scrollLeft = on ? on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2 : 0;
-    row.onscroll = () => showEdges(row);
-    showEdges(row);
-  };
-
-  const tabs = $('tabs');
-  const link = (box, file, title, on) => {
-    const a = el('a', {href: file, textContent: title, className: on ? 'on' : ''}, box);
+  const link = (list, file, text) => {
+    const a = el('a', {href: file, textContent: text}, list);
     if (file === current) a.setAttribute('aria-current', 'page');
   };
-  // first row: groups. Second row: the topics of the group of this page.
-  const groupRow = el('span', {className: 'groups'}, tabs);
-  const topicRow = el('span', {className: 'topics'}, tabs);
-  const hint = el('small', {textContent: 'Dashed: not written yet'});
-  const here = (db.pages.find(([file]) => file === topic) || db.pages[0])[2];
-  [...new Set(db.pages.map(page => page[2]))].forEach(name => {
-    // a group opens its first written topic; a group with none is not a link
-    const first = db.pages.find(page => page[2] === name && !page[4]);
-    if (first) el('a', {href: first[0], textContent: name, className: name === here ? 'on' : ''}, groupRow);
-    else el('span', {className: 'planned', textContent: name}, groupRow);
-  });
-  const topics = db.pages.filter(page => page[2] === here);
-  topics.forEach(([file, title, , , planned]) => {
-    if (planned) el('span', {className: 'planned', textContent: title}, topicRow);
-    else link(topicRow, file, title, file === topic);
-  });
-  hint.hidden = !tabs.querySelector('.planned');
-  groupRow.append(hint);
-  const rows = [groupRow, topicRow];
-  if (parts[topic]) {
-    const sub = el('div', {className: 'subtabs'}, document.querySelector('header'));
-    parts[topic].forEach(([file, title]) => link(sub, file, title, file === current));
-    rows.push(sub);
+  if (start.length) {
+    const list = el('ol', {}, menu(at < 0 ? 'Start here' : `Start here · ${at + 1} of ${start.length}`));
+    start.forEach(([file, question]) => link(el('li', {}, list), file, question));
   }
-  rows.forEach(settle);
-  window.addEventListener('resize', () => rows.forEach(showEdges));
-
-  // previous and next page, in tab order, through the parts of each topic
-  const order = db.pages.filter(page => !page[4])
-    .flatMap(([file, title]) => (parts[file] || [[file, title]])
-      .map(([f, part]) => [f, f === file ? title : part]));
-  const at = order.findIndex(([file]) => file === current);
-  const pager = el('div', {className: 'pager'}, document.querySelector('main'));
-  [['Previous', order[at - 1], 'prev'], ['Next', order[at + 1], 'next']].forEach(([label, page, cls]) => {
-    if (!page) return;
-    const a = el('a', {href: page[0], className: cls}, pager);
-    el('small', {textContent: label}, a);
-    a.append(page[1]);
+  const all = menu('All topics'), files = [];
+  [...new Set(db.pages.map(page => page[2]))].forEach(group => {
+    const part = el('div', {}, all);
+    el('b', {textContent: group}, part);
+    const list = el('ul', {}, part);
+    db.pages.filter(page => page[2] === group).forEach(([file, title, , , planned]) => {
+      const item = el('li', {}, list);
+      if (planned) return el('span', {className: 'planned', textContent: `${title} (not written yet)`}, item);
+      files.push([file, title]);
+      link(item, file, title);
+      const more = (parts[file] || []).filter(([f]) => f !== file);
+      if (!more.length) return;
+      const inner = el('ul', {}, item);
+      more.forEach(page => { files.push(page); link(el('li', {}, inner), ...page); });
+    });
   });
+  const menus = [...box.children];
+  menus.forEach(m => { m.ontoggle = () => { if (m.open) menus.forEach(o => { if (o !== m) o.open = false; }); }; });
+  document.addEventListener('click', e => menus.forEach(m => { if (!m.contains(e.target)) m.open = false; }));
+  document.addEventListener('keydown', e => menus.forEach(m => {
+    if (e.key === 'Escape' && m.open) { m.open = false; m.firstChild.focus(); }
+  }));
+
+  // below the title: the question of the topic, and the other parts of it. A lesson has its own line
+  const header = document.querySelector('header'), entry = db.pages.find(([file]) => file === topic);
+  if (at < 0 && entry && current !== 'index.html') {
+    const meta = el('p', {className: 'meta'}, header);
+    el('span', {textContent: entry[3]}, meta);
+    if (parts[topic]) {
+      const row = el('span', {textContent: 'Parts: '}, meta);
+      parts[topic].forEach(([file, title], i) => {
+        if (i) row.append(' · ');
+        if (file === current) el('b', {textContent: title}, row);
+        else el('a', {href: file, textContent: title}, row);
+      });
+    }
+  }
+
+  // the next lesson. On other pages, and after the last lesson, the next topic
+  const lesson = at >= 0 && start[at + 1], next = lesson || files[files.findIndex(([file]) => file === current) + 1];
+  if (!next) return;
+  const p = el('p', {className: 'next'}, document.querySelector('main'));
+  el('small', {textContent: lesson ? 'Next lesson' : at >= 0 ? 'You finished the lessons. Next topic, with all details:' : 'Next topic'}, p);
+  el('a', {href: next[0], textContent: next[1]}, p);
 })();
