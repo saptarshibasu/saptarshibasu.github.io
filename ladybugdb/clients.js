@@ -3,7 +3,7 @@ const calls = ['// the program starts', 'Database database("people.lbdb")', 'Con
   'auto result = connection.query("MATCH (a:Person)-[:Follows]->(b:Person) WHERE a.name = \'Alice\' RETURN b.name")'];
 calls.push(calls[3], 'auto row = result->getNext()');
 const objects = [['Your program', 'runs', 'runs', 0], ['Database', 'not open', 'one open file', 1],
-  ['Connection', 'not open', 'one session', 2]];
+  ['Connection', 'not open', 'ready for queries', 2]];
 const rows = ['Bob', 'Carol', 'Dan'];
 const fig = steps($('figure'), {
   names: ['Next: open the database', 'Next: open a connection', 'Next: run a query', 'Next: the call returns', 'Next: read a row'],

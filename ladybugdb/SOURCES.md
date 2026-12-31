@@ -186,8 +186,10 @@ A summary: see the pages it links to.
 - `src/c_api`
 - `src/include/main/client_config.h`
 - `src/include/main/connection.h`
+- `src/include/main/database.h`
 - `src/main/client_context.cpp`
 - `src/main/connection.cpp`
+- `src/main/db_config.cpp`
 - `src/main/database_manager.cpp`
 - `src/main/prepared_statement.cpp`
 - `src/main/query_result/arrow_query_result.cpp`
