@@ -69,13 +69,9 @@ function checkContrast(name, {w, d}, theme) {
     if (ratio < 4.5) note(`${name}: contrast ${ratio.toFixed(1)} in the ${theme} theme, "${e.textContent.trim().slice(0, 30)}"`);
   }
 }
-// Turns the rules for one theme on and the other off, whatever the browser prefers.
+// Chooses a theme as the button in the bar does, whatever the browser prefers.
 function setTheme(d, theme) {
-  for (const sheet of d.styleSheets) for (const rule of sheet.cssRules) {
-    if (!rule.media) continue;
-    rule.was ??= rule.media.mediaText;
-    if (/prefers-color-scheme/.test(rule.was)) rule.media.mediaText = rule.was.includes(theme) ? 'all' : 'not all';
-  }
+  d.documentElement.dataset.theme = theme;
 }
 
 async function test(path, width, font) {
@@ -144,6 +140,8 @@ async function test(path, width, font) {
     }
   }
   empty.forEach(e => note(`${path}: #${e.id} is never filled`));
+  // without this, a color is measured before its change is complete
+  d.head.append(Object.assign(d.createElement('style'), {textContent: '* {transition: none !important}'}));
   if (!font && width === WIDTHS[WIDTHS.length - 1]) for (const theme of ['light', 'dark']) {
     setTheme(d, theme);
     checkContrast(path, page, theme);
@@ -162,14 +160,14 @@ async function clickMenus(path) {
     act();
   });
   const go = () => loads(() => { frame.src = `../${path}?${Math.random()}`; if (!frame.isConnected) document.body.append(frame); });
-  const links = () => [...frame.contentDocument.querySelectorAll('.menu a:not([aria-current])')];
+  const links = () => [...frame.contentDocument.querySelectorAll('#tabs a:not([aria-current])')];
   await go();
   const count = links().length;
   for (let i = 0; i < count; i++) {
     await go();
     const link = links()[i], label = link.textContent;
     if (!await loads(() => link.click())) note(`${path}: the menu link "${label}" does not open a page`);
-    else if (!frame.contentDocument.querySelector('.menu [aria-current]')) note(`${path}: the menu link "${label}" opens a page that the menus do not mark`);
+    else if (!frame.contentDocument.querySelector('#tabs [aria-current]')) note(`${path}: the menu link "${label}" opens a page that the menus do not mark`);
   }
   if (!count) note(`${path}: no menus`);
   frame.remove();

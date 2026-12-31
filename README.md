@@ -7,6 +7,8 @@ Plain HTML, CSS and JavaScript: no build step.
 index.html          landing page, lists the databases
 assets/             shared styles, helpers, navigation
   databases.js      the topics, and the list of databases with their pages
+  contents.js       titles and sections of all pages (tools/contents.py writes it)
+  words.js          the words in them, for the search (the same script)
 <id>/               one folder per database
   SOURCES.md        the source files behind each page
   data.js           example data used by its diagrams

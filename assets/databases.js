@@ -75,6 +75,16 @@ const DATABASES = [
       ['transactions.html', 'Who sees a change, and when?'],
       ['memory.html', 'What happens if the memory is full?']
     ],
+    // for readers with experience: [page or page#id, technical name], shown on the front page and the Overview
+    deep: [
+      ['query-planning.html#intersect', 'Worst-case optimal joins'],
+      ['query-execution.html#factorization', 'Factorization'],
+      ['query-execution.html#selection-vectors', 'Selection vectors'],
+      ['storage-csr.html', 'CSR on disk'],
+      ['transactions.html#row-versions', 'Row versions (MVCC)'],
+      ['recovery.html', 'Checkpoints and crash recovery'],
+      ['indexes-art.html', 'ART index']
+    ],
     // a long topic can be split into parts, shown below the topic in the menu and under the title
     parts: {
       'storage.html': [
@@ -112,6 +122,15 @@ const DATABASES = [
       ['partitioning.html', 'How do threads share one query?'],
       ['data-sources-parquet.html', 'How does a query skip data without an index?'],
       ['memory.html', 'What happens if a query reaches its memory limit?']
+    ],
+    deep: [
+      ['query-execution-joins.html#dynamic', 'Dynamic filters'],
+      ['query-execution-joins.html#joins', 'Seven join algorithms'],
+      ['data-sources-parquet.html', 'Parquet pruning'],
+      ['partitioning.html', 'Repartition and backpressure'],
+      ['memory.html', 'Memory pools and spills'],
+      ['query-planning.html', 'Optimizer rules'],
+      ['catalog.html#view', 'String views']
     ],
     parts: {
       'memory.html': [

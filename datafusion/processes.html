@@ -3,24 +3,62 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Processes and threads - Apache DataFusion internals</title>
-<meta name="description" content="Processes and threads in Apache DataFusion: What runs, and what works in the background?">
+<title>How do many tasks share a few threads? - Apache DataFusion internals</title>
+<meta name="description" content="How the tasks of an Apache DataFusion query share the threads of the application.">
 <link rel="icon" href="../assets/icon.svg">
 <link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/theme.js"></script>
 </head>
 <body>
 <noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All
   databases</a></p></noscript>
 <nav aria-label="Topics"><div id="tabs"></div></nav>
 <header>
-  <h1>Processes and threads</h1>
+  <h1>How do many tasks share a few threads?</h1>
+  <p class="meta"><span>About 5 minutes</span> <span>You need: <a href="partitioning.html">How do
+    threads share one query?</a></span> <a href="#details">Go to the details</a></p>
 </header>
 <main>
-  <h2>One process, one thread pool</h2>
-  <p>DataFusion runs inside the process of the application. It does not create threads. It uses the
-    thread pool of <b>Tokio</b>, a Rust library that runs many small <b>tasks</b> on a few threads. The
-    application owns that pool.</p>
-  <div class="card">
+  <p>The engine divides a query into <b>tasks</b>, small jobs that can run at the same time. A thread runs
+    one task until the task pauses, and then takes another task. For this reason, a query can have more
+    tasks than threads.</p>
+
+  <section class="figure" id="figure" aria-label="Interactive figure: ten tasks on four threads">
+    <ol class="steps">
+      <li><b>The program asks for the result.</b> The top operator of the plan runs in the task of the
+        program. This plan has 4 partitions.</li>
+      <li><b>The top operator starts one task for each partition.</b> Each task runs all operators down to
+        the next point where partitions meet.</li>
+      <li><b>At that point, 4 more tasks start.</b> They compute the first sums, and send each row to the
+        correct partition.</li>
+      <li><b>One more task reads the file.</b> The file is one input here, so one task is sufficient. The
+        query now has 10 tasks.</li>
+      <li><b>The query has 4 threads here.</b> <b>Tokio</b>, the library that shares the threads, puts one
+        task on each thread. What happens to the other six tasks?</li>
+      <li><b>They wait.</b> Tokio chooses the thread for each task.</li>
+      <li><b>A task pauses, and its thread takes another task.</b> The paused task waits for its next
+        turn.</li>
+    </ol>
+  </section>
+
+  <h2>Why does it work this way?</h2>
+  <p><b>DataFusion does not create threads.</b> It runs inside the process of the application, and uses the
+    threads of Tokio. The application owns them.</p>
+  <p><b>Tokio cannot interrupt a task.</b> A query that never pauses blocks other work on its thread, and the
+    program cannot cancel it.</p>
+  <p><b>So the operators must pause.</b> An operator that makes batches has a small budget. Each batch uses a
+    part of it. When the budget is empty, the operator pauses.</p>
+
+  <h2>Check yourself</h2>
+  <div class="check" id="check1"><p>The program no longer needs the result and drops it. When does a
+    background task stop?</p></div>
+  <div class="check" id="check2"><p>You set <code>target_partitions</code> to 16 on a computer with 4 worker
+    threads. How many worker threads do you have now?</p></div>
+
+  <h2 id="details">In depth</h2>
+  <p>All other facts, with links to the source code. <button id="openAll">Open all</button></p>
+  <details>
+    <summary>What is inside the process</summary>
     <div class="file main"><b>Your process</b>
       <div class="tree"><b>Tokio runtime</b><span>worker threads, usually one for each CPU core</span>
         <div class="parts"><span class="box">thread 1</span><span class="box">thread 2</span><span
@@ -30,81 +68,80 @@
       <div class="tree"><b>RuntimeEnv</b><span>shared by queries. Holds the memory pool, temporary
         files, caches and object stores</span></div>
     </div>
-  </div>
-
-  <h2>Tasks of a plan</h2>
-  <p>Most operators have no task of their own. A request to the top operator causes a request to the
-    operator below it, in the same thread. Only the operators where partitions meet start tasks. This is
-    the plan from <a href="query-journey.html">Query journey</a>. Choose a type of task.</p>
-  <div class="card">
-    <div class="row" id="kinds"></div>
-    <pre id="plan"></pre>
-    <p id="kindText"></p>
+    <p>Tokio is a Rust library that runs many small tasks on a few threads.</p>
+  </details>
+  <details>
+    <summary>What each of the 10 tasks does</summary>
+    <p>Most operators have no task of their own. A request to the top operator causes a request to the
+      operator below it, in the same thread. Only the operators where partitions meet start tasks. The plan
+      is from <a href="query-journey.html">What happens to one query?</a></p>
+    <table>
+      <tr><th>Tasks</th><th>What they do</th></tr>
+      <tr><td>Caller, 1 task</td><td>The top operator runs in the task of the program that reads the
+        result</td></tr>
+      <tr><td>Merge inputs, 4 tasks</td><td><code>SortPreservingMergeExec</code> starts one task for each
+        input partition. Each task computes at most one batch before the merge requests it. The task runs all
+        operators above the repartition</td></tr>
+      <tr><td>Hash inputs, 4 tasks</td><td><code>RepartitionExec</code> starts one task for each input
+        partition. The task computes the batches of the operators below it and sends each row to the correct
+        queue</td></tr>
+      <tr><td>Round robin input, 1 task</td><td>The file is one input here, so one task reads it. The task
+        sends whole batches to the 4 queues, one queue after the other</td></tr>
+    </table>
+    <p>These are the main tasks. For each repartition input, a second small task only checks the first one
+      for errors.</p>
     <p class="mute">Source:
-      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/repartition/mod.rs">repartition/mod.rs</a>, <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/sorts/sort_preserving_merge.rs">sort_preserving_merge.rs</a>, <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/common.rs">common.rs</a>. For each repartition input, a second small task only checks the first one for errors.</p>
-  </div>
-  <p>The setting <code>target_partitions</code> gives the number of partitions. The default is the
-    number of CPU cores. It is not the number of threads. With 4 partitions this query has 10 main
-    tasks. Tokio chooses the thread for each task.</p>
-
-  <h2>How a task pauses</h2>
-  <p>Tokio cannot interrupt a task. A query that never pauses blocks other work on its thread, and the
-    program cannot cancel it. For this reason, an operator that makes batches has a small budget. Each
-    batch uses a part of it. When the budget is empty, the operator pauses. The optimizer rule
-    <b>EnsureCooperative</b> adds a <code>CooperativeExec</code> step above each operator that has no
-    budget.</p>
-  <p class="mute">Source:
-    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/coop.rs">coop.rs</a>.</p>
-
-  <h2>How to cancel a query</h2>
-  <p>There is no cancel command. A program drops the stream of results, and this drops every operator.
-    When an operator drops a background task, the task stops at its next pause, and not immediately. In
-    <code>datafusion-cli</code>, Ctrl+C does this.</p>
-  <p class="mute">Source:
-    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/common-runtime/src/common.rs">common-runtime/common.rs</a>.</p>
-
-  <h2>Network work on the same threads</h2>
-  <p>By default, one pool does the computation and the network work. If the store is remote and the
-    cores are busy, the network work waits and downloads become slower. A comment in the source
-    recommends two runtimes: one for the query, and one for reads and writes.</p>
-  <p class="mute">Example:
-    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion-examples/examples/query_planning/thread_pools.rs">thread_pools.rs</a>.</p>
-
-  <h2>Shared data and background work</h2>
-  <div class="card"><table>
-    <tr><th>Shared</th><th>Protection</th></tr>
-    <tr><td>Session state</td><td>a read-write lock, held only for a copy or a change</td></tr>
-    <tr><td>Greedy memory pool</td><td>one atomic counter, no lock</td></tr>
-    <tr><td>Fair memory pool</td><td>a mutex</td></tr>
-    <tr><td>List of files not yet read</td><td>a mutex, shared by the partitions of a scan</td></tr>
-    <tr><td>Record batches</td><td>no protection. A batch never changes after its creation</td></tr>
-  </table></div>
-  <p>No work occurs between queries. There is no checkpoint, no cleanup and no statistics task.</p>
+      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/repartition/mod.rs">repartition/mod.rs</a>,
+      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/sorts/sort_preserving_merge.rs">sort_preserving_merge.rs</a>,
+      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/common.rs">common.rs</a>.</p>
+  </details>
+  <details>
+    <summary>The number of partitions is not the number of threads</summary>
+    <p>The setting <code>target_partitions</code> gives the number of partitions. The default is the number
+      of CPU cores. It is not the number of threads.</p>
+  </details>
+  <details>
+    <summary>How an operator without a budget pauses</summary>
+    <p>The optimizer rule <b>EnsureCooperative</b> adds a <code>CooperativeExec</code> step above each
+      operator that has no budget.</p>
+    <p class="mute">Source:
+      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/coop.rs">coop.rs</a>.</p>
+  </details>
+  <details>
+    <summary>How to cancel a query</summary>
+    <p>There is no cancel command. A program drops the stream of results, and this drops every operator.
+      When an operator drops a background task, the task stops at its next pause, and not immediately. In
+      <code>datafusion-cli</code>, Ctrl+C does this.</p>
+    <p class="mute">Source:
+      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/common-runtime/src/common.rs">common-runtime/common.rs</a>.</p>
+  </details>
+  <details>
+    <summary>Why downloads can be slow while a query computes</summary>
+    <p>By default, one pool does the computation and the network work. If the store is remote and the
+      cores are busy, the network work waits and downloads become slower. A comment in the source
+      recommends two runtimes: one for the query, and one for reads and writes.</p>
+    <p class="mute">Example:
+      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion-examples/examples/query_planning/thread_pools.rs">thread_pools.rs</a>.</p>
+  </details>
+  <details>
+    <summary>How threads share data safely</summary>
+    <table>
+      <tr><th>Shared</th><th>Protection</th></tr>
+      <tr><td>Session state</td><td>a read-write lock, held only for a copy or a change</td></tr>
+      <tr><td>Greedy memory pool</td><td>one atomic counter, no lock</td></tr>
+      <tr><td>Fair memory pool</td><td>a mutex</td></tr>
+      <tr><td>List of files not yet read</td><td>a mutex, shared by the partitions of a scan</td></tr>
+      <tr><td>Record batches</td><td>no protection. A batch never changes after its creation</td></tr>
+    </table>
+  </details>
+  <details>
+    <summary>What runs between queries</summary>
+    <p>No work occurs between queries. There is no checkpoint, no cleanup and no statistics task.</p>
+  </details>
 </main>
 <script src="../assets/databases.js"></script>
 <script src="../assets/site.js"></script>
-<script>
-/* which task runs which operator; numbers are for 4 partitions */
-const lines = [
-  ['SortPreservingMergeExec', 0], ['  ProjectionExec', 1], ['    SortExec', 1],
-  ['      AggregateExec: mode=FinalPartitioned', 1], ['        RepartitionExec: Hash([city], 4)', 2],
-  ['          AggregateExec: mode=Partial', 2], ['            FilterExec', 2],
-  ['              RepartitionExec: RoundRobinBatch(4)', 3], ['                DataSourceExec', 3]
-];
-const kinds = [
-  ['Caller', 'The top operator runs in the task of the program that reads the result. This is 1 task.'],
-  ['Merge inputs', 'SortPreservingMergeExec starts one task for each input partition. Each task computes at most one batch before the merge requests it. The task runs all operators above the repartition. These are 4 tasks.'],
-  ['Hash inputs', 'RepartitionExec starts one task for each input partition. The task computes the batches of the operators below it and sends each row to the correct queue. These are 4 tasks.'],
-  ['Round robin input', 'The file is one input here, so one task reads it. The task sends whole batches to the 4 queues, one queue after the other. This is 1 task.']
-];
-choices($('kinds'), kinds.map(k => k[0]), i => {
-  $('plan').innerHTML = '';
-  lines.forEach(([text, k]) => {
-    const line = el(k === i ? 'b' : 'span', {textContent: text + '\n'}, $('plan'));
-    line.style.opacity = k === i ? 1 : .5;
-  });
-  $('kindText').textContent = kinds[i][1];
-});
-</script>
+<script src="../assets/lesson.js"></script>
+<script src="processes.js"></script>
 </body>
 </html>

@@ -156,6 +156,7 @@ registry_file.write_text(registry[:end] + '  },\n' + entry + registry[end + len(
                          encoding='utf-8', newline='\n')
 front_file.write_text(front[:at.end()] + f'\n{at[1]}<li><a href="{a.id}/index.html">{a.name}</a></li>'
                       + front[at.end():], encoding='utf-8', newline='\n')
+subprocess.run([sys.executable, str(ROOT / 'tools' / 'contents.py')], check=True)
 
 print(f'''
 Added {a.name}, version {version}, commit {commit}.

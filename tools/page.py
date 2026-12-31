@@ -83,6 +83,7 @@ def check(db, pages, shot):
         if code:
             bad = 1
             print('\n'.join(x for x in text.splitlines() if re.search(r':\d+: (?!look)', x)))
+    tool('contents.py')
     code, text = tool('check.py', db)
     if code or 'warning' in text:
         bad |= code
@@ -110,7 +111,7 @@ if __name__ == '__main__':
         put(*args[1:])
         page = ROOT / args[1] / args[2]
         html, tag = page.read_text(encoding='utf-8'), '<script src="../assets/lesson.js"></script>\n'
-        if 'class="steps"' in html and tag not in html:  # put writes the scripts after site.js again
+        if re.search('class="steps"|id="openAll"|class="check"', html) and tag not in html:  # put writes the scripts after site.js again
             site = '<script src="../assets/site.js"></script>\n'
             page.write_text(html.replace(site, site + tag), encoding='utf-8', newline='\n')
         args = ['check', *args[1:3]]

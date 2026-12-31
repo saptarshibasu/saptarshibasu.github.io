@@ -3,51 +3,97 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ART index - LadybugDB internals</title>
-<meta name="description" content="ART index in LadybugDB: How the adaptive radix tree index answers ranges, and its layout on disk.">
+<title>What is inside the ART index? - LadybugDB internals</title>
+<meta name="description" content="The search tree of the LadybugDB ART index, how it answers ranges of keys, and its layout on disk.">
 <link rel="icon" href="../assets/icon.svg">
 <link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/theme.js"></script>
 </head>
 <body>
 <noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All
   databases</a></p></noscript>
 <nav aria-label="Topics"><div id="tabs"></div></nav>
 <header>
-  <h1>ART index</h1>
+  <h1>What is inside the ART index?</h1>
+  <p class="meta"><span>About 3 minutes</span> <span>You need: <a href="indexes-hash.html">What is inside the hash index?</a></span>
+    <a href="#details">Go to the details</a></p>
 </header>
 <main>
-  <h2>ART index: a search tree in key order</h2>
-  <p>An adaptive radix tree (ART) reads a key one byte at a time. The keys are in order, so it can also
-    answer range predicates. A node has one of four layouts, for up to 4, 16, 48 or 256 children. Add
-    keys to see which prefixes they share.</p>
-  <div class="card">
-    <div class="row"><input type="text" id="artKey" placeholder="type a word" aria-label="Key to add" maxlength="10" style="width:200px;margin:0"><button id="artAdd">Add
-      key</button><button id="artReset">Reset</button></div>
-    <pre id="art"></pre>
-    <p class="mute">The children are in byte order, and range scans need this order. <code>$</code>
-      marks a complete key.</p>
-  </div>
-  <p>By default, a table gets a hash index on its primary key, and it cannot have a second primary key
-    index. To use ART for the primary key, change this setting <b>before</b> you create the table:</p>
-  <pre>CALL enable_default_hash_index=false;
+  <p>The ART index is a tree, and each step down reads one <b>byte</b> of the key. For simple text, one byte is
+    one letter. The branches are in key order, so the index can also find all keys in a range.</p>
+
+  <section class="figure" id="figure" aria-label="Interactive figure: a search tree with four keys">
+    <ol class="steps">
+      <li><b>Four keys are in the tree.</b> Read down from the top: each path is one key. Keys that start with
+        the same letters share the first part of the path.</li>
+      <li><b>You search for cow.</b> The engine follows c, o and w. There it finds the row
+        number 2.</li>
+      <li><b>You want all keys after cat.</b> A hash index cannot answer this. What must the engine do with this
+        tree?</li>
+      <li><b>It reads the tree from left to right.</b> It skips car, which is before cat. It collects the rows
+        of cow and dog.</li>
+    </ol>
+  </section>
+
+  <h2>Why does it work this way?</h2>
+  <p><b>The length of the key limits the search.</b> A key with three letters needs three steps at most, also
+    if the tree has many more keys.</p>
+  <p><b>The order makes ranges possible.</b> A part of the tree holds only keys with the same first letters. If
+    they are all outside the range, the engine skips the whole part.</p>
+  <p><b>The name</b> is short for adaptive radix tree. It is adaptive because a node with few children uses a
+    small layout, and changes to a larger one when it grows.</p>
+
+  <h2>Check yourself</h2>
+  <div class="check" id="check1"><p>You add the key <code>cab</code>. What is new in the tree?</p></div>
+  <div class="check" id="check2"><p>An ART index is on <code>price</code>, which is not the primary key. Which
+    filter can use it?</p></div>
+
+  <h2 id="details">In depth</h2>
+  <p>All other facts, with links to the source code. <button id="openAll">Open all</button></p>
+  <details>
+    <summary>Try it: add your own keys, and see the size of each node</summary>
+    <p>An adaptive radix tree (ART) reads a key one byte at a time. The keys are in order, so it can also
+      answer range predicates. A node has one of four layouts, for up to 4, 16, 48 or 256 children. Add
+      keys to see which prefixes they share.</p>
+    <div class="card">
+      <div class="row"><input type="text" id="artKey" placeholder="type a word" aria-label="Key to add" maxlength="10" style="width:200px;margin:0"><button id="artAdd">Add
+        key</button><button id="artReset">Reset</button></div>
+      <pre id="art"></pre>
+      <p class="mute">The children are in byte order, and range scans need this order. <code>$</code>
+        marks a complete key.</p>
+    </div>
+    <p>The real tree has fewer nodes. If a part of a path has no branches, one node holds all its
+      bytes.</p>
+    <p class="mute">Source: <code>findOrCreateLeaf</code> and <code>collectRange</code> in
+      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/index/art_index.cpp">art_index.cpp</a>.</p>
+  </details>
+  <details>
+    <summary>How to use ART for the primary key or for another property</summary>
+    <p>By default, a table gets a hash index on its primary key, and it cannot have a second primary key
+      index. To use ART for the primary key, change this setting <b>before</b> you create the table:</p>
+    <pre>CALL enable_default_hash_index=false;
 CREATE NODE TABLE Person(ID INT64, PRIMARY KEY(ID));
 CREATE ART INDEX person_pk FOR (p:Person) ON (p.ID);</pre>
-  <p>ART can also index a property that is not the primary key. A hash index cannot. Details:
-    <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/docs/art_index.md">ART index</a> (its section on storage is not current).</p>
-  <h3>ART on disk</h3>
-  <p>The engine writes the whole tree to a continuous range of pages. The metadata records the start
-    page, the page count and the size in bytes.</p>
-  <div class="card">
-    <div class="tree"><b>node</b>: shared prefix, then the row numbers of keys that end here
-      <div class="tree">number of children. For each child: its byte, the size of its subtree, and the
-        subtree (with the same layout)</div></div>
-    <p>A search uses this size to skip the subtrees that it does not need. It reads directly from the pages.</p>
-    <p class="mute">Source:
-      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/index/art_index_disk.cpp">art_index_disk.cpp</a>.</p>
-  </div>
+    <p>ART can also index a property that is not the primary key. A hash index cannot. Details:
+      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/docs/art_index.md">ART index</a> (its section on storage is not current).</p>
+  </details>
+  <details>
+    <summary>The ART index on disk</summary>
+    <p>The engine writes the whole tree to a continuous range of pages. The metadata records the start
+      page, the page count and the size in bytes.</p>
+    <div class="card">
+      <div class="tree"><b>node</b>: shared prefix, then the row numbers of keys that end here
+        <div class="tree">number of children. For each child: its byte, the size of its subtree, and the
+          subtree (with the same layout)</div></div>
+      <p>A search uses this size to skip the subtrees that it does not need. It reads directly from the pages.</p>
+      <p class="mute">Source:
+        <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/index/art_index_disk.cpp">art_index_disk.cpp</a>.</p>
+    </div>
+  </details>
 </main>
 <script src="../assets/databases.js"></script>
 <script src="../assets/site.js"></script>
+<script src="../assets/lesson.js"></script>
 <script src="indexes-art.js"></script>
 </body>
 </html>

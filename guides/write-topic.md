@@ -42,8 +42,8 @@ first on a file that you do not know. Use `show <file> 80-160` when both are not
 
 ## 3. Write
 
-- Keep the standard file name. The `<h1>` is the title in `<title>`; the page starts with
-  the first `<h2>` after it.
+- Give the page the form of a lesson, as `lessons.md` says: a question as the title, one figure, then all
+  other facts in closed boxes. Keep the standard file name.
 - Show it before telling it: a diagram or table first, then at most a short paragraph.
 - Draw what has a shape: file and page layouts, trees, before and after. Label every part and
   explain its notation next to it. Use one running example across the database's pages.
@@ -57,7 +57,7 @@ first on a file that you do not know. Use `show <file> 80-160` when both are not
 - Link claims to the source. Write `href="src:path/in/the/repository"`: `tools/links.py` puts in the
   address at the recorded commit.
 
-**Size.** Keep a page and a script under about 10,000 characters and HTML lines near 100. Move a
+**Size.** Keep a page and a script under about 12,000 characters and HTML lines near 100. Move a
 script over 50 lines to `<page>.js`. Split a page with two subjects into parts named after the
 topic, such as `indexes-hash.html`, and list them under `parts` in the database's entry; the first
 part keeps the topic's own file name.
@@ -66,9 +66,10 @@ part keeps the topic's own file name.
 topic it belongs to. Add a topic with `extra` (`[file, title, group, what it answers]`) only when
 none fits.
 
-**One design.** Every page uses `assets/style.css` and nothing else. `assets/site.js` adds the menus, the
-question of the topic below the title, the links to its parts and the link to the next page. To change the
-look, change these files, not one page.
+**One design.** Every page uses `assets/style.css` and nothing else. `assets/theme.js` in `<head>` sets the
+theme that the reader chose, before the page is drawn. `assets/site.js` adds the menus, the search, the links
+to the parts of the topic and the link to the next page. To change the look, change these files, not one page.
+Each color has a value for the light and for the dark theme, `light-dark(a, b)`: never write a color in a page.
 
 **Building blocks.** Boxes: `card` (a tinted panel; a card that
 starts with a table is drawn without one), `two` (side by side), `cells` / `cell`, `tree`, `file` (with
@@ -81,7 +82,8 @@ values `class="compact"` to stop that. Example data goes in `<id>/data.js`.
 
 ## 4. Record and check
 
-1. Write a draft in a temporary folder: the content of `<main>`, then a line `@@script` and the
+1. In the page, put the question into `<title>` and `<h1>`, and complete the line below it. Then write a
+   draft in a temporary folder: the content of `<main>`, then a line `@@script` and the
    script, if there is one. Run `python tools/page.py put <id> <topic.html> <draft>`. It builds the
    page, fills in the links, lists the linked files in `SOURCES.md`, runs every check and prints only
    what is wrong. Correct that with `tools/edit.py` and run `python tools/page.py check <id> <topic.html>`.

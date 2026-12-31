@@ -1,3 +1,54 @@
+/* one expression for four rows. Each line: its name, the step that fills it, the values */
+const lines = [
+  ['<b>p.age</b>, the input', 0, ['25', '41', 'NULL', '33']],
+  ['<b>p.age * 2</b>', 1, ['50', '82', 'NULL', '66']],
+  ['<b>p.age * 2 &gt; 60</b>', 3, ['false', 'true', 'NULL', 'true']]
+];
+const fig = steps($('figure'), {
+  names: ['Next: the first operation', 'Show me', 'Next: the second operation', 'Next: use it in a filter'],
+  guess: {
+    at: 1,
+    answers: [
+      ['0', '<b>No.</b> NULL is not the number 0. It means that no value is known.'],
+      ['NULL', '<b>✓ Yes.</b> An unknown number times 2 is also unknown.'],
+      ['The query stops with an error', '<b>No.</b> NULL is a permitted input. The engine computes the other rows as usual.']
+    ],
+    shown: 'The result is NULL, because an unknown number times 2 is also unknown.'
+  },
+  draw: i => {
+    lines.forEach(([, from, list], n) => {
+      rows[n].innerHTML = '';
+      list.forEach((value, r) => {
+        // the figure asks for this value in step 1 and shows it in step 2
+        const at = n === 1 && r === 2 ? 2 : from, known = i >= at;
+        const passed = i === 4 && n === 2 && value === 'true';
+        el('div', {
+          className: 'cell' + (known ? '' : ' free') + (i && i === at ? ' changed' : '') + (passed ? ' on' : ''),
+          innerHTML: `<b>${known ? value : i === 1 && n === 1 ? '?' : '&nbsp;'}</b><small>row ${r}</small>`
+        }, rows[n]);
+      });
+    });
+    note.innerHTML = i === 4 ? '<b>Result of the filter:</b> positions 1 and 3' : '&nbsp;';
+  }
+});
+const rows = lines.map(([name]) => {
+  el('p', {className: 'label', innerHTML: name}, fig.picture);
+  return el('div', {className: 'cells fourths'}, fig.picture);
+});
+const note = el('p', {className: 'label'}, fig.picture);
+fig.show(0);
+
+ask($('check1'), [
+  ['One time', 'One vector has up to 2,048 rows, so one start is not sufficient for 10,000 rows.'],
+  ['At least five times', 'One vector has up to 2,048 rows, and 10,000 rows need at least five vectors.', true],
+  ['10,000 times', 'One start computes a full vector. It does not compute one row alone.']
+]);
+ask($('check2'), [
+  ['Yes', 'The engine does not know that the age is more than 60. The result is NULL, and a filter keeps only true.'],
+  ['No', 'The result of the comparison is NULL. A filter keeps only the rows with true.', true],
+  ['The query fails', 'NULL is a permitted input. The result of the comparison is NULL.']
+]);
+
 /* AND / OR with NULL */
 const nullState = { op: 0, lhs: 0, rhs: 0 };
 const values = [true, false, null];
@@ -10,7 +61,7 @@ function showNull() {
     ? 'The left side is sufficient, so the engine does not compute the right side for this row.'
     : r === decides ? 'The right side is sufficient.'
     : result === null ? 'The unknown value can change the answer, so the answer is unknown.'
-    : 'Both sides have a value.') + (result === true ? ' A filter keeps the row.' : 'A filter removes the row.');
+    : 'Both sides have a value.') + (result === true ? ' A filter keeps the row.' : ' A filter removes the row.');
 }
 choices($('op'), ['AND', 'OR'], i => { nullState.op = i; showNull(); });
 choices($('lhs'), values.map(show), i => { nullState.lhs = i; showNull(); });

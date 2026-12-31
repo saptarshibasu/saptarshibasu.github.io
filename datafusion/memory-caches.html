@@ -3,37 +3,78 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>File caches - Apache DataFusion internals</title>
-<meta name="description" content="What DataFusion remembers about files between queries, and when this can be old.">
+<title>What does the engine remember between queries? - Apache DataFusion internals</title>
+<meta name="description" content="What DataFusion stores about files between two queries, and why a query can miss a new file.">
 <link rel="icon" href="../assets/icon.svg">
 <link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/theme.js"></script>
 </head>
 <body>
 <noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All
   databases</a></p></noscript>
 <nav aria-label="Topics"><div id="tabs"></div></nav>
 <header>
-  <h1>File caches</h1>
+  <h1>What does the engine remember between queries?</h1>
+  <p class="meta"><span>About 3 minutes</span> <span>You need: <a href="data-sources.html">How does DataFusion read a file?</a></span>
+    <a href="#details">Go to the details</a></p>
 </header>
 <main>
   <p>DataFusion does not cache table data. It caches what it knows about files, so the next query does
-    not read the same information again.</p>
-  <div class="card"><table class="compact">
-    <tr><th>Cache</th><th>Limit</th><th>When an entry becomes old</th></tr>
-    <tr><td>File metadata, such as Parquet footers</td><td>50 MB</td><td>the size or time of the file
-      changes</td></tr>
-    <tr><td>File statistics</td><td>20 MB</td><td>the size or time of the file changes</td></tr>
-    <tr><td>Lists of files in folders</td><td>1 MB</td><td>the engine does not notice a change</td></tr>
-  </table>
-    <p class="mute">A full cache removes the entry with the oldest last use. If another program adds a
-      file to a folder, a query can miss that file. <code>INSERT</code> into the table and <code>DROP
-      TABLE</code> remove the stored list. The setting <code>list_files_cache_ttl</code> gives the list
-      a maximum age. By default there is no maximum.</p>
+    not read the same information again. If another program adds a file, a query can miss it.</p>
+
+  <section class="figure" id="figure" aria-label="Interactive figure: a folder and what the engine stored about it">
+    <ol class="steps">
+      <li><b>A table is a folder with two files, and one query was here.</b> The engine stored a list of the
+        files. It also stored the <b>footer</b> of each file: the last part, which says where the columns
+        are.</li>
+      <li><b>The same query runs again.</b> The engine uses the stored list and the stored footers. It reads the
+        rows from the files again.</li>
+      <li><b>Another program adds the file <code>c.parquet</code> to the folder.</b> The same query runs again.
+        Does it read the new file?</li>
+      <li><b>The query misses the new file.</b> The engine uses its stored list and does not notice the
+        change.</li>
+      <li><b>You insert a row into the table.</b> This adds the file <code>d.parquet</code> and removes the
+        stored list. The next query lists the folder again and finds all files.</li>
+    </ol>
+  </section>
+
+  <h2>Why does it work this way?</h2>
+  <p><b>A list of files can be slow to get.</b> A folder can be on a remote store, and each list is then a
+    request to that store.</p>
+  <p><b>You can choose the balance.</b> The setting <code>list_files_cache_ttl</code> gives the list a maximum
+    age. By default there is no maximum.</p>
+
+  <h2>Check yourself</h2>
+  <div class="check" id="check1"><p>You run the same query two times. Does the second one read rows from the
+    files?</p></div>
+  <div class="check" id="check2"><p>Other programs add files to your folder every hour. How do your queries
+    find them?</p></div>
+
+  <h2 id="details">In depth</h2>
+  <p>All other facts, with links to the source code. <button id="openAll">Open all</button></p>
+  <details>
+    <summary>The three caches and their limits</summary>
+    <table class="compact">
+      <tr><th>Cache</th><th>Limit</th><th>When an entry becomes old</th></tr>
+      <tr><td>File metadata, such as Parquet footers</td><td>50 MB</td><td>the size or time of the file
+        changes</td></tr>
+      <tr><td>File statistics</td><td>20 MB</td><td>the size or time of the file changes</td></tr>
+      <tr><td>Lists of files in folders</td><td>1 MB</td><td>the engine does not notice a change</td></tr>
+    </table>
+    <p>A full cache removes the entry with the oldest last use. <code>INSERT</code> into the table and
+      <code>DROP TABLE</code> remove the stored list.</p>
+    <p>For a table that is a folder, the size and the time of each file come from the stored list. Thus, if
+      another program replaces a file, the engine also uses the old footer until it lists the folder again.</p>
     <p class="mute">In <code>datafusion-cli</code>, <code>SELECT * FROM
       metadata_cache()</code> shows the first cache. Source:
-      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/execution/src/cache/cache_manager.rs">cache_manager.rs</a>.</p></div>
+      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/execution/src/cache/cache_manager.rs">cache_manager.rs</a>,
+      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/datasource/src/url.rs">url.rs</a>,
+      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/catalog-listing/src/table.rs">catalog-listing/table.rs</a>.</p>
+  </details>
 </main>
 <script src="../assets/databases.js"></script>
 <script src="../assets/site.js"></script>
+<script src="../assets/lesson.js"></script>
+<script src="memory-caches.js"></script>
 </body>
 </html>

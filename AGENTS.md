@@ -22,7 +22,7 @@ you reach that step. Do not read all the guides or a whole database folder up fr
 | A database already there, no topic named | Write its `planned` topics, starting with the first in the order of `TOPICS`, but Core ideas last. If none is `planned`, write nothing: say the database is complete and offer a review or a version update |
 | A database and a topic, or a question to add to a page | `guides/write-topic.md` for that topic |
 | "Update X", or "what is new in X?" | `guides/update-version.md`: update from the commits added since the recorded one. For the question, only its first step |
-| A page for new readers, or "convert a page to a lesson" | `guides/lessons.md`, then `guides/write-topic.md` |
+| "Convert a page to a lesson" | `guides/lessons.md`, then `guides/write-topic.md` |
 | "Review" | `guides/review-and-test.md`. Report findings; change files only if asked |
 
 A database's entry in `assets/databases.js` is the state of the work: `planned` topics are not
@@ -44,6 +44,7 @@ folder, building it there with the project's own build tool, and running it on t
 | Path | What it is |
 |---|---|
 | `assets/databases.js` | Groups, topics in order, and one entry per database |
+| `assets/contents.js`, `assets/words.js` | Titles, sections and words of every page, for the search and the front page. Written by `tools/contents.py`: never change them by hand |
 | `<id>/` | One database's pages. A page's long script is the `.js` file of the same name |
 | `<id>/SOURCES.md` | Which source files each page came from, and where to start for unwritten ones |
 | `_template/` | An empty page for each topic |
@@ -62,6 +63,7 @@ The scripts in `tools/`. Each prints its full usage when started with `-h`: do n
 | `new_db.py`, `scout.py` | set up a new database; list the source files likely to answer each topic |
 | `new_topic.py` | start a topic: prints what to answer and where to look |
 | `source.py` | search and read the source: `find`, `def`, `doc`, `show`, `files`, several in one call |
+| `contents.py` | write the files of the search again after the text of a page changed. `page.py` also does it |
 | `run.py` | run saved examples on the real database, and compare with the saved results |
 | `page.py` | put a written page in place and run every check on it |
 | `claims.py` | list the sentences to doubt in a review, and what a rewrite lost |
@@ -88,10 +90,11 @@ The scripts in `tools/`. Each prints its full usage when started with `-h`: do n
 - **If your tool blocks a command**, such as a download, a commit or a push, ask for its permission and run the
   same command again. Do not look for a way around it. `guides/assistants.md` lists what the scripts need.
 - **Name no database in the guides, scripts, templates, hooks or skills.** They serve every database.
+- **Every page is a lesson**, or for a page to search in, the short form of one: `guides/lessons.md`.
 - **Simple English.** All text on the pages follows `guides/writing.md`. Read it before you write or
   change a sentence, then run `tools/prose.py`.
 - **One subject per page.** Each explanation lives on one page and others link to it. Keep a page or
-  script under about 10,000 characters.
+  script under about 12,000 characters.
 - **The code is the authority**, at the commit recorded in `assets/databases.js`. Never guess.
 - **The Overview names the commit.** `assets/site.js` shows the commit in `source` and its `date` there,
   and the `version` in each footer. They come from the entry. Do not write them on a page by hand.
