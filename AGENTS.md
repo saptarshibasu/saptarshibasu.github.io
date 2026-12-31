@@ -1,8 +1,9 @@
 # Instructions for AI assistants
 
 A static site explaining how databases work inside, with interactive diagrams, written from each
-database's source code. Plain HTML, CSS and JavaScript: no build step, no third-party libraries,
-fonts or images. It must work on GitHub Pages and opened from disk.
+database's source code. Plain HTML, CSS and JavaScript: no build step, no third-party libraries
+or images. The one font family is in `assets/fonts/` with its licence: load nothing from another server. It must work on
+GitHub Pages and opened from disk.
 
 **First run `python tools/status.py`**, unless its output is already in this conversation. It shows unfinished
 work and the next step. Where `python` does not exist, use `python3` in every command.

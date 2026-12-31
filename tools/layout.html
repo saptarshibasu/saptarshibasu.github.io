@@ -6,7 +6,7 @@
 <title>Layout test</title>
 </head>
 <body>
-<p>Opens every page at four widths, with a normal and a wide font, and in both themes, uses every control and clicks every menu link. Run it with
+<p>Opens every page at four widths, with a normal and a wide font, and in every color theme, uses every control and clicks every menu link. Run it with
   <code>python tools/layout.py [database id] [page.html ...]</code>, or open this page from a local
   server as <code>tools/layout.html?db=&lt;id&gt;</code>.</p>
 <pre id="out">running</pre>
@@ -69,7 +69,7 @@ function checkContrast(name, {w, d}, theme) {
     if (ratio < 4.5) note(`${name}: contrast ${ratio.toFixed(1)} in the ${theme} theme, "${e.textContent.trim().slice(0, 30)}"`);
   }
 }
-// Chooses a theme as the button in the bar does, whatever the browser prefers.
+// Chooses a theme as the list in the bar does.
 function setTheme(d, theme) {
   d.documentElement.dataset.theme = theme;
 }
@@ -142,7 +142,7 @@ async function test(path, width, font) {
   empty.forEach(e => note(`${path}: #${e.id} is never filled`));
   // without this, a color is measured before its change is complete
   d.head.append(Object.assign(d.createElement('style'), {textContent: '* {transition: none !important}'}));
-  if (!font && width === WIDTHS[WIDTHS.length - 1]) for (const theme of ['light', 'dark']) {
+  if (!font && width === WIDTHS[WIDTHS.length - 1]) for (const theme of w.eval('Object.keys(THEMES)')) {
     setTheme(d, theme);
     checkContrast(path, page, theme);
   }

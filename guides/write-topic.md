@@ -67,9 +67,11 @@ topic it belongs to. Add a topic with `extra` (`[file, title, group, what it ans
 none fits.
 
 **One design.** Every page uses `assets/style.css` and nothing else. `assets/theme.js` in `<head>` sets the
-theme that the reader chose, before the page is drawn. `assets/site.js` adds the menus, the search, the links
+color theme, before the page is drawn. `assets/site.js` adds the menus, the search, the links
 to the parts of the topic and the link to the next page. To change the look, change these files, not one page.
-Each color has a value for the light and for the dark theme, `light-dark(a, b)`: never write a color in a page.
+Colors come from the theme, which changes from visit to visit: use the variables of the style, never write a color in a
+page, and never name one in the text. To add a theme, add its colors to `assets/style.css` and its name to
+`assets/theme.js`. `check.py` and `layout.py` then test it.
 
 **Building blocks.** Boxes: `card` (a tinted panel; a card that
 starts with a table is drawn without one), `two` (side by side), `cells` / `cell`, `tree`, `file` (with
