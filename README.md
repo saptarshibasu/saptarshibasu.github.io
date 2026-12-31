@@ -20,7 +20,8 @@ A long topic is split into parts that share one topic: see `parts` in `assets/da
 ## Add or change content
 
 Start with `guides/add-database.md` for a new database, or `guides/write-topic.md` for one topic.
-AI assistants start with `AGENTS.md`: naming a database is enough. `python tools/source.py <id>`
+AI assistants start with `AGENTS.md`: naming a database is enough. It works the same in Claude Code,
+OpenAI Codex and Google Antigravity: `guides/assistants.md` has the settings for each. `python tools/source.py <id>`
 fetches a database's source code into a temporary folder. `python tools/changes.py <id>`
 lists what changed since the commit its pages describe. Turn on the check before each commit once
 per clone: `git config core.hooksPath tools/hooks`.

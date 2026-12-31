@@ -4,6 +4,9 @@ A static site explaining how databases work inside, with interactive diagrams, w
 database's source code. Plain HTML, CSS and JavaScript: no build step, no third-party libraries,
 fonts or images. It must work on GitHub Pages and opened from disk.
 
+**First run `python tools/status.py`**, unless its output is already in this conversation. It shows unfinished
+work and the next step. Where `python` does not exist, use `python3` in every command.
+
 **Before you change a file, start a branch:** `python tools/branch.py start <name>`, then work only in
 the folder that it prints. Other sessions can be at work at the same time. `guides/branches.md` says
 how, and how to end with a pull request.
@@ -46,6 +49,7 @@ folder, building it there with the project's own build tool, and running it on t
 | `_template/` | An empty page for each topic |
 | `guides/topics.md` | What each topic must answer. Read only the section for your topic |
 | `guides/writing.md` | How to write every sentence that a reader sees |
+| `guides/assistants.md` | What each coding assistant reads, and what to do when it blocks a command |
 | `guides/branches.md` | How to work beside other sessions, and how to open a pull request |
 | `<id>/examples/` | Statements behind the pages and their results on the real database |
 
@@ -81,6 +85,8 @@ The scripts in `tools/`. Each prints its full usage when started with `-h`: do n
 - **Write once.** Finish the research for a page, then write the whole page in one draft.
 - **Keep the state in files.** After a long conversation is shortened, run `python tools/status.py`
   and read only the guide for the next step. Facts not yet on a page are in `SOURCES.md`.
+- **If your tool blocks a command**, such as a download, a commit or a push, ask for its permission and run the
+  same command again. Do not look for a way around it. `guides/assistants.md` lists what the scripts need.
 - **Name no database in the guides, scripts, templates, hooks or skills.** They serve every database.
 - **Simple English.** All text on the pages follows `guides/writing.md`. Read it before you write or
   change a sentence, then run `tools/prose.py`.
@@ -100,6 +106,7 @@ The scripts in `tools/`. Each prints its full usage when started with `-h`: do n
   the setup, then one per topic. When the work is done, push the branch and open a pull request, as
   in `guides/branches.md`. Never push to the main branch and never merge: the owner does. If the
   owner says "don't push", commit only. The commit author is the owner, from their git settings, and
-  the message ends with a `Co-Authored-By:` line for the coding assistant used.
+  the message ends with a `Co-Authored-By:` line for the coding assistant used, with the
+  address that its maker gives for this. If you know none, write `Assisted-By: <assistant>`: do not invent one.
   First run `git var GIT_AUTHOR_IDENT`: the email must end in `@users.noreply.github.com`. If it
   does not, set it for this repository only, with `git config --local user.email`.

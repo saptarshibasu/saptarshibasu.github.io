@@ -112,9 +112,16 @@ def start(name):
     if ROOT.resolve() != main_folder().resolve() and here and here != main:
         return print(f'This session has its own folder already, on the branch {here}. Work here.')
     fetch()
+    base = f'origin/{main}'
     if git('rev-parse', '--verify', '-q', f'refs/heads/{name}', need=False):
         sys.exit(f'The branch {name} exists: python tools/branch.py list')
-    base = f'origin/{main}'
+    if ROOT.resolve() != main_folder().resolve() and not here:
+        # some assistants give a session its own folder, but no branch
+        own = git('status', '--short') or git('rev-list', '--count', f'{base}..HEAD') != '0'
+        git('switch', '-q', '--no-track', '-c', name, *([] if own else [base]))
+        print(f'Branch {name}, in the folder that this session already has:\n{ROOT.as_posix()}\nChange files only there.'
+              + (' It keeps the changes that were here.' if own else ''))
+        return show(overlap=False, but=name)
     ahead = int(git('rev-list', '--count', f'{base}..{main}', need=False) or 0)
     if ahead:
         print(f'{main} here has {ahead} commits that are not on GitHub. The new branch, and its pull request, include them.')
@@ -191,6 +198,9 @@ def clean():
             continue
         if branch == here or open_files:
             print(f'{branch} is merged, but ' + ('this session uses it.' if branch == here else 'has uncommitted files. Kept.'))
+            continue
+        if branch in folders and main_folder().resolve() / '.claude/worktrees' not in folders[branch].resolve().parents:
+            print(f'{branch} is merged, but another program made its folder. Remove it there: {folders[branch]}')
             continue
         if branch in folders:
             done = subprocess.run(['git', '-C', str(ROOT), 'worktree', 'remove', str(folders[branch])], capture_output=True)

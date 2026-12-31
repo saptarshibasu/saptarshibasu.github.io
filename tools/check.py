@@ -211,6 +211,14 @@ if only and only not in entries:
 for db, entry in entries.items():
     if only in (None, db):
         check_database(entry, topics)
+if (ROOT / 'AGENTS.md').stat().st_size > 20000:
+    errors.append('AGENTS.md: over 20,000 bytes, and some assistants ignore the rest. Move a part to a guide')
+# each assistant looks for skills in its own folder: guides/assistants.md
+skills = [{p.relative_to(ROOT / d).as_posix(): read(p) for p in (ROOT / d).rglob('*') if p.is_file()}
+          for d in ('.claude/skills', '.agents/skills')]
+for f in sorted({*skills[0], *skills[1]}):
+    if skills[0].get(f) != skills[1].get(f):
+        errors.append(f'{f}: not the same in .claude/skills and .agents/skills')
 guide = read(ROOT / 'guides/topics.md')
 for f in topics:
     if not (ROOT / '_template' / f).exists():

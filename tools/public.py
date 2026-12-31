@@ -14,7 +14,7 @@ if {'-h', '--help'} & set(sys.argv[1:]) and __name__ == '__main__':
 sys.dont_write_bytecode = True
 from source import ROOT, entries  # noqa: E402
 
-GENERIC = re.compile(r'^(guides/|\.github/|tools/|_template/|\.claude/|AGENTS\.md|CLAUDE\.md)')
+GENERIC = re.compile(r'^(guides/|\.github/|tools/|_template/|\.claude/|\.agents/|AGENTS\.md|CLAUDE\.md)')
 
 
 def problems():
