@@ -38,8 +38,9 @@
     started earlier can still use it.</p>
   <p>This method has the name <b>MVCC</b>: multi-version concurrency control. A transaction also sees its
     own changes.</p>
-  <p>Two writers can still have a conflict. If two transactions delete or update the same row, the second gets
-    a <b>write-write conflict</b>.</p>
+  <p>Two writers can still have a conflict. If two transactions update the same row at the same time, the second
+    gets a <b>write-write conflict</b>. The same is true if both delete it. The second also
+    gets the conflict if the first has already committed, but only after the second one started.</p>
 
   <h2 id="commit">How does a change become visible?</h2>
   <p>A change is private at first. Follow it to the data file.</p>

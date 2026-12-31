@@ -30,8 +30,8 @@
         checks the types.</li>
       <li><b>Plan.</b> The planner builds a <b>logical plan</b>: what to do, and in which order. Read it from
         the bottom to the top.</li>
-      <li><b>Optimize.</b> The optimizer uses fixed rules to make the plan cheaper. This plan is small, so its
-        order does not change.</li>
+      <li><b>Optimize.</b> The optimizer uses fixed rules to make the plan cheaper. The plan of our
+        query stays the same. Here is a query that it does change: one operation replaces six.</li>
       <li><b>Map.</b> Each operation gets one or more <b>physical operators</b>: the code that does the
         work.</li>
       <li><b>Execute.</b> The operators run and produce the rows.</li>
@@ -61,8 +61,8 @@
   <h2>Check yourself</h2>
   <div class="check" id="check1"><p>You write <code>Persn</code>, not <code>Person</code>. Which step
     finds the error?</p></div>
-  <div class="check" id="check2"><p>A program runs the same prepared statement again. Which step can the
-    engine skip?</p></div>
+  <div class="check" id="check2"><p>A program runs a prepared statement for the second time. The tables
+    still have the same columns. Which steps run?</p></div>
 
   <h2 id="details">Details</h2>
   <p>You do not need these to understand the idea. <button id="openAll">Open all</button></p>
@@ -107,7 +107,12 @@
   </details>
   <details>
     <summary>Prepared statements, and how to see a real plan</summary>
-    <p>A prepared statement can use its stored physical plan again and skip the mapper.</p>
+    <p>The engine does the steps from Parse to Optimize once, when the program prepares the statement. The first
+      run makes the physical plan. Later runs use it again and only execute it.</p>
+    <p>The engine binds and plans the statement again if a table changed or if a parameter has a different
+      type. It also does this each time if the plan contains the value of a parameter, for example in
+      <code>LIMIT</code>. The setting <code>enable_cached_prepared_statement</code> controls which statements use a
+      physical plan again.</p>
     <p>Write <code>EXPLAIN</code> before a query to see its physical plan. Set
       <code>LBUG_DUMP_LOGICAL</code> to print the logical plans.</p>
   </details>

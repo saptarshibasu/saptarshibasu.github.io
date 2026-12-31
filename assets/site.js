@@ -77,6 +77,10 @@ function drawMap(pages, box, groups = $('mapTopics') || box) {
     location.href = `../${other.id}/${page}`;
   };
 
+  // the lessons for a new reader. The lesson pages have a menu for them
+  const isLesson = document.documentElement.classList.contains('lesson');
+  if (db.start && !isLesson) el('a', {href: db.start[0][0], className: 'startHere', textContent: `Start here: ${db.start.length} short lessons`}, bar);
+
   if ($('map')) drawMap(db.pages, $('map'));
 
   // the exact commit is on the Overview only: every source link on the other pages leads to it
@@ -98,7 +102,7 @@ function drawMap(pages, box, groups = $('mapTopics') || box) {
   el('a', {href: 'NOTICE.txt', textContent: `${db.name} licence notice`}, about);
 
   // a page in the lesson design has menus, not tabs: lesson.js builds them
-  if (document.documentElement.classList.contains('lesson')) return;
+  if (isLesson) return;
 
   // On narrow screens the tab rows scroll sideways: keep the current choice in view and fade an edge
   // that hides more. Styles are in style.css.

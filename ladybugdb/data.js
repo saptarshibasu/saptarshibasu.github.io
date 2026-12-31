@@ -31,6 +31,7 @@ function drawPeople(svgEl, sel, pick, numbered, edges = follows) {
 
 // The same graph for a lesson: real buttons over a drawing of the arrows. Returns the function that draws it.
 // edges: [from, to] pairs. waiting: one more pair that is asked for, but not stored yet.
+// asks: the page asks about this person, so the arrows give no answer and the choice stays.
 function personGraph(box, pick) {
   const spots = [[50, 34], [230, 34], [230, 150], [50, 150]];
   const graph = el('div', {className: 'graph', innerHTML: '<svg viewBox="0 0 280 184" aria-hidden="true"></svg>'}, box);
@@ -54,11 +55,11 @@ function personGraph(box, pick) {
     return `<path class="${cls}" d="M${edge(x1, y1)}Q${cx} ${cy} ${edge(x2, y2)}" marker-end="url(#tip${cls === 'on' ? 'On' : ''})"/>`;
   };
   const tip = id => `<marker id="${id}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z"/></marker>`;
-  return (who, edges = follows, waiting) => {
+  return (who, edges = follows, waiting, asks) => {
     graph.firstChild.innerHTML = `<defs>${tip('tip')}${tip('tipOn')}</defs>`
-      + edges.filter(e => e[0] !== who).map(e => arrow(e, '')).join('')
-      + edges.filter(e => e[0] === who).map(e => arrow(e, 'on')).join('')
+      + edges.filter(e => asks || e[0] !== who).map(e => arrow(e, '')).join('')
+      + edges.filter(e => !asks && e[0] === who).map(e => arrow(e, 'on')).join('')
       + (waiting ? arrow(waiting, 'wait') : '');
-    nodes.forEach((b, p) => b.setAttribute('aria-pressed', p === who));
+    nodes.forEach((b, p) => { b.setAttribute('aria-pressed', p === who); b.disabled = !!asks; });
   };
 }

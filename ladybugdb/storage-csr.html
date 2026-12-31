@@ -24,7 +24,6 @@
   <section class="figure" id="figure" aria-label="Interactive figure: the neighbor lists of four people">
     <noscript><pre>region 0: Alice [Bob, Carol, Dan]  Bob [Carol]  (free)
 region 1: Carol [Alice, Dan]  Dan [Alice]  (free)</pre></noscript>
-    <!-- each item is one step. figure.js shows one at a time -->
     <ol class="steps">
       <li>Choose a person to see their list. The row has <b>regions</b>, and each region ends with a
         <b>free slot</b>.</li>
@@ -64,8 +63,6 @@ region 1: Carol [Alice, Dan]  Dan [Alice]  (free)</pre></noscript>
 
   <h2 id="details">Details</h2>
   <p>You do not need these to understand the idea. <button id="openAll">Open all</button></p>
-  <!-- details of the current page, with nothing left out -->
-
   <details>
     <summary>The real size of the row and its regions</summary>
     <p>One row holds the relationships of a <b>node group</b>: 131,072 nodes. A region is 1,024 nodes. In

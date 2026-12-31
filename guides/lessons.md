@@ -24,7 +24,10 @@ this guide says only what is different.
 - At most three new terms, and about 350 words before the details.
 - The first step makes sense before the reader clicks. Nothing moves until the reader asks for it.
 - In one step, ask the reader to guess before the figure shows the result (`guess` in `steps`). Choose a
-  question whose wrong answers are common mistakes.
+  question whose wrong answers are common mistakes. While the figure asks, it must not show the answer, also
+  not by a color, and no control may change what the question is about.
+- The figure and its text agree in every step and for every choice. Turn a control off until the step that
+  invites the reader to use it.
 - Never remove a fact to make a page short: move it to a box. Use `tools/claims.py --lost` before the
   commit.
 - Use each mark with one meaning, as the top of `assets/lesson.css` says. A cell with data has square

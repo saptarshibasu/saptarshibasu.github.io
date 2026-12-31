@@ -18,12 +18,13 @@
     LadybugDB?</a></span> <a href="#details">Go to the details</a></p>
 </header>
 <main>
-  <p>One <b>data file</b> holds the tables. A second file, the <b>log</b>, holds the newest changes. Other
-    files exist only at certain times.</p>
+  <p>One <b>data file</b> holds the tables. A second file, the <b>log</b>, holds the newest changes until
+    a later step copies them into the data file. Other files exist only at certain times.</p>
 
   <section class="figure" id="figure" aria-label="Interactive figure: from the files to the data of one person">
     <ol class="steps">
-      <li><b>The files.</b> This is a database with the name <code>social.lbdb</code>.</li>
+      <li><b>The files.</b> This is an open database with the name <code>social.lbdb</code>. After you close
+        it, usually only the data file is left.</li>
       <li><b>Inside the data file.</b> The file is a sequence of <b>pages</b> of 4 KB. Only page 0 has a fixed
         place. It says where the catalog and the metadata are.</li>
       <li><b>Inside a table.</b> The engine stores each property in its own <b>column</b>. Choose a person: their
@@ -57,7 +58,8 @@
       <tbody>
         <tr><td><code>social.lbdb</code></td><td>Tables, indexes and catalog.</td></tr>
         <tr><td><code>social.lbdb.wal</code></td><td>Write-ahead log (WAL): committed changes that no checkpoint
-          has copied into the data file. It does not contain the rows of COPY loads.</td></tr>
+          has copied into the data file. It does not contain the rows of COPY loads. A
+          checkpoint usually removes this file. By default, the database runs a checkpoint when it closes.</td></tr>
         <tr><td><code>social.lbdb.wal.checkpoint</code></td><td>Temporary. The old log, while a checkpoint
           runs.</td></tr>
         <tr><td><code>social.lbdb.shadow</code></td><td>Temporary. Pages that a checkpoint wrote again. The
@@ -126,6 +128,19 @@
     <div id="whoBwd"></div>
     <p>Regions here hold 2 nodes, not 1,024. Only a load into an empty group, outside a manual transaction,
       makes free slots (&ndash;).</p>
+  </details>
+  <details>
+    <summary>Source files for this page</summary>
+    <ul>
+      <li><a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/database_header.cpp">database_header.cpp</a>:
+        what page 0 holds</li>
+      <li><a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/storage_manager.cpp">storage_manager.cpp</a>:
+        how the engine opens and reads the data file</li>
+      <li><a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/checkpointer.cpp">checkpointer.cpp</a>:
+        when a checkpoint removes the log</li>
+      <li><a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/table/csr_node_group.cpp">csr_node_group.cpp</a>:
+        the relationship lists and their regions</li>
+    </ul>
   </details>
   <p class="related">Related: <a href="storage-pages.html">Pages and compression</a>,
     <a href="storage-metadata.html">Metadata and row versions</a>.</p>

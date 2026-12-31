@@ -13,7 +13,7 @@ const fig = steps($('figure'), {
     ],
     shown: 'No. The delete at 6 is before the start at 7. The older reader still sees Bob, and the new one does not.'
   },
-  draw: i => { step = i; [now, start] = moments[i]; slider.value = start; draw(); }
+  draw: i => { step = i; [now, start] = moments[i]; slider.value = start; slider.disabled = i < 3; draw(); }
 });
 const bars = el('div', {className: 'bars'}, fig.picture);
 const lines = versions.map(([name]) => {
@@ -63,6 +63,6 @@ ask($('check1'), [
 ]);
 ask($('check2'), [
   ['It waits for the first one', 'LadybugDB does not make it wait. The second transaction gets a write-write conflict.'],
-  ['A write-write conflict', 'Only one open transaction can change a row.', true],
+  ['A write-write conflict', 'The second transaction cannot see the first change, so it must not replace it. The first transaction keeps its change.', true],
   ['Both changes are kept', 'Then one change would be lost without a message. The second transaction gets a conflict instead.']
 ]);
