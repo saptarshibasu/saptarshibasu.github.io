@@ -2,7 +2,7 @@
 
 Repository: https://github.com/LadybugDB/ladybug, version 0.25.0, commit `6dacef83c43dff8629d173f2462b7735c863b729`.
 
-Source folder: `../ladybug`, next to this repository.
+Read it with `python tools/source.py ladybugdb`.
 
 Each section lists the files a page links to or that were read for it; it is not a complete record.
 Add a file when a claim comes from it. Paths are from the top of the source repository.

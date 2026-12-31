@@ -3,8 +3,8 @@
 Usage: python tools/new_db.py <id> <Name> <owner/repository> --summary "One sentence."
            [--tag <release tag>] [--omit topic.html,topic.html]
 
-The source belongs in ../<repository>. If it is there, it is used as it is and never changed. If
-it is missing, the first run only names the latest stable release; run again with --tag to clone it.
+The first run, without --tag, only names the latest stable releases. Run it again with --tag to
+fetch that release into the folder of tools/source.py and add the database.
 What is left to do by hand is printed at the end. Needs only Python and git.
 """
 import argparse
@@ -14,6 +14,7 @@ import sys
 
 sys.dont_write_bytecode = True
 from scout import ROOT, git, scout, topics  # noqa: E402
+from source import fetch  # noqa: E402
 
 PRERELEASE = re.compile(r'alpha|beta|rc|dev|pre|preview|nightly|snapshot|canary|test|(?<![a-z])m\d', re.I)
 
@@ -40,19 +41,6 @@ def number(tag):
     return tuple(int(n) for n in re.findall(r'\d+', tag))
 
 
-def published_commit(source, url):
-    """The commit to describe: HEAD if it is public, else the last public one before it."""
-    head = git(source, 'rev-parse', 'HEAD').strip()
-    if ask(source, 'branch', '-r', '--contains', head) or head in remote_tags(url).values():
-        return head
-    for ref in ('origin/HEAD', 'origin/main', 'origin/master'):
-        base = ask(source, 'merge-base', 'HEAD', ref)
-        if base:
-            print(f'HEAD {head[:10]} is not published. Using {base[:10]}, the last commit that is.')
-            return base
-    sys.exit(f'{source}: HEAD is not published, and no published commit was found before it.')
-
-
 def quote(text):
     return "'" + text.replace('\\', '\\\\').replace("'", "\\'") + "'"
 
@@ -71,7 +59,7 @@ registry, front = registry_file.read_text(encoding='utf-8'), front_file.read_tex
 known, folder = topics(), ROOT / a.id
 omit = [f for f in a.omit.split(',') if f]
 if not re.fullmatch(r'[a-z][a-z0-9]*', a.id):
-    sys.exit('The id must be lower-case letters and digits, for example duckdb.')
+    sys.exit('The id must be lower-case letters and digits, for example exampledb.')
 if not re.fullmatch(r'[\w.-]+/[\w.-]+', a.repo):
     sys.exit('Give the repository as owner/name on GitHub.')
 if folder.exists() or f"id: '{a.id}'" in registry:
@@ -81,26 +69,17 @@ if set(omit) - set(known):
 
 # 1. the source
 url = f'https://github.com/{a.repo}'
-source = ROOT.parent / a.repo.split('/')[1]
-if not source.exists():
-    tags = remote_tags(url)
-    if not a.tag:
-        stable = sorted((t for t in tags if number(t) and not PRERELEASE.search(t)), key=number)
-        print(f'{source} does not exist. Newest release tags that look stable, latest last:')
-        print('  ' + ', '.join(stable[-8:]) if stable else '  none found')
-        sys.exit('Check the right one on the project\'s release page, then run again with --tag <tag>.')
-    if a.tag not in tags:
-        sys.exit(f'{url} has no tag {a.tag}.')
-    subprocess.run(['git', '-c', 'advice.detachedHead=false', 'clone', '--depth', '1', '--branch',
-                    a.tag, url, str(source)], check=True)
-elif a.tag:
-    print(f'{source} is already there and is used as it is; --tag is ignored.')
-if a.repo.lower() not in re.sub(r'\.git$', '', ask(source, 'remote', 'get-url', 'origin')).lower():
-    sys.exit(f'{source} is not a clone of {a.repo}.')
-commit = published_commit(source, url)
-newest = sorted((t for t in remote_tags(url) if number(t) and not PRERELEASE.search(t)), key=number)
-version = (ask(source, 'describe', '--tags', '--exact-match', commit)
-           or ask(source, 'describe', '--tags', commit) or 'CHANGE-ME')
+tags = remote_tags(url)
+stable = sorted((t for t in tags if re.match(r'(v|[a-z]+[-_])?\d', t, re.I) and not PRERELEASE.search(t)),
+                key=number)
+if not a.tag:
+    print('Newest release tags that look stable, latest last:')
+    print('  ' + ', '.join(stable[-8:]) if stable else '  none found')
+    sys.exit("Check the right one on the project's release page, then run again with --tag <tag>.")
+if a.tag not in tags:
+    sys.exit(f'{url} has no tag {a.tag}.')
+commit, version = tags[a.tag], a.tag
+source = fetch(a.repo, commit)
 
 # 2. the registry and the front page
 planned = [f for f in known if f not in omit and f != 'index.html']
@@ -160,7 +139,7 @@ sources = f'''# {a.name} sources
 
 Repository: {url}, version {version.removeprefix('v')}, commit `{commit}`.
 
-Source folder: `../{source.name}`, next to this repository.
+Read it with `python tools/source.py {a.id}`.
 
 Each section lists the files a page links to or that were read for it; it is not a complete record.
 Add a file when a claim comes from it. Paths are from the top of the source repository.
@@ -186,9 +165,6 @@ front_file.write_text(front[:at.end()] + f'\n{at[1]}<li><a href="{a.id}/index.ht
                       + front[at.end():], encoding='utf-8', newline='\n')
 
 print(f'''
-Newest release tag that looks stable: {newest[-1] if newest else 'none'}. If the source is older or a
-development version, tell the owner which version is described.
-
 Added {a.name}, version {version}, commit {commit}.
 Licence files copied to {a.id}/NOTICE.txt: {", ".join(licences) or "NONE FOUND"}
 Topics with nothing found by name: {", ".join(f for f in planned if not found[f] and f != "core-ideas.html") or "none"}

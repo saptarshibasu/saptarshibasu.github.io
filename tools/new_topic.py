@@ -10,6 +10,7 @@ import sys
 
 sys.dont_write_bytecode = True
 from scout import ROOT, topics  # noqa: E402
+from source import entries  # noqa: E402
 
 if len(sys.argv) != 3:
     sys.exit(__doc__)
@@ -58,7 +59,8 @@ registry_file.write_text(registry.replace(entry, new_entry), encoding='utf-8', n
 sources_file.write_text(sources, encoding='utf-8', newline='\n')
 
 title, answer, _ = topics()[topic]
-example = ROOT / 'ladybugdb' / topic
+finished = [d for d, e in entries().items() if d != db and (ROOT / d / topic).exists()
+            and topic not in e['planned']]
 print(f'Created {db}/{topic}: {title}\n\nWhat it must answer:\n{answer}\n\nStart in the source at: {start}')
-if db != 'ladybugdb' and example.exists():
-    print(f'\nExample of depth and form: ladybugdb/{topic}')
+if finished:
+    print(f'\nExample of depth and form: {finished[0]}/{topic}')

@@ -1,10 +1,10 @@
 """Lists the source files most likely to answer each topic, so nobody has to explore for them.
 
 Usage: python tools/scout.py <repository folder> [topic.html ...]
-Example: python tools/scout.py ../duckdb storage.html recovery.html
+The folder is what python tools/source.py <id> prints.
 
-It scores file and folder names, and file sizes, against the "Look for" words in guides/topics.md, at the current
-commit (or --commit <hash>). It reads names, not code: treat the result as a place to start.
+It scores file and folder names, and file sizes, against the "Look for" words in guides/topics.md,
+at the current commit (or --commit <hash>). It reads names, not code: treat the result as a place to start.
 Needs only Python and git; changes nothing.
 """
 import re

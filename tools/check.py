@@ -1,14 +1,15 @@
 """Checks the site. Usage: python tools/check.py [database id]
 
-Source paths are checked in the clone next to this repository, named after the repository.
+Source paths are checked in the copy that tools/source.py keeps, which is fetched when missing.
 Exit code 1 if there are errors. Needs only Python and git; changes nothing.
 """
 import re
 import subprocess
 import sys
-from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+sys.dont_write_bytecode = True
+from source import ROOT, fetch  # noqa: E402
+
 errors, warnings = [], []
 
 
@@ -139,7 +140,7 @@ def check_database(entry, topics):
         names = {r.split('/')[-1]: n for n, (r, _) in enumerate(repos)}
         for prefix, path in re.findall(
                 r'`(?:([\w.-]+):)?([\w.@+-]+(?:/[\w.@+-]+)+/?|[\w-]+\.md)`', text):
-            if not path.startswith('.') and repos:  # ../name is the source folder itself
+            if repos:
                 if prefix and prefix not in names:
                     errors.append(f'{db}/SOURCES.md: no repository named {prefix}')
                 else:
@@ -148,11 +149,10 @@ def check_database(entry, topics):
     # does each path exist at the recorded commit?
     missing, plain_paths, checked = [], {}, 0
     for n, (r, c) in enumerate(repos):
-        clone = ROOT.parent / r.split('/')[-1]
-        git = ['git', '-C', str(clone)]
-        if not c or subprocess.run([*git, 'cat-file', '-e', f'{c}^{{commit}}'],
-                                   capture_output=True).returncode:
-            return warnings.append(f'{db}: source paths not checked, no {c[:10]} in {clone}')
+        try:
+            git = ['git', '-C', str(fetch(r, c))]
+        except subprocess.CalledProcessError:
+            return warnings.append(f'{db}: source paths not checked, cannot fetch {r} {c[:10]}')
         # paths written as text, on pages and in scripts, under a folder the source really has
         top = subprocess.run([*git, 'ls-tree', '-d', '--name-only', c],
                              capture_output=True).stdout.decode().split()
