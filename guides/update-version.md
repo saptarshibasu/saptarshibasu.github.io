@@ -1,7 +1,7 @@
 # Move a database to a newer version
 
-Every page shows the version and the commit it describes. They come from `version`, `source` and
-`date` in `assets/databases.js`, so one place changes them all. Update by the difference between that
+The Overview shows the commit the pages describe, and every footer shows the version. They come from
+`version`, `source` and `date` in `assets/databases.js`, so one place changes them all. Update by the difference between that
 commit and the new one. Do not write the pages again from the start.
 
 1. **See what is new:** `python tools/changes.py <id>`. It compares with the newest stable release, or
@@ -14,8 +14,8 @@ commit and the new one. Do not write the pages again from the start.
    and writes the affected pages there under "Still to check". `python tools/status.py` shows that
    list, so the work can stop and go on in another session.
 4. Run `python tools/check.py <id>`. For a file that moved or was deleted, find its new place and
-   correct the link. Commit. Do not push before the list is empty: until then a page names a commit
-   it was not checked against.
+   correct the link. Commit. Do not push before the list is empty: until then the pages claim a commit
+   they were not checked against.
 5. **For each page on the list:**
    - `python tools/changes.py <id> <page.html>` lists its changed files and commits. The subject of a
      commit often shows that it cannot matter, such as a test or a renamed variable.

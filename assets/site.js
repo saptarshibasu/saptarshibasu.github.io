@@ -140,21 +140,20 @@ function drawMap(pages, box) {
     a.append(page[1]);
   });
 
-  // the exact source the page describes: short under the title, in full at the end
-  const commit = db.source.split('/').pop();
-  const day = new Date(db.date + 'T00:00:00Z').toLocaleDateString('en-GB', {day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC'});
-  const basis = el('p', {className: 'basis', textContent: `Based on version ${db.version}, commit `}, document.querySelector('header h1').parentElement);
-  el('a', {href: `https://github.com/${db.repo}/commit/${commit}`, textContent: commit.slice(0, 10)}, basis);
-  basis.append(` of ${day}`);
+  // the exact commit is on the Overview only: every source link on the other pages leads to it
+  if (current === 'index.html') {
+    const basis = el('p', {className: 'basis', textContent: `Version ${db.version}, commit `}, document.querySelector('header h1').parentElement);
+    const commit = (repo, hash) => el('a', {href: `https://github.com/${repo}/commit/${hash}`, textContent: hash}, basis);
+    commit(db.repo, db.source.split('/').pop());
+    basis.append(` of ${new Date(db.date + 'T00:00:00Z').toLocaleDateString('en-GB', {day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC'})}`);
+    (db.also || []).forEach(([repo, hash]) => {
+      basis.append(`, ${repo} commit `);
+      commit(repo, hash);
+    });
+  }
 
-  const about = el('p', {textContent: `Diagrams are simplified; the linked source is the reference. ${db.name} pages describe version ${db.version}, commit `}, foot);
-  el('code', {textContent: commit}, about);
-  (db.also || []).forEach(([repo, at]) => {
-    about.append(`, with ${repo} at `);
-    el('code', {textContent: at}, about);
-  });
-  about.append('. ');
-  el('a', {href: db.source, textContent: 'Source at that commit'}, about);
+  const about = el('p', {textContent: `Diagrams are simplified. The linked source is the reference. The ${db.name} pages describe version ${db.version}. `}, foot);
+  el('a', {href: db.source, textContent: 'Source code of that version'}, about);
   about.append(' · ');
   el('a', {href: 'NOTICE.txt', textContent: `${db.name} licence notice`}, about);
 })();

@@ -11,7 +11,7 @@ The database: $ARGUMENTS
    If the owner asked for an update, or status says one is under way, follow `guides/update-version.md`
    instead of the steps below.
 2. If the database is not in `assets/databases.js`, follow `guides/add-database.md`.
-3. For each topic, in the order of `tools/status.py`: `guides/write-topic.md`, then the whole of
+3. For each topic, in the order of `tools/status.py`: `guides/write-topic.md` with `guides/writing.md`, then the whole of
    `guides/review-and-test.md`, then one commit. Do not ask between topics.
 4. When nothing is left, run both checks on the whole database and report: what was written, what
    was run on the real database, what was not verified, and mistakes corrected on the way.

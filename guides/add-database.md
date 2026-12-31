@@ -56,7 +56,7 @@ in the database's entry with full commits: `also: [['<owner>/<repository>', '<co
 ## 4. Finish the entry
 
 1. In `assets/databases.js`, check `name`, `summary` and `version`. The script fills in the commit, in
-   `source`, and its `date`. Every page shows all three, and later updates start from that commit.
+   `source`, and its `date`. The Overview shows all three, and later updates start from that commit.
 2. Move topics that do not apply from `planned` to `omit`. Decide by searching the source, not from
    memory: "nothing found by name" in `SOURCES.md` is a hint, not proof. A query engine without
    storage omits the storage topics; a single-machine database omits replication and distributed

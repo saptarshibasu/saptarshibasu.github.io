@@ -38,7 +38,7 @@ header,main,footer,.sitebar,nav #tabs{--side:max(24px,(100% - var(--page,800px))
 header{padding-top:24px;padding-bottom:24px;background:var(--panel);border-bottom:1px solid var(--line)}
 header:has(.subtabs){padding-bottom:0}
 header p{margin:8px 0 0;max-width:62ch;font-size:18px;color:var(--mute)}
-header .basis{font-size:14px}
+header .basis{font-size:14px;overflow-wrap:anywhere}
 main{padding-bottom:56px}
 footer{padding-top:16px;padding-bottom:40px;border-top:1px solid var(--line);color:var(--mute);font-size:14px}
 
@@ -134,7 +134,7 @@ main{overflow-wrap:break-word}
 .box.done{border-color:var(--ok);color:var(--ok)}
 .lane{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0}
 .lane .row{flex:1;min-width:0}
-.lane b{width:80px;flex:none}
+.lane b{width:104px;flex:none}
 .stages{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:12px 0}
 .modules{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}
 .modules button{text-align:left}

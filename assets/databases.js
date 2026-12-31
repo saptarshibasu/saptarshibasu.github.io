@@ -1,12 +1,12 @@
 // The groups of topics, in reading order: [name, what the group is about].
 const GROUPS = [
   ['Start', 'What this database is'],
-  ['Process and memory', 'What runs, who connects, and how memory is shared'],
-  ['Storage', 'How data is laid out on disk and found again'],
+  ['Process and memory', 'What runs, who connects, and how they share memory'],
+  ['Storage', 'How the database stores data on disk and finds it again'],
   ['Transactions', 'How changes stay correct with many users and after a crash'],
   ['Queries', 'How query text becomes rows'],
-  ['Extend', 'How outside data and new features plug in'],
-  ['Distribution', 'How data and work are split and copied'],
+  ['Extend', 'How it uses outside data and new features'],
+  ['Distribution', 'How it divides and copies data and work'],
   ['Code', 'Where things are, and how to change them']
 ];
 
@@ -14,26 +14,26 @@ const GROUPS = [
 // names, so readers can compare databases and the switcher can stay on the same topic.
 const TOPICS = [
   ['index.html', 'Overview', 'Start', 'Key facts, the data model and a map of the parts'],
-  ['core-ideas.html', 'Core ideas', 'Start', 'The few ideas that set it apart'],
+  ['core-ideas.html', 'Core ideas', 'Start', 'The ideas that make it different'],
   ['clients.html', 'Clients and sessions', 'Process and memory', 'How do applications connect and get results?'],
   ['processes.html', 'Processes and threads', 'Process and memory', 'What runs, and what works in the background?'],
-  ['memory.html', 'Memory and buffers', 'Process and memory', 'What is kept in memory, and what if it runs out?'],
+  ['memory.html', 'Memory and buffers', 'Process and memory', 'What is in memory, and what happens if it is full?'],
   ['storage.html', 'Files and pages', 'Storage', 'Which files exist, and what is inside them?'],
   ['catalog.html', 'Catalog and types', 'Storage', 'How does it know its tables, columns and types?'],
-  ['indexes.html', 'Indexes', 'Storage', 'How is a row found without scanning everything?'],
-  ['writes.html', 'Writes and maintenance', 'Storage', 'How does a change reach disk, and who cleans up?'],
+  ['indexes.html', 'Indexes', 'Storage', 'How does it find a row without a full scan?'],
+  ['writes.html', 'Writes and maintenance', 'Storage', 'How does a change reach the disk, and what removes old data?'],
   ['transactions.html', 'Transactions and concurrency', 'Transactions', 'Who sees which change, and when?'],
   ['recovery.html', 'Logging and recovery', 'Transactions', 'What survives a crash, and how?'],
   ['query-journey.html', 'Query journey', 'Queries', 'What are the steps of one query?'],
-  ['parsing.html', 'Parsing and binding', 'Queries', 'How is query text understood and checked?'],
-  ['query-planning.html', 'Planning and optimization', 'Queries', 'How is the cheapest plan chosen?'],
+  ['parsing.html', 'Parsing and binding', 'Queries', 'How does it read and check query text?'],
+  ['query-planning.html', 'Planning and optimization', 'Queries', 'How does it choose the cheapest plan?'],
   ['query-execution.html', 'Query execution', 'Queries', 'How do operators and threads produce rows?'],
-  ['functions.html', 'Expressions and functions', 'Queries', 'How are values computed?'],
+  ['functions.html', 'Expressions and functions', 'Queries', 'How does it compute values?'],
   ['data-sources.html', 'Data sources and formats', 'Extend', 'Which outside files and systems can it read?'],
-  ['extensions.html', 'Extensions', 'Extend', 'What can be added without changing the core?'],
-  ['partitioning.html', 'Partitioning', 'Distribution', 'How is data split, and how is the right part found?'],
-  ['replication.html', 'Replication and consistency', 'Distribution', 'How are copies kept, and what may a reader see?'],
-  ['distributed-queries.html', 'Distributed execution', 'Distribution', 'How do a query and a commit span machines?'],
+  ['extensions.html', 'Extensions', 'Extend', 'What can you add without a change to the core?'],
+  ['partitioning.html', 'Partitioning', 'Distribution', 'How does it divide data and find the right part?'],
+  ['replication.html', 'Replication and consistency', 'Distribution', 'How does it keep copies, and what can a reader see?'],
+  ['distributed-queries.html', 'Distributed execution', 'Distribution', 'How do a query and a commit use several machines?'],
   ['source-map.html', 'Source map', 'Code', 'Which directory does what?'],
   ['contribute.html', 'Contribute', 'Code', 'How to build, test and change it']
 ];
@@ -62,7 +62,7 @@ const DATABASES = [
     id: 'ladybugdb',
     name: 'LadybugDB',
     repo: 'LadybugDB/ladybug', // owner/name on GitHub
-    summary: 'Embedded property graph database queried with Cypher: query pipeline, storage, transactions, joins and indexes.',
+    summary: 'Embedded property graph database with the Cypher query language.',
     version: '0.25.0',
     source: 'https://github.com/LadybugDB/ladybug/tree/6dacef83c43dff8629d173f2462b7735c863b729',
     date: '2026-12-25', // of that commit
@@ -75,7 +75,7 @@ const DATABASES = [
         ['storage-metadata.html', 'Metadata and row versions']
       ],
       'indexes.html': [
-        ['indexes.html', 'Upkeep and use'],
+        ['indexes.html', 'Maintenance and use'],
         ['indexes-hash.html', 'Hash index'],
         ['indexes-art.html', 'ART index']
       ],
@@ -92,7 +92,7 @@ const DATABASES = [
     id: 'datafusion',
     name: 'Apache DataFusion',
     repo: 'apache/datafusion', // owner/name on GitHub
-    summary: 'Extensible SQL and DataFrame query engine written in Rust, using Apache Arrow as its in-memory format.',
+    summary: 'Extensible SQL and DataFrame query engine in Rust, with Apache Arrow as its memory format.',
     version: '56.1.0',
     source: 'https://github.com/apache/datafusion/tree/f473f56dcbd4247c8c1ce38c42f674e1d58a5496',
     date: '2026-12-24', // of that commit

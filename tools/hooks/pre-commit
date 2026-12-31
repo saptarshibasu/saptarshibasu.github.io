@@ -10,6 +10,11 @@ if ! out=$("$python" tools/check.py); then
   echo "$out"
   exit 1
 fi
+# the language of the pages: guides/writing.md
+if ! out=$("$python" tools/prose.py); then
+  echo "$out"
+  exit 1
+fi
 # open the pages that changed, or all of them when a shared file changed
 if ! git diff --cached --quiet -- assets/site.js assets/style.css; then
   "$python" tools/layout.py || exit 1

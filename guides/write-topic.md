@@ -41,7 +41,8 @@ and limits its output.
 - Draw what has a shape: file and page layouts, trees, before and after. Label every part and
   explain its notation next to it. Use one running example across the database's pages.
 - Interactive only when stepping or changing a value teaches something a picture cannot.
-- Short, plain sentences. One idea per paragraph. Define a term where it first appears.
+- Read `writing.md` first and follow it for every sentence, label and text in a script. Define a term
+  where it first appears.
 - Do not repeat a diagram in text, or another page: link to it. Put new facts in the existing
   diagram when they fit there.
 - Write in your own words and draw your own diagrams. Never copy documentation text, figures,

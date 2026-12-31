@@ -20,6 +20,9 @@ Do this for every topic before calling it finished, without being asked. Try to 
 9. **Failure.** Make a statement fail halfway and look at what is left: files, rows, locks. Do not
    trust a comment that says it cleans up.
 
+10. **Language.** Read each sentence against `writing.md`: one name for each thing, one meaning for each
+    word, no text that looks generated. Did a shorter sentence lose a condition?
+
 Fix what you find in your own new text.
 
 ## Test
@@ -28,13 +31,14 @@ Fix what you find in your own new text.
    that source paths exist at the recorded commit and are listed in `SOURCES.md`, that pages match
    the registry, the notice, and sizes. It cannot run scripts, so links that a script builds from
    pieces are not checked.
-2. Run `python tools/layout.py <id> <page.html> ...` and fix every problem. It opens the pages at four
+2. Run `python tools/prose.py <id>/<page.html>` and correct every finding.
+3. Run `python tools/layout.py <id> <page.html> ...` and fix every problem. It opens the pages at four
    widths, uses every control, and reports sideways scrolling, script errors, boxes that nothing
    fills, and weak contrast in both themes. Without page names it tests the whole database.
-3. Look at each new page once: `python tools/layout.py --shot <temporary folder> <id> <page.html>`
+4. Look at each new page once: `python tools/layout.py --shot <temporary folder> <id> <page.html>`
    saves pictures of it, wide and narrow. Is the diagram readable, does the text make sense? Do not
    start a server or drive a browser by hand for this.
-4. After changing `assets/`, run both scripts without a database id: they then test every database.
+5. After changing `assets/`, run both scripts without a database id: they then test every database.
    Try the tabs and the database switcher.
 
-If there is no browser, say that steps 2 and 3 were not done.
+If there is no browser, say that steps 3 and 4 were not done.

@@ -12,7 +12,7 @@
 <header class="hero">
   <div>
   <h1>Database internals</h1>
-  <p>How databases work inside, explained with interactive diagrams and read from their source code. Every database covers the same topics, so you can compare them.</p>
+  <p>Interactive diagrams of how databases work inside, made from their source code. Every database covers the same topics, so you can compare them.</p>
   </div>
   <ul class="stack" id="stack" aria-label="What each database covers"></ul>
 </header>
@@ -63,7 +63,7 @@ DATABASES.forEach(async d => {
   const summary = el('p', {textContent: d.summary}, card);
   const written = d.pages.filter(page => !page[4]).length;
   el('p', {className: 'mute', textContent: `${written} of ${d.pages.length} topics written`}, card);
-  el('p', {className: 'mute', textContent: `Version ${d.version}, commit ${d.source.split('/').pop().slice(0, 10)}`}, card);
+  el('p', {className: 'mute', textContent: `Version ${d.version}`}, card);
   if (!d.repo) return;
   const link = el('a', {href: 'https://github.com/' + d.repo, textContent: 'github.com/' + d.repo}, el('p', {}, card));
   const found = await repoDetails(d.repo);

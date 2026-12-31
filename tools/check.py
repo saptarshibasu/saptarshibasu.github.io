@@ -55,7 +55,7 @@ def check_database(entry, topics):
         errors.append(f'{db}: source must end in /tree/ and a full commit')
     commit = source[1] if source else ''
     if not field('version') or not re.fullmatch(r'\d{4}-\d\d-\d\d', field('date')):
-        errors.append(f'{db}: needs version and date (of the commit, as 2001-12-31): every page shows them')
+        errors.append(f'{db}: needs version and date (of the commit, as 2001-12-31): the Overview shows them')
 
     # pages against the registry
     planned, omit = files_in(entry, 'planned'), files_in(entry, 'omit')
@@ -110,7 +110,7 @@ def check_database(entry, topics):
                 errors.append(f'{name}: template text is left')
             facts = re.search(r'<table class="facts">.*?</table>', text, re.S)
             if facts and re.search(r'<td>\s*</td>', facts[0]):
-                errors.append(f'{name}: a fact in "At a glance" is empty')
+                errors.append(f'{name}: a fact in "Key facts" is empty')
         for n, (r, c) in enumerate(repos):
             pattern = rf'github\.com/{re.escape(r)}/(?:blob|tree)/([^/"\s]+)/([^"#\'`\s]*)'
             for ref, path in re.findall(pattern, text):

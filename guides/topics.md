@@ -9,7 +9,7 @@ work belongs to the application or the storage system, and say so on the Overvie
 
 ## index.html: Overview
 
-The "At a glance" facts and the data model on one small example that later pages reuse. `<div id="map">` draws the map of topics by itself.
+The "Key facts" and the data model on one small example that later pages reuse. `<div id="map">` draws the map of topics by itself.
 
 Look for: readme, license, database, config.
 
