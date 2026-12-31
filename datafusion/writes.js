@@ -11,15 +11,7 @@ const statements = [null, 'INSERT INTO orders VALUES (9, \'Berlin\', 60);', 'INS
   'INSERT INTO orders VALUES (10, \'Rome\', 45);', 'SELECT * FROM orders;'];
 const fig = steps($('figure'), {
   names: ['Next: an insert', 'Show me', 'Next: order 10', 'Next: a query'],
-  guess: {
-    at: 1,
-    answers: [
-      ['At the end of file 1', '<b>No.</b> The engine never changes a file that is there. It writes a new file.'],
-      ['Only in memory, until there are more', '<b>No.</b> The engine does not wait for more orders. It writes a new file now.'],
-      ['In a new file', '<b>✓ Yes.</b> The engine never changes a file that is there.']
-    ],
-    shown: 'In a new file. The engine never changes a file that is there.'
-  },
+  notes: {2: 'In a new file. The engine never changes a file that is there.'},
   draw: i => {
     const [count, added, text] = moments[i];
     picture.innerHTML = '';
@@ -35,14 +27,6 @@ const picture = el('div', {}, fig.picture);
 fig.picture.style.minHeight = '140px';
 fig.show(0);
 
-ask($('check1'), [
-  ['The engine writes the files again without Rome', 'A folder of files does not support <code>DELETE</code>. A table in memory does.'],
-  ['The statement fails', 'A folder of files supports only <code>INSERT INTO</code>. A table in memory also supports <code>DELETE</code>.', true]
-]);
-ask($('check2'), [
-  ['Nothing, the engine removes the files', 'There is no transaction. In a test, four files with a part of the rows stayed in the folder.'],
-  ['Files with a part of the rows', 'There is no transaction. A table on that folder reads these rows, so use a new folder and check the result first.', true]
-]);
 
 /* files made by COPY and INSERT */
 const copies = [

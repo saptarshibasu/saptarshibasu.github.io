@@ -4,15 +4,7 @@ const readers = [[0, 1, 2], [3, 4, 5], [6, 7]];
 const edge = n => (n * 8 / 3).toFixed(1);
 const fig = steps($('figure'), {
   names: ['Next: divide it', 'Next: group 5', 'Show me', 'Next: all partitions'],
-  guess: {
-    at: 2,
-    answers: [
-      ['Partitions 2 and 3, each a part of it', '<b>No.</b> A row group has only one reader. The first byte of row group 5 is in the range of partition 2.'],
-      ['Partition 3, it has the larger part', '<b>No.</b> By default, the size of the parts does not matter. The first byte of row group 5 is in the range of partition 2.'],
-      ['Partition 2, the row group starts there', '<b>✓ Yes.</b> The first byte decides. Partition 2 continues after the end of its range.']
-    ],
-    shown: 'Partition 2 reads it, because the row group starts there. It continues after the end of its range.'
-  },
+  notes: {3: 'Partition 2 reads it, because the row group starts there. It continues after the end of its range.'},
   draw: i => {
     picture.innerHTML = '';
     // one line: its name, its bars from and to a number of MB, and a text
@@ -36,14 +28,6 @@ const picture = el('div', {className: 'bars'}, fig.picture);
 fig.picture.style.minHeight = matchMedia('(max-width:699px)').matches ? '290px' : '190px';
 fig.show(0);
 
-ask($('check1'), [
-  ['One', 'The row group starts in the first range, so partition 1 reads all of it. The other partitions find no row group that starts in their range.', true],
-  ['Four', 'A row group has only one reader. It belongs to the range that holds its first byte.']
-]);
-ask($('check2'), [
-  ['One', 'The engine cannot divide a compressed file, so one partition reads all of it.', true],
-  ['Four', 'The engine cannot divide a compressed file. The size of the file does not change this.']
-]);
 
 /* answers to supports_filters_pushdown */
 const answers = [

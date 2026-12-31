@@ -9,15 +9,7 @@ const forms = [
 ];
 const fig = steps($('figure'), {
   names: ['Next: Parse', 'Show me', 'Next: Bind', 'Next: Rewrite'],
-  guess: {
-    at: 1,
-    answers: [
-      ['The table Person exists', '<b>No.</b> The parser does not know which tables exist. The binder finds the table later.'],
-      ['The order of the words is correct', '<b>✓ Yes.</b> The parser checks only the form. It does not check the names.'],
-      ['The query has no errors', '<b>No.</b> The form is correct, but a name or a type can still be wrong.']
-    ],
-    shown: 'Only that the order of the words is correct. The parser does not check the names.'
-  },
+  notes: {2: 'Only that the order of the words is correct. The parser does not check the names.'},
   draw: i => {
     name.innerHTML = `<b>Result:</b> ${forms[i][0]}`;
     out.textContent = forms[i][1] || ' ';
@@ -30,16 +22,6 @@ const name = el('p', {className: 'label'}, right), out = el('pre', {}, right);
 fig.picture.style.minHeight = '165px';
 fig.show(0);
 
-ask($('check1'), [
-  ['The parser', 'No rule of the language has this word at this position. The parser stops there.', true],
-  ['The binder', 'The query does not get that far. The binder works only on a text with a correct form.'],
-  ['The planner', 'The planner gets only checked queries.']
-]);
-ask($('check2'), [
-  ['The second database has no table with that name', 'The binder searches the catalog of the database, and each database has its own tables.', true],
-  ['The second database has other rules for the language', 'The rules are a part of LadybugDB. They do not depend on the data.'],
-  ['The form of the text is wrong', 'Then the parser reports the error, in both databases.']
-]);
 
 /* errors */
 const errors = [

@@ -1,15 +1,7 @@
 /* two plans for one join. The build side counts two times, the other side one time */
 const fig = steps($('figure'), {
   names: ['Next: two plans', 'Next: compare them', 'Show me', 'Next: other numbers'],
-  guess: {
-    at: 2,
-    answers: [
-      ['Plan 1: build from A', '<b>✓ Yes.</b> Only 10 rows count two times: 80 + 2 × 10 = 100.'],
-      ['Plan 2: build from B', '<b>No.</b> Then 80 rows count two times: 10 + 2 × 80 = 170. The other plan costs 100.'],
-      ['The costs are equal', '<b>No.</b> Both plans read the same rows, but they put a different number of rows in the table.']
-    ],
-    shown: 'Plan 1 puts only 10 rows in the table, so only 10 rows count two times.'
-  },
+  notes: {3: 'Plan 1 puts only 10 rows in the table, so only 10 rows count two times.'},
   draw: i => {
     [[sideA, 10], [sideB, 80]].forEach(([slider, rows]) => {
       slider.disabled = i < 4;
@@ -49,16 +41,6 @@ function drawPlans(i) {
 fig.picture.style.minHeight = '285px';
 fig.show(0);
 
-ask($('check1'), [
-  ['From A', 'The cost would be 20 + 2 × 500 = 1020. The other plan costs 540.'],
-  ['From B', 'The cost is 500 + 2 × 20 = 540. The other plan costs 1020.', true],
-  ['From both sides', 'A hash join builds the table from one side only. The rows of the other side search it.']
-]);
-ask($('check2'), [
-  ['The result is wrong', 'Every plan gives the same rows. The estimate changes only the choice of the plan.'],
-  ['The query is slower than with another plan', 'The planner compared costs that were not correct, so it can choose a plan with more work.', true],
-  ['The query always fails', 'The number of rows does not have to agree with the estimate. The plan only needs more work.']
-]);
 
 /* join order */
 const dp = [

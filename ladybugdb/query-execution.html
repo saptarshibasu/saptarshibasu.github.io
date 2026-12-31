@@ -15,8 +15,6 @@
 <nav aria-label="Topics"><div id="tabs"></div></nav>
 <header>
   <h1>How do threads share one query?</h1>
-  <p class="meta"><span>About 4 minutes</span> <span>You need: <a href="query-journey.html">What
-    happens to one query?</a></span> <a href="#details">Go to the details</a></p>
 </header>
 <main>
   <p>The engine divides a table into pieces, and one piece is a <b>morsel</b>. Each thread takes a morsel,
@@ -40,71 +38,57 @@
   <p><b>The threads share only one small thing:</b> the position of the next morsel. A lock protects it for a
     moment. After that, each thread reads its morsel alone.</p>
 
-  <h2>Check yourself</h2>
-  <div class="check" id="check1"><p>Thread 3 needs a long time for its morsel. What do the other threads do
-    in that time?</p></div>
-  <div class="check" id="check2"><p>Why does the engine not give each thread one third of the table at the
-    start?</p></div>
+  <h2 id="morsel-sharing">How large one morsel is</h2>
+  <p>Each thread takes small pieces of a table from a shared counter. A fast thread takes more pieces.
+    By default a node group holds 2<sup>17</sup> rows and a vector 2<sup>11</sup> (2048).</p>
+  <p>One morsel is usually one node group. If a table has fewer node groups than there are threads, the
+    engine divides the node groups into smaller morsels. By default it does this only for statements that
+    only read. The setting <code>enable_sub_node_group_morsels</code> controls this.</p>
+  <p class="mute">Source: <code>nextMorsel</code> in
+    <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/processor/operator/scan/scan_node_table.cpp">scan_node_table.cpp</a>.</p>
 
-  <h2 id="details">In depth</h2>
-  <p>All other facts, with links to the source code. <button id="openAll">Open all</button></p>
-  <details id="morsel-sharing">
-    <summary>How large one morsel is</summary>
-    <p>Each thread takes small pieces of a table from a shared counter. A fast thread takes more pieces.
-      By default a node group holds 2<sup>17</sup> rows and a vector 2<sup>11</sup> (2048).</p>
-    <p>One morsel is usually one node group. If a table has fewer node groups than there are threads, the
-      engine divides the node groups into smaller morsels. By default it does this only for statements that
-      only read. The setting <code>enable_sub_node_group_morsels</code> controls this.</p>
-    <p class="mute">Source: <code>nextMorsel</code> in
-      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/processor/operator/scan/scan_node_table.cpp">scan_node_table.cpp</a>.</p>
-  </details>
-  <details id="pipelines">
-    <summary>Which part of a plan runs first: pipelines</summary>
-    <p>The engine divides a plan at its <b>sinks</b>. A sink is an operator that must read all its input
-      first, such as a hash join build. The parts are <b>pipelines</b>. Choose Play: the build pipeline ends
-      before the probe pipeline starts.</p>
+  <h2 id="pipelines">Which part of a plan runs first: pipelines</h2>
+  <p>The engine divides a plan at its <b>sinks</b>. A sink is an operator that must read all its input
+    first, such as a hash join build. The parts are <b>pipelines</b>. Choose Play: the build pipeline ends
+    before the probe pipeline starts.</p>
   <div class="card">
-      <div class="lane"><b>Build</b><span class="box" data-p="0">Scan
-        b</span>&rarr;<span class="box" data-p="1">Filter</span>&rarr;<span class="box" data-p="2">Hash
-        build (sink)</span></div>
-      <div class="lane"><b>Probe</b><span class="box" data-p="3">Scan
-        a</span>&rarr;<span class="box" data-p="4">Hash
-        probe</span>&rarr;<span class="box" data-p="5">Result collector (sink)</span></div>
-      <div class="row"><button id="play">&#9654;
-        Play</button><span class="mute" id="pipeText"></span></div>
-    </div>
-  </details>
-  <details id="selection-vectors">
-    <summary>How a filter removes rows without copies: selection vectors</summary>
-    <p>A filter does not move values. It writes the positions of the rows that pass. Move the slider.</p>
+    <div class="lane"><b>Build</b><span class="box" data-p="0">Scan
+      b</span>&rarr;<span class="box" data-p="1">Filter</span>&rarr;<span class="box" data-p="2">Hash
+      build (sink)</span></div>
+    <div class="lane"><b>Probe</b><span class="box" data-p="3">Scan
+      a</span>&rarr;<span class="box" data-p="4">Hash
+      probe</span>&rarr;<span class="box" data-p="5">Result collector (sink)</span></div>
+    <div class="row"><button id="play">&#9654;
+      Play</button><span class="mute" id="pipeText"></span></div>
+  </div>
+
+  <h2 id="selection-vectors">How a filter removes rows without copies: selection vectors</h2>
+  <p>A filter does not move values. It writes the positions of the rows that pass. Move the slider.</p>
   <div class="card">
-      <label>WHERE age &gt; <b id="ageVal"></b>
-        <input type="range" id="age" min="10" max="60" value="30"></label>
-      <p class="mute">value vector (unchanged)</p><div class="cells" id="values"></div>
-      <p class="mute">selection vector</p><div class="cells" id="sel"></div>
-    </div>
-  </details>
-  <details id="factorization">
-    <summary>Why the engine stores two lists and not all pairs: factorization</summary>
-    <p>A node with 3 followers and 3 followees has 9 (follower, followee) paths. The factorized form
-      stores the two lists once.</p>
+    <label>WHERE age &gt; <b id="ageVal"></b>
+      <input type="range" id="age" min="10" max="60" value="30"></label>
+    <p class="mute">value vector (unchanged)</p><div class="cells" id="values"></div>
+    <p class="mute">selection vector</p><div class="cells" id="sel"></div>
+  </div>
+
+  <h2 id="factorization">Why the engine stores two lists and not all pairs: factorization</h2>
+  <p>A node with 3 followers and 3 followees has 9 (follower, followee) paths. The factorized form
+    stores the two lists once.</p>
   <div class="card">
-      <div class="row"><button id="flatBtn">Flat</button><button id="factBtn">Factorized</button></div>
-      <div id="fact"></div>
-    </div>
-  </details>
-  <details>
-    <summary>Documents in the source: morsels, vectors, packed extend, semi masks</summary>
-    <p>Read more:
-      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/docs/morsel_parallelism.md">morsel
-        parallelism</a>,
-      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/docs/selection_vectors.md">selection
-        vectors</a>,
-      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/docs/multi_parent_lifetime.md">packed
-        extend</a>,
-      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/docs/semi_mask_in_scan.md">semi
-        masks</a>.</p>
-  </details>
+    <div class="row"><button id="flatBtn">Flat</button><button id="factBtn">Factorized</button></div>
+    <div id="fact"></div>
+  </div>
+
+  <h2>Documents in the source: morsels, vectors, packed extend, semi masks</h2>
+  <p>Read more:
+    <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/docs/morsel_parallelism.md">morsel
+      parallelism</a>,
+    <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/docs/selection_vectors.md">selection
+      vectors</a>,
+    <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/docs/multi_parent_lifetime.md">packed
+      extend</a>,
+    <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/docs/semi_mask_in_scan.md">semi
+      masks</a>.</p>
 </main>
 <script src="../assets/databases.js"></script>
 <script src="../assets/site.js"></script>

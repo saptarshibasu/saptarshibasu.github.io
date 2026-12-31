@@ -7,15 +7,7 @@ const objects = [['Your program', 'runs', 'runs', 0], ['Database', 'not open', '
 const rows = ['Bob', 'Carol', 'Dan'];
 const fig = steps($('figure'), {
   names: ['Next: open the database', 'Next: open a connection', 'Next: run a query', 'Show me', 'Next: read a row'],
-  guess: {
-    at: 3,
-    answers: [
-      ['Only the first row', '<b>No.</b> The engine does not stop after the first row. It runs the query to its end, so all three rows are there.'],
-      ['All three rows', '<b>✓ Yes.</b> The call returns only when the result is complete.'],
-      ['None: the engine starts when the program asks for a row', '<b>No.</b> The engine runs the query during the call. All three rows are there when it returns.']
-    ],
-    shown: 'All three rows. The call returns only when the result is complete.'
-  },
+  notes: {4: 'All three rows. The call returns only when the result is complete.'},
   draw: i => {
     call.textContent = calls[i];
     process.innerHTML = result.innerHTML = '';
@@ -39,16 +31,6 @@ const result = el('div', {className: 'cells'}, fig.picture);
 fig.picture.style.minHeight = '290px';
 fig.show(0);
 
-ask($('check1'), [
-  ['One', 'The engine does not wait for <code>getNext</code>. It runs the complete query before <code>query</code> returns.'],
-  ['One batch', 'The operators work in batches, but the call returns only after the last one.'],
-  ['A million', 'The result is complete before the program reads the first row. With <code>LIMIT 1</code>, the result has only one row.', true]
-]);
-ask($('check2'), [
-  ['One connection for each thread', 'One connection runs one call at a time. The connections share one database.', true],
-  ['One connection that both threads use', 'This works, but the second call waits until the first one ends.'],
-  ['One database server', 'There is no server. The program opens more connections in its own process.']
-]);
 
 /* prepared statements */
 const prep = [

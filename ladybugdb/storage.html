@@ -15,8 +15,6 @@
 <nav aria-label="Topics"><div id="tabs"></div></nav>
 <header>
   <h1>Where is the data on disk?</h1>
-  <p class="meta"><span>About 5 minutes</span> <span>You need: <a href="index.html">What is
-    LadybugDB?</a></span> <a href="#details">Go to the details</a></p>
 </header>
 <main>
   <p>One <b>data file</b> holds the tables. A second file, the <b>log</b>, holds the newest changes until
@@ -45,104 +43,91 @@
     committed changes from memory and the log into the data file.">checkpoint</button> copies it into the data
     file.</p>
 
-  <h2>Check yourself</h2>
-  <div class="check" id="check1"><p>The engine needs the catalog. Where does the data file say where it is?</p></div>
-  <div class="check" id="check2"><p>You commit some small changes, and no checkpoint runs. Which file holds these
-    changes?</p></div>
+  <h2>Every file that can exist</h2>
+  <table>
+    <thead><tr><th>File</th><th>What it holds, and when it exists</th></tr></thead>
+    <tbody>
+      <tr><td><code>social.lbdb</code></td><td>Tables, indexes and catalog.</td></tr>
+      <tr><td><code>social.lbdb.wal</code></td><td>Write-ahead log (WAL): committed changes that no checkpoint
+        has copied into the data file. It does not contain the rows of COPY loads. A
+        checkpoint usually removes this file. By default, the database runs a checkpoint when it closes.</td></tr>
+      <tr><td><code>social.lbdb.wal.checkpoint</code></td><td>Temporary. The old log, while a checkpoint
+        runs.</td></tr>
+      <tr><td><code>social.lbdb.shadow</code></td><td>Temporary. Pages that a checkpoint wrote again. The
+        checkpoint copies them into the data file after it commits, and then removes this file.</td></tr>
+      <tr><td><code>social.lbdb.tmp</code></td><td>Temporary. Spill space for large COPY loads. Without a
+        primary key index, COPY can also make <code>.pk_validator.N.tmp</code> files to check keys.</td></tr>
+      <tr><td><code>social.Orders_p0.lbdb</code></td><td>Only with partitions: one data file for each
+        partition. During a checkpoint each one has its own <code>.shadow</code> file.</td></tr>
+      <tr><td><code>social.work.lbdb</code></td><td>Only with CREATE GRAPH: one data file for each named
+        graph. During a checkpoint each one has its own <code>.shadow</code> file.</td></tr>
+    </tbody>
+  </table>
+  <p>Small lock files and marker files can also exist during a checkpoint. A database in memory has no
+    files.</p>
 
-  <h2 id="details">In depth</h2>
-  <p>All other facts, with links to the source code. <button id="openAll">Open all</button></p>
-  <details>
-    <summary>Every file that can exist</summary>
-    <table>
-      <thead><tr><th>File</th><th>What it holds, and when it exists</th></tr></thead>
-      <tbody>
-        <tr><td><code>social.lbdb</code></td><td>Tables, indexes and catalog.</td></tr>
-        <tr><td><code>social.lbdb.wal</code></td><td>Write-ahead log (WAL): committed changes that no checkpoint
-          has copied into the data file. It does not contain the rows of COPY loads. A
-          checkpoint usually removes this file. By default, the database runs a checkpoint when it closes.</td></tr>
-        <tr><td><code>social.lbdb.wal.checkpoint</code></td><td>Temporary. The old log, while a checkpoint
-          runs.</td></tr>
-        <tr><td><code>social.lbdb.shadow</code></td><td>Temporary. Pages that a checkpoint wrote again. The
-          checkpoint copies them into the data file after it commits, and then removes this file.</td></tr>
-        <tr><td><code>social.lbdb.tmp</code></td><td>Temporary. Spill space for large COPY loads. Without a
-          primary key index, COPY can also make <code>.pk_validator.N.tmp</code> files to check keys.</td></tr>
-        <tr><td><code>social.Orders_p0.lbdb</code></td><td>Only with partitions: one data file for each
-          partition. During a checkpoint each one has its own <code>.shadow</code> file.</td></tr>
-        <tr><td><code>social.work.lbdb</code></td><td>Only with CREATE GRAPH: one data file for each named
-          graph. During a checkpoint each one has its own <code>.shadow</code> file.</td></tr>
-      </tbody>
-    </table>
-    <p>Small lock files and marker files can also exist during a checkpoint. A database in memory has no
-      files.</p>
-  </details>
-  <details>
-    <summary>Every part of the data file</summary>
-    <p>Only page 0 has a fixed position. The order of the other parts is an example.</p>
-    <table>
-      <thead><tr><th>Part</th><th>What it holds</th></tr></thead>
-      <tbody>
-        <tr><td>Page 0: database header</td><td>The positions of the catalog and metadata, the number of pages,
-          the database ID and the storage version</td></tr>
-        <tr><td>Person: node group 0</td><td>One column for each property: name, age</td></tr>
-        <tr><td>Follows forward: node group 0</td><td>end, length, neighbor, relationship ID, properties</td></tr>
-        <tr><td>Follows backward: node group 0</td><td>The same set again. The file holds relationships and
-          their properties two times</td></tr>
-        <tr><td>Primary key index</td><td>See <a href="indexes.html">Indexes</a></td></tr>
-        <tr><td>Catalog</td><td>Table and column definitions</td></tr>
-        <tr><td>Metadata</td><td>For every node group and column: the pages that hold it. The engine uses this to
-          find data</td></tr>
-        <tr><td>Free pages</td><td>Space for later data</td></tr>
-      </tbody>
-    </table>
-  </details>
-  <details>
-    <summary>How a table is divided: groups, regions and directions</summary>
-    <p>A <b>node group</b> is 131,072 nodes. A <b>CSR</b> (compressed sparse row) node group holds the
-      relationships of these nodes as lists.</p>
-    <div class="tree"><b>Node table</b> (Person)
-      <div class="tree">node group: 131,072 nodes
-        <div class="tree">column chunk: one for each property &rarr; segments &rarr; pages</div></div></div>
-    <div class="tree"><b>Relationship table</b> (Follows)
-      <div class="tree"><b>Forward</b>, grouped by source node
-        <div class="tree">CSR node group: 131,072 source nodes
-          <div class="tree">column chunks: end, length, neighbor, relationship ID and one for each property
-            &rarr; segments &rarr; pages</div>
-          <div class="tree">128 leaf regions: ranges of 1,024 nodes in the group. The engine uses them to make
-            space for new relationships</div></div></div>
-      <div class="tree"><b>Backward</b>, grouped by destination node
-        <div class="tree">CSR node group: 131,072 destination nodes
-          <div class="tree">column chunks: a second copy of the same set &rarr; segments &rarr; pages</div>
-          <div class="tree">128 leaf regions of 1,024 nodes each</div></div></div></div>
-    <p>Only relationship tables have regions. By default the database stores both directions.</p>
-  </details>
-  <details id="one-node">
-    <summary>Where the data of one person is, with all numbers</summary>
-    <p>Choose a person. The entries of this person are in three places: the node group, the forward lists and
-      the backward lists. A dark outline shows their number in the lists of other persons.</p>
-    <p><code>end</code> is the position where the space of a person stops, with its free slots.
-      <code>length</code> is the number of relationships.</p>
-    <div class="people" id="whoPick" role="group" aria-label="Choose a person"></div>
-    <p class="label"><b>Person: node group 0</b></p>
-    <div class="cells" id="whoNode"></div>
-    <div id="whoFwd"></div>
-    <div id="whoBwd"></div>
-    <p>Regions here hold 2 nodes, not 1,024. Only a load into an empty group, outside a manual transaction,
-      makes free slots (&ndash;).</p>
-  </details>
-  <details>
-    <summary>Source files for this page</summary>
-    <ul>
-      <li><a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/database_header.cpp">database_header.cpp</a>:
-        what page 0 holds</li>
-      <li><a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/storage_manager.cpp">storage_manager.cpp</a>:
-        how the engine opens and reads the data file</li>
-      <li><a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/checkpointer.cpp">checkpointer.cpp</a>:
-        when a checkpoint removes the log</li>
-      <li><a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/table/csr_node_group.cpp">csr_node_group.cpp</a>:
-        the relationship lists and their regions</li>
-    </ul>
-  </details>
+  <h2>Every part of the data file</h2>
+  <p>Only page 0 has a fixed position. The order of the other parts is an example.</p>
+  <table>
+    <thead><tr><th>Part</th><th>What it holds</th></tr></thead>
+    <tbody>
+      <tr><td>Page 0: database header</td><td>The positions of the catalog and metadata, the number of pages,
+        the database ID and the storage version</td></tr>
+      <tr><td>Person: node group 0</td><td>One column for each property: name, age</td></tr>
+      <tr><td>Follows forward: node group 0</td><td>end, length, neighbor, relationship ID, properties</td></tr>
+      <tr><td>Follows backward: node group 0</td><td>The same set again. The file holds relationships and
+        their properties two times</td></tr>
+      <tr><td>Primary key index</td><td>See <a href="indexes.html">Indexes</a></td></tr>
+      <tr><td>Catalog</td><td>Table and column definitions</td></tr>
+      <tr><td>Metadata</td><td>For every node group and column: the pages that hold it. The engine uses this to
+        find data</td></tr>
+      <tr><td>Free pages</td><td>Space for later data</td></tr>
+    </tbody>
+  </table>
+
+  <h2>How a table is divided: groups, regions and directions</h2>
+  <p>A <b>node group</b> is 131,072 nodes. A <b>CSR</b> (compressed sparse row) node group holds the
+    relationships of these nodes as lists.</p>
+  <div class="tree"><b>Node table</b> (Person)
+    <div class="tree">node group: 131,072 nodes
+      <div class="tree">column chunk: one for each property &rarr; segments &rarr; pages</div></div></div>
+  <div class="tree"><b>Relationship table</b> (Follows)
+    <div class="tree"><b>Forward</b>, grouped by source node
+      <div class="tree">CSR node group: 131,072 source nodes
+        <div class="tree">column chunks: end, length, neighbor, relationship ID and one for each property
+          &rarr; segments &rarr; pages</div>
+        <div class="tree">128 leaf regions: ranges of 1,024 nodes in the group. The engine uses them to make
+          space for new relationships</div></div></div>
+    <div class="tree"><b>Backward</b>, grouped by destination node
+      <div class="tree">CSR node group: 131,072 destination nodes
+        <div class="tree">column chunks: a second copy of the same set &rarr; segments &rarr; pages</div>
+        <div class="tree">128 leaf regions of 1,024 nodes each</div></div></div></div>
+  <p>Only relationship tables have regions. By default the database stores both directions.</p>
+
+  <h2 id="one-node">Where the data of one person is, with all numbers</h2>
+  <p>Choose a person. The entries of this person are in three places: the node group, the forward lists and
+    the backward lists. A dark outline shows their number in the lists of other persons.</p>
+  <p><code>end</code> is the position where the space of a person stops, with its free slots.
+    <code>length</code> is the number of relationships.</p>
+  <div class="people" id="whoPick" role="group" aria-label="Choose a person"></div>
+  <p class="label"><b>Person: node group 0</b></p>
+  <div class="cells" id="whoNode"></div>
+  <div id="whoFwd"></div>
+  <div id="whoBwd"></div>
+  <p>Regions here hold 2 nodes, not 1,024. Only a load into an empty group, outside a manual transaction,
+    makes free slots (&ndash;).</p>
+
+  <h2>Source files for this page</h2>
+  <ul>
+    <li><a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/database_header.cpp">database_header.cpp</a>:
+      what page 0 holds</li>
+    <li><a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/storage_manager.cpp">storage_manager.cpp</a>:
+      how the engine opens and reads the data file</li>
+    <li><a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/checkpointer.cpp">checkpointer.cpp</a>:
+      when a checkpoint removes the log</li>
+    <li><a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/table/csr_node_group.cpp">csr_node_group.cpp</a>:
+      the relationship lists and their regions</li>
+  </ul>
   <p class="related">Related: <a href="storage-pages.html">Pages and compression</a>,
     <a href="storage-metadata.html">Metadata and row versions</a>.</p>
 </main>

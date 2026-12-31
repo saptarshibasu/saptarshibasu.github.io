@@ -1,7 +1,10 @@
 # One branch for each session
 
-Several sessions can work at the same time, because each one has its own branch and folder. The owner
-merges each branch through a pull request.
+Each piece of work has its own branch, and the owner merges it through a pull request.
+
+The work is in the **main folder**, on its branch, so the owner can open `index.html` there and see each
+change before the merge. Only if another branch is already at work there, the new one gets a folder of its
+own. After a merge, the scripts bring the main folder back to the newest main branch.
 
 ## Start
 
@@ -18,7 +21,11 @@ Do this before you change the first file. Reading and answering questions need n
 One database belongs to one session at a time for an update to a new version: its build and its
 "Still to check" list cannot be shared. New topics of one database can be written in parallel.
 
-Do not touch the main folder, the folders of other sessions, or `git stash`, which all of them share.
+Do not touch the folder of another session, also not the main folder if another branch is there. Do not use
+`git stash`: all of them share it. Never change the branch of the main folder by hand.
+
+When you show the owner a change, give the full path of `index.html`, or of the changed page, in the folder of
+your branch. `python tools/branch.py list` prints it for each branch.
 
 ## Finish
 
@@ -31,7 +38,8 @@ Do not touch the main folder, the folders of other sessions, or `git stash`, whi
 3. Give the owner the link. **Never merge, and never push to the main branch.**
 4. For a correction after that, commit on the same branch and run the same command.
 
-After the owner merged it, `python tools/branch.py clean` removes the folder and the branch.
+After the owner merged it, `python tools/branch.py clean` removes the branch and its folder, and brings the
+main folder to the newest main branch.
 
 If your work needs a branch that is not merged yet, run `git merge <that branch>` in your folder before you
 start. Say in the body which pull request the owner must merge first.

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>What is Apache DataFusion? - Apache DataFusion internals</title>
-<meta name="description" content="Apache DataFusion in one figure: a table in a file, a question in SQL, and the answer. With key facts and a map of all topics.">
+<meta name="description" content="Apache DataFusion in one figure: a table in a file, a question in SQL, and the answer. With key facts.">
 <link rel="icon" href="../assets/icon.svg">
 <link rel="stylesheet" href="../assets/style.css">
 <script src="../assets/theme.js"></script>
@@ -15,7 +15,6 @@
 <nav aria-label="Topics"><div id="tabs"></div></nav>
 <header>
   <h1>What is Apache DataFusion?</h1>
-  <p class="meta"><span>About 3 minutes</span> <span>You need: nothing</span> <a href="#topics">Go to all topics</a></p>
 </header>
 <main>
   <p>DataFusion is a <b>query engine</b>: it reads your files and answers questions in SQL. It runs inside
@@ -36,78 +35,61 @@
   <p><b>An engine without a database.</b> Other projects use DataFusion as a part of their own database or
     program. They add only what they need.</p>
   <p><b>Columns, not rows.</b> The memory holds all cities together and all amounts together. The engine
-    works on a whole column in one call.</p>
+    works on a whole column in one call. A file can also store each column separately. The engine then reads only
+    the columns that the query uses.</p>
   <p>The format of these columns in memory is <button class="term" data-means="Apache Arrow is a standard format
     for columns in memory. Many programs can read it without a conversion.">Apache Arrow</button>. Your
     program gets the result in the same format.</p>
 
   <h2>What happens to a request?</h2>
   <div id="map"></div>
-  <p>The lessons in <b>Start here</b> show the main parts of this path with the eight orders above.</p>
 
-  <h2>Check yourself</h2>
-  <div class="check" id="check1"><p>Your program must keep user names and passwords. Who does this
-    work?</p></div>
-  <div class="check" id="check2"><p>The query asks for <code>sum(amount)</code> for each city. Which columns
-    does the engine read?</p></div>
+  <h2>Key facts in one table</h2>
+  <table class="facts">
+    <tr><th>What it is</th><td>A query engine that other systems use as a part. It has no server and no
+      storage of its own</td></tr>
+    <tr><th>Data model</th><td>Tables of typed columns, held in memory as Apache Arrow</td></tr>
+    <tr><th>Query language</th><td>SQL, or the DataFrame API from Rust code</td></tr>
+    <tr><th>Runs as</th><td>A library inside your program, or the command-line tool
+      <code>datafusion-cli</code></td></tr>
+    <tr><th>Written in</th><td>Rust</td></tr>
+    <tr><th>Reads and writes</th><td>Parquet, CSV, JSON and Arrow files. Avro is an optional feature</td></tr>
+    <tr><th>Execution</th><td>Columnar and parallel. Each partition gives one stream of batches</td></tr>
+    <tr><th>Transactions</th><td>None, and no recovery log. The system around DataFusion must supply
+      them</td></tr>
+    <tr><th>Indexes</th><td>None of its own. It uses the statistics and Bloom filters inside
+      Parquet files</td></tr>
+    <tr><th>License</th><td>Apache License 2.0</td></tr>
+  </table>
+  <p class="mute">Source: <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/README.md">README.md</a>, <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/core/Cargo.toml">Cargo.toml</a>, <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/core/src/lib.rs">lib.rs</a>.</p>
 
-  <h2 id="details">In depth</h2>
-  <p>All other facts, with links to the source code. <button id="openAll">Open all</button></p>
-  <details>
-    <summary>Key facts in one table</summary>
-    <table class="facts">
-      <tr><th>What it is</th><td>A query engine that other systems use as a part. It has no server and no
-        storage of its own</td></tr>
-      <tr><th>Data model</th><td>Tables of typed columns, held in memory as Apache Arrow</td></tr>
-      <tr><th>Query language</th><td>SQL, or the DataFrame API from Rust code</td></tr>
-      <tr><th>Runs as</th><td>A library inside your program, or the command-line tool
-        <code>datafusion-cli</code></td></tr>
-      <tr><th>Written in</th><td>Rust</td></tr>
-      <tr><th>Reads and writes</th><td>Parquet, CSV, JSON and Arrow files. Avro is an optional feature</td></tr>
-      <tr><th>Execution</th><td>Columnar and parallel. Each partition gives one stream of batches</td></tr>
-      <tr><th>Transactions</th><td>None, and no recovery log. The system around DataFusion must supply
-        them</td></tr>
-      <tr><th>Indexes</th><td>None of its own. It uses the statistics and Bloom filters inside
-        Parquet files</td></tr>
-      <tr><th>License</th><td>Apache License 2.0</td></tr>
-    </table>
-    <p class="mute">Source: <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/README.md">README.md</a>, <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/core/Cargo.toml">Cargo.toml</a>, <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/core/src/lib.rs">lib.rs</a>.</p>
-  </details>
-  <details>
-    <summary>What the application must bring</summary>
-    <p>DataFusion plans and runs queries. A complete database needs more parts. The program that uses
-      DataFusion must supply them.</p>
-    <table>
-      <tr><th>Need</th><th>Who does it</th></tr>
-      <tr><td>Parse, plan, optimize and run a query</td><td>DataFusion</td></tr>
-      <tr><td>Read files on disk or in an object store</td><td>DataFusion, through the
-        <code>object_store</code> library</td></tr>
-      <tr><td>Remember tables after the program ends</td><td>The application. The built-in catalog is
-        only in memory</td></tr>
-      <tr><td>Network protocol, users and permissions</td><td>The application</td></tr>
-      <tr><td>Transactions, logging and recovery</td><td>The application or its table format</td></tr>
-      <tr><td>Run one query on several machines</td><td>Separate projects, such as Ballista. It can send a
-        plan because DataFusion can write a plan as bytes</td></tr>
-    </table>
-  </details>
-  <details>
-    <summary>How the engine computes the result in the figure</summary>
-    <ol>
-      <li><b>Read.</b> The scan returns only <code>city</code> and <code>amount</code>. Each column is one
-        Arrow array. A <b>record batch</b> is a group of such arrays with the same number of rows, up to
-        8,192 by default.</li>
-      <li><b>Filter.</b> The engine compares the whole <code>amount</code> column with 20 in one call. The
-        rows that pass go to a new batch.</li>
-      <li><b>Group.</b> A hash table gives each city a group number. A second array holds one sum for each
-        group.</li>
-      <li><b>Sort.</b> The engine sorts the groups by total, largest first, and returns them as a batch.</li>
-    </ol>
-  </details>
-  <details id="topics">
-    <summary>All topics, and the question that each one answers</summary>
-    <div id="mapTopics"></div>
-  </details>
-  <p class="basis" id="basis"></p>
+  <h2>What the application must bring</h2>
+  <p>DataFusion plans and runs queries. A complete database needs more parts. The program that uses
+    DataFusion must supply them.</p>
+  <table>
+    <tr><th>Need</th><th>Who does it</th></tr>
+    <tr><td>Parse, plan, optimize and run a query</td><td>DataFusion</td></tr>
+    <tr><td>Read files on disk or in an object store</td><td>DataFusion, through the
+      <code>object_store</code> library</td></tr>
+    <tr><td>Remember tables after the program ends</td><td>The application. The built-in catalog is
+      only in memory</td></tr>
+    <tr><td>Network protocol, users and permissions</td><td>The application</td></tr>
+    <tr><td>Transactions, logging and recovery</td><td>The application or its table format</td></tr>
+    <tr><td>Run one query on several machines</td><td>Separate projects, such as Ballista. It can send a
+      plan because DataFusion can write a plan as bytes</td></tr>
+  </table>
+
+  <h2>How the engine computes the result in the figure</h2>
+  <ol>
+    <li><b>Read.</b> The scan returns only <code>city</code> and <code>amount</code>. Each column is one
+      Arrow array. A <b>record batch</b> is a group of such arrays with the same number of rows, up to
+      8,192 by default.</li>
+    <li><b>Filter.</b> The engine compares the whole <code>amount</code> column with 20 in one call. The
+      rows that pass go to a new batch.</li>
+    <li><b>Group.</b> A hash table gives each city a group number. A second array holds one sum for each
+      group.</li>
+    <li><b>Sort.</b> The engine sorts the groups by total, largest first, and returns them as a batch.</li>
+  </ol>
 </main>
 <script src="../assets/databases.js"></script>
 <script src="../assets/site.js"></script>

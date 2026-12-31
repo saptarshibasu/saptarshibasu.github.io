@@ -111,7 +111,7 @@ if __name__ == '__main__':
         put(*args[1:])
         page = ROOT / args[1] / args[2]
         html, tag = page.read_text(encoding='utf-8'), '<script src="../assets/lesson.js"></script>\n'
-        if re.search('class="steps"|id="openAll"|class="check"', html) and tag not in html:  # put writes the scripts after site.js again
+        if re.search('class="steps"', html) and tag not in html:  # put writes the scripts after site.js again
             site = '<script src="../assets/site.js"></script>\n'
             page.write_text(html.replace(site, site + tag), encoding='utf-8', newline='\n')
         args = ['check', *args[1:3]]

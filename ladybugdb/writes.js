@@ -3,15 +3,7 @@ const places = ['Private memory', 'Log file', 'Table in memory', 'Data file'];
 const held = [[0], [], [1, 2], [3]];
 const fig = steps($('figure'), {
   names: ['Next: commit', 'Show me', 'Next: checkpoint'],
-  guess: {
-    at: 1,
-    answers: [
-      ['The data file', '<b>No, not yet.</b> The commit writes to the log. A later checkpoint writes to the data file.'],
-      ['The log and the table in memory', '<b>✓ Yes.</b> The log is on the disk, so the change is safe. Readers use the table in memory.'],
-      ['Only the log', '<b>No, there is one more place.</b> Readers do not search the log. The commit also adds the row to the table in memory.']
-    ],
-    shown: 'The log is on the disk, so the change is safe. Readers use the table in memory.'
-  },
+  notes: {2: 'The log is on the disk, so the change is safe. Readers use the table in memory.'},
   draw: i => {
     rows.innerHTML = '';
     places.forEach((name, p) => {
@@ -28,15 +20,6 @@ const rows = el('div', {}, fig.picture);
 el('p', {className: 'label', textContent: 'Simplified: an insert of one node. The transaction also has a private log.'}, fig.picture);
 fig.show(0);
 
-ask($('check1'), [
-  ['Yes, from the log', 'The records of a transaction reach the shared log only at commit.'],
-  ['No', 'The row was only in private memory. Nothing on the disk has it.', true],
-  ['Yes, from the data file', 'Only a checkpoint writes the row there, and only after the commit.']
-]);
-ask($('check2'), [
-  ['Yes, by one row', 'The other nodes cannot move, because relationships refer to their positions.'],
-  ['No', 'The row stays, with a delete mark. The pages become free only if every node of the node group is deleted.', true]
-]);
 
 /* path of a change */
 const kinds = {

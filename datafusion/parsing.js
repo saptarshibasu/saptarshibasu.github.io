@@ -9,15 +9,7 @@ const block = (parent, [name, text]) => {
 };
 const fig = steps($('figure'), {
   names: ['Next: the words', 'Next: the tree', 'Next: the names', 'Show me'],
-  guess: {
-    at: 3,
-    answers: [
-      ['It reports an error', '<b>No.</b> A name without double quotes becomes lower case, so <code>City</code> becomes <code>city</code>.'],
-      ['It uses the column city', '<b>✓ Yes.</b> A name without double quotes becomes lower case, so <code>City</code> becomes <code>city</code>.'],
-      ['It compares the names and ignores the case', '<b>No.</b> The result is the same here, but the planner changes the name first. <code>City</code> becomes <code>city</code>, and it then searches for exactly this name.']
-    ],
-    shown: 'It uses the column <code>city</code>. A name without double quotes becomes lower case.'
-  },
+  notes: {4: 'It uses the column <code>city</code>. A name without double quotes becomes lower case.'},
   draw: i => {
     picture.innerHTML = '';
     if (i < 2) block(picture, ['The text', 'SELECT City FROM orders WHERE amount > 20']);
@@ -40,15 +32,6 @@ const picture = el('div', {}, fig.picture);
 fig.picture.style.minHeight = '220px';
 fig.show(0);
 
-ask($('check1'), [
-  ['The query returns the cities', 'With double quotes, the name keeps its capital letter. The table has no column <code>City</code>.'],
-  ['The planner reports an error', 'With double quotes, the name stays <code>City</code>. The table has only <code>city</code>.', true],
-  ['The parser reports an error', 'The grammar is correct. Only the planner knows the columns of the table.']
-]);
-ask($('check2'), [
-  ['It starts a transaction', 'The library that parses SQL knows this statement, but the engine has no plan for it.'],
-  ['The planner refuses the statement', 'The grammar is correct, but the engine has no plan for this statement. The message is <code>Unsupported SQL statement: BEGIN</code>.', true]
-]);
 
 /* real error messages */
 const errs = [

@@ -6,7 +6,8 @@
 <title>Layout test</title>
 </head>
 <body>
-<p>Opens every page at four widths, with a normal and a wide font, and in both themes, uses every control and clicks every menu link. Run it with
+<p>Opens every page at four widths, with a normal and a wide font, and in every color theme, uses every control, clicks every menu link, and
+  tests the breadcrumb, the place of the menu and what the browser remembers. Run it with
   <code>python tools/layout.py [database id] [page.html ...]</code>, or open this page from a local
   server as <code>tools/layout.html?db=&lt;id&gt;</code>.</p>
 <pre id="out">running</pre>
@@ -24,7 +25,7 @@ function pagesToTest() {
   const dbs = DATABASES.filter(d => !query.get('db') || d.id === query.get('db'));
   const list = dbs.flatMap(d => d.pages.filter(p => !p[4])
     .flatMap(([file]) => ((d.parts || {})[file] || [[file]]).map(([f]) => `${d.id}/${f}`)));
-  return (wanted.length ? list.filter(f => wanted.includes(f.split('/')[1])) : [...list, 'index.html']);
+  return (wanted.length ? list.filter(f => wanted.includes(f.split('/')[1])) : [...list, 'index.html', 'disclaimer.html']);
 }
 
 // Writes the page into an empty frame, so that errors are caught from its first script on.
@@ -69,7 +70,7 @@ function checkContrast(name, {w, d}, theme) {
     if (ratio < 4.5) note(`${name}: contrast ${ratio.toFixed(1)} in the ${theme} theme, "${e.textContent.trim().slice(0, 30)}"`);
   }
 }
-// Chooses a theme as the button in the bar does, whatever the browser prefers.
+// Chooses a theme as the list in the bar does.
 function setTheme(d, theme) {
   d.documentElement.dataset.theme = theme;
 }
@@ -142,18 +143,44 @@ async function test(path, width, font) {
   empty.forEach(e => note(`${path}: #${e.id} is never filled`));
   // without this, a color is measured before its change is complete
   d.head.append(Object.assign(d.createElement('style'), {textContent: '* {transition: none !important}'}));
-  if (!font && width === WIDTHS[WIDTHS.length - 1]) for (const theme of ['light', 'dark']) {
+  if (!font && width === WIDTHS[WIDTHS.length - 1]) for (const theme of w.eval('Object.keys(THEMES)')) {
     setTheme(d, theme);
     checkContrast(path, page, theme);
+  }
+  // the list of sections, opened from its button on a narrow screen, stays inside the window
+  const list = d.querySelector('.short:not([hidden])');
+  if (list && list.getClientRects().length) {
+    list.open = true;
+    const {left, right} = list.querySelector('ul').getBoundingClientRect();
+    if (left < 0 || right > w.innerWidth) note(`${path}: the list "On this page" does not fit at ${width}px`);
+    list.open = false;
+  }
+  // the lists in the bar stay inside the window
+  for (const box of d.querySelectorAll('.drop')) {
+    box.open = true;
+    const {left, right} = box.querySelector('div').getBoundingClientRect();
+    if (left < 0 || right > w.innerWidth) note(`${path}: the list "${box.firstChild.title}" does not fit at ${width}px`);
+    box.open = false;
+  }
+  // the button that continues the figure is in view when the page opens, also in the low window of a laptop
+  const next = main.querySelector('.stepped>.bar');
+  if (next && !font && width >= 768) {
+    main.querySelectorAll(':scope>details').forEach(e => { e.open = false; });
+    const again = next.querySelector('.again');
+    if (!again.disabled) again.click();
+    page.frame.style.height = '650px';
+    w.scrollTo(0, 0);
+    if (next.getBoundingClientRect().bottom > 651) note(`${path}: the Next button is not in view at ${width} x 650 px, its end is at ${Math.round(next.getBoundingClientRect().bottom)}, the figure starts at ${Math.round(next.parentElement.getBoundingClientRect().top)}, scrolled ${Math.round(w.scrollY)}`);
   }
   page.errors.forEach(e => note(`${path}: ${e}`));
   page.frame.remove();
 }
 
-// Clicks every link of the menus as a reader does: each must open a page that the menus mark.
+// Clicks every link of the menus as a reader does: each must open a page that the menus mark, with a breadcrumb that
+// has the levels of the menu. A menu item in view must not move.
 async function clickMenus(path) {
   const frame = document.createElement('iframe');
-  frame.style.cssText = 'position:absolute;left:0;top:0;width:1280px;height:900px;border:0;visibility:hidden';
+  frame.style.cssText = 'position:absolute;left:0;top:0;width:1280px;height:600px;border:0;visibility:hidden';
   const loads = act => new Promise(done => {
     frame.onload = () => done(true);
     setTimeout(() => done(false), 20000);
@@ -165,16 +192,60 @@ async function clickMenus(path) {
   const count = links().length;
   for (let i = 0; i < count; i++) {
     await go();
-    const link = links()[i], label = link.textContent;
+    const link = links()[i], label = link.textContent, nav = link.closest('nav');
+    // where a reader sees it: near the middle, if the menu is long
+    nav.scrollTop = link.offsetTop - 300;
+    const before = link.getBoundingClientRect().top;
     if (!await loads(() => link.click())) note(`${path}: the menu link "${label}" does not open a page`);
     else if (!frame.contentDocument.querySelector('#tabs [aria-current]')) note(`${path}: the menu link "${label}" opens a page that the menus do not mark`);
+    else {
+      const d = frame.contentDocument, here = d.querySelector('#tabs [aria-current]'), moved = here.getBoundingClientRect().top - before;
+      if (Math.abs(moved) > 2) note(`${path}: the menu moves by ${Math.round(moved)}px after a click on "${label}"`);
+      const item = here.closest('li'), over = item.parentElement.closest('li'), crumb = d.querySelector('.crumb');
+      const levels = [(over || item).parentElement.previousElementSibling, over && over.querySelector('a'), here].filter(Boolean).map(e => e.textContent).join(' / ');
+      const shown = crumb ? [...crumb.children].map(e => e.textContent).join(' / ') : '';
+      if (shown !== levels && (crumb || !link.href.endsWith('/index.html'))) note(`${path}: the breadcrumb of "${label}" is "${shown}", but the menu has "${levels}"`);
+    }
   }
   if (!count) note(`${path}: no menus`);
   frame.remove();
 }
 
-// ?shot=<path>&top=<px>: the page at two widths, side by side, for a picture of what a reader sees
+// The front page: a chosen theme and view stay after a reload, and without a choice the next theme comes.
+async function remembers() {
+  const mine = Object.entries(localStorage), frame = document.createElement('iframe');
+  frame.style.cssText = 'position:absolute;left:0;top:0;width:1280px;height:900px;border:0;visibility:hidden';
+  const loads = act => new Promise(done => { frame.onload = done; setTimeout(done, 20000); act(); });
+  const reload = () => loads(() => frame.contentWindow.location.reload());
+  const theme = () => frame.contentDocument.documentElement.dataset.theme;
+  const view = () => frame.contentDocument.querySelector('.views [aria-pressed=true]').value;
+  const press = (box, value) => [...frame.contentDocument.querySelectorAll(`${box} button`)].find(b => b.value === value).click();
+  localStorage.clear();
+  await loads(() => { frame.src = '../index.html'; document.body.append(frame); });
+  const names = [...frame.contentDocument.querySelectorAll('.themes button')].map(b => b.value);
+  for (const name of names.filter(Boolean)) {
+    press('.themes', name);
+    await reload();
+    if (theme() !== name) note(`index.html: the theme ${name} was chosen, but after a reload it is ${theme()}`);
+  }
+  press('.themes', '');
+  const last = theme();
+  await reload();
+  if (theme() === last) note('index.html: without a chosen theme, a reload does not show the next one');
+  for (const name of ['list', 'grid']) {
+    press('.views', name);
+    await reload();
+    if (view() !== name) note(`index.html: the view ${name} was chosen, but after a reload it is ${view()}`);
+  }
+  frame.remove();
+  localStorage.clear();
+  mine.forEach(([name, value]) => localStorage.setItem(name, value));
+}
+
+// ?shot=<path>&top=<px>&theme=<name>: the page at two widths, side by side, for a picture of what a reader sees
 async function shot(path) {
+  // always the same theme: otherwise each picture is a new visit with the next one
+  localStorage.setItem('theme', query.get('theme'));
   document.body.replaceChildren();
   document.body.style.margin = 0;
   const frames = [[1280, 0], [390, 1300]].map(([width, left]) => {
@@ -203,6 +274,10 @@ async function shot(path) {
   for (const id of new Set(pages.filter(p => p.includes('/')).map(p => p.split('/')[0]))) {
     $out.textContent = `menus of ${id}`;
     try { await clickMenus(pages.find(p => p.startsWith(id + '/'))); } catch (e) { note(`${id}: menus: ${e.message}`); }
+  }
+  if (pages.includes('index.html')) {
+    $out.textContent = 'what the browser remembers';
+    try { await remembers(); } catch (e) { note(`index.html: ${e.message}`); }
   }
   const result = [`${pages.length} pages at ${WIDTHS.join(', ')} px, ${problems.length} problems`, ...problems].join('\n');
   $out.textContent = result;

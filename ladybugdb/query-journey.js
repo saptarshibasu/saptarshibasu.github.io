@@ -36,13 +36,3 @@ const panes = el('div', {className: 'panes'}, fig.picture);
 panes.style.minHeight = '245px';
 fig.show(0);
 
-ask($('check1'), [
-  ['Parse', 'The parser does not check names. For the parser, <code>Persn</code> is a correct name.'],
-  ['Bind', 'The binder searches the catalog for each name. It does not find <code>Persn</code>.', true],
-  ['Execute', 'The query does not get that far. The binder finds the error before a plan exists.']
-]);
-ask($('check2'), [
-  ['All seven', 'The engine keeps the plan of a prepared statement. It makes a new plan only if it must, for example after a table changed.'],
-  ['Map and Execute', 'The first run made the physical plan, and the engine keeps it too.'],
-  ['Only Execute', 'The engine keeps the plan. It must run it each time, because the data can be different.', true]
-]);

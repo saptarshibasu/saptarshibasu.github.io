@@ -3,15 +3,7 @@ const levels = [[[1], []], [[2], [1]], [[0, 3], [2]], [[0, 3], [0, 3]], [[], []]
 const hopsOf = [2, 0, 1, 2], reachedAt = [2, 0, 1, 2]; // for each person: the hops, and the step that finds them
 const fig = steps($('figure'), {
   names: ['Next: one hop', 'Next: two hops', 'Next: three hops', 'Show me'],
-  guess: {
-    at: 3,
-    answers: [
-      ['It goes around the circle again', '<b>No.</b> With <code>SHORTEST</code>, the search visits each node one time.'],
-      ['It stops', '<b>✓ Yes.</b> Every arrow leads to a person that the search already reached.'],
-      ['It gives these people a larger number of hops', '<b>No.</b> The query asks for the shortest path. The first number is the smallest.']
-    ],
-    shown: 'Every arrow leads to a person that the search already reached.'
-  },
+  notes: {4: 'Every arrow leads to a person that the search already reached.'},
   draw: i => {
     const [front, from] = levels[i];
     graph(-1);
@@ -45,16 +37,6 @@ const hops = el('div', {className: 'cells'}, about);
 const note = el('p', {className: 'label'}, about);
 fig.show(0);
 
-ask($('check1'), [
-  ['Two', 'The search visits each node one time, and the first visit has the fewest hops.', true],
-  ['Three', 'The path over Alice has three hops. The search already found a shorter path.'],
-  ['Two and three, in two rows', 'With <code>SHORTEST</code>, the result has one row for Dan.']
-]);
-ask($('check2'), [
-  ['When it reached every node', 'This is correct for <code>SHORTEST</code>. By default, a path can visit a node again.'],
-  ['After 30 hops', 'This is the default limit for a pattern without a limit. The setting <code>var_length_extend_max_depth</code> changes it.', true],
-  ['Never', 'The engine has a limit for patterns without one.']
-]);
 
 /* the search with six nodes */
 const at = {A: [40, 100], B: [140, 45], C: [140, 155], D: [260, 45], E: [260, 155], F: [370, 100]};
@@ -62,11 +44,11 @@ const links = ['AB', 'AC', 'BD', 'CD', 'CE', 'DF', 'EF', 'DA'];
 let depth, seen;
 function drawBfs() {
   const front = Object.keys(seen).filter(n => seen[n] === depth);
-  let svg = '<defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" style="fill:var(--mute)"/></marker></defs>';
+  let svg = '<defs><marker id="tipOther" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" style="fill:var(--mute)"/></marker></defs>';
   links.forEach(([a, b]) => {
     const [x1, y1] = at[a], [x2, y2] = at[b], d = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / d, uy = (y2 - y1) / d;
     const bend = a + b === 'DA' ? `Q 140 100` : `L`;
-    svg += `<path d="M ${x1 + ux * 21} ${y1 + uy * 21} ${bend} ${x2 - ux * 21} ${y2 - uy * 21}" fill="none" style="stroke:var(--mute);stroke-width:1.5" marker-end="url(#tip)"/>`;
+    svg += `<path d="M ${x1 + ux * 21} ${y1 + uy * 21} ${bend} ${x2 - ux * 21} ${y2 - uy * 21}" fill="none" style="stroke:var(--mute);stroke-width:1.5" marker-end="url(#tipOther)"/>`;
   });
   Object.entries(at).forEach(([n, [x, y]]) => {
     const fill = front.includes(n) ? '--hi' : n in seen ? '--line' : '--card';

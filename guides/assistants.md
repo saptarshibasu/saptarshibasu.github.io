@@ -18,7 +18,7 @@ The skill is only a shortcut. "Document X" or "update X" in plain words does the
 
 1. In the repository: `git config core.hooksPath tools/hooks`. Then sign in to GitHub with `gh auth login`.
 2. Open the **main folder** of the repository in the assistant, not a folder above it or below it. The
-   folders of the branches are inside it, in `.claude/worktrees/`, so the assistant can write to them.
+   work is there, and the folders of other sessions are inside it, in `.claude/worktrees/`.
 3. Trust the project if the assistant asks.
 4. Let it use the network for this work. Without this it asks each time.
    - **Codex:** in your own `~/.codex/config.toml`:

@@ -4,15 +4,7 @@ const names = list => list.map(i => people[i][0]);
 const followed = p => names(follows.filter(e => e[0] === p).map(e => e[1]));
 const fig = steps($('figure'), {
   names: ['Next: ask a question', 'Show me'],
-  guess: {
-    at: 1,
-    answers: [
-      ['Alice', '<b>✓ Yes.</b> One arrow starts at Dan, and it goes to Alice.'],
-      ['Alice and Carol', '<b>No.</b> These two follow Dan. The arrow in the query starts at Dan, so the direction is the opposite.'],
-      ['Dan', '<b>No.</b> Dan is <code>a</code>, the start of the arrow. The query returns the name of <code>b</code>, the end of the arrow.']
-    ],
-    shown: 'One arrow starts at Dan, and it goes to Alice.'
-  },
+  notes: {2: 'One arrow starts at Dan, and it goes to Alice.'},
   draw: i => { step = i; who = i ? 3 : 0; draw(); }
 });
 fig.picture.className = 'picture withGraph';
@@ -35,11 +27,3 @@ function draw() {
 }
 fig.show(0);
 
-ask($('check1'), [
-  ['A database server', 'LadybugDB has no server. It is a library, so it runs as a part of your program.'],
-  ['Nothing', 'LadybugDB is a library. It runs as a part of your program.', true]
-]);
-ask($('check2'), [
-  ['(bob)-[:Follows]->(carol)', 'The arrow starts at the person who follows.', true],
-  ['(bob)<-[:Follows]-(carol)', 'This arrow starts at Carol, so it means that Carol follows Bob.']
-]);

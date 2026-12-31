@@ -9,15 +9,7 @@ const row = box => el('div', {className: 'cells'}, box);
 
 const fig = steps($('figure'), {
   names: ['Next: open the data file', 'Next: open a table', 'Next: the relationships', 'Show me'],
-  guess: {
-    at: 3,
-    answers: [
-      ['It reads the lists of all persons', '<b>No.</b> With millions of persons, this is slow. The engine has a second copy of the relationships, sorted by the person at the end of the arrow.'],
-      ['It has a second set of lists', '<b>✓ Yes.</b> The second set is sorted by the person at the end of the arrow.'],
-      ['It searches the primary key index', '<b>No.</b> This index finds a person by key. It does not contain relationships.']
-    ],
-    shown: 'The engine has a second set of lists. It is sorted by the person at the end of the arrow.'
-  },
+  notes: {4: 'The engine has a second set of lists. It is sorted by the person at the end of the arrow.'},
   draw: i => { step = i; if (i > 2) who = 0; draw(); }
 });
 fig.picture.style.minHeight = '250px';
@@ -111,12 +103,3 @@ function numbers(n) {
 }
 numbers(0);
 
-ask($('check1'), [
-  ['In page 0', 'Page 0 is the only page with a fixed place. It says where the catalog and the metadata are.', true],
-  ['In the metadata', 'The metadata says where each column is. The engine must read page 0 to find the metadata too.'],
-  ['In the log', 'The log holds changes. It is a different file.']
-]);
-ask($('check2'), [
-  ['social.lbdb', 'The data file gets the changes at a checkpoint, not before.'],
-  ['social.lbdb.wal', 'The log keeps each committed change until a checkpoint copies it into the data file.', true]
-]);

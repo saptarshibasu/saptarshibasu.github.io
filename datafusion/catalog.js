@@ -12,15 +12,7 @@ const moments = [
 const items = [['datafusion', 'catalog', 0], ['public', 'schema', 1], ['orders', 'table', 2], ['big_orders', 'view', 2]];
 const fig = steps($('figure'), {
   names: ['Next: the letters', 'Show me', 'Next: complete it', 'Next: search', 'Next: the table'],
-  guess: {
-    at: 1,
-    answers: [
-      ['No, the letters are different', '<b>No.</b> The engine first changes <code>Orders</code> to <code>orders</code>, because the name has no double quotes.'],
-      ['Yes, it changes the name to lower case', '<b>✓ Yes.</b> It does this because the name has no double quotes.'],
-      ['Yes, capital letters never matter', '<b>No.</b> The engine finds the table, but for a different reason. It changes the name to lower case first. In double quotes, capital letters matter.']
-    ],
-    shown: 'Yes. The engine changes <code>Orders</code> to <code>orders</code>, because the name has no double quotes.'
-  },
+  notes: {2: 'Yes. The engine changes <code>Orders</code> to <code>orders</code>, because the name has no double quotes.'},
   draw: i => {
     const [name, changed, found] = moments[i];
     picture.innerHTML = '';
@@ -41,15 +33,6 @@ const picture = el('div', {}, fig.picture);
 fig.picture.style.minHeight = '310px';
 fig.show(0);
 
-ask($('check1'), [
-  ['The query fails', 'Double quotes keep the capital O. The catalog has no table with this name.', true],
-  ['The query reads orders', 'The engine changes a name to lower case only if it has no double quotes. No table has a capital O.']
-]);
-ask($('check2'), [
-  ['The files and the table', 'The built-in catalog is only in memory, so the definition of the table is lost.'],
-  ['Only the files', 'The definition was only in memory. The program must register the table again.', true],
-  ['Nothing', 'The files stay on the disk. Only the definition of the table is lost.']
-]);
 
 /* name lookup */
 const lookup = () => {

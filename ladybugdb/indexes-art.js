@@ -10,15 +10,7 @@ const reads = [
 ];
 const fig = steps($('figure'), {
   names: ['Next: a search', 'Next: a range', 'Show me'],
-  guess: {
-    at: 2,
-    answers: [
-      ['Read all keys and compare each one', '<b>No.</b> The tree is in key order. The engine skips each part that is fully outside the range.'],
-      ['Find cat and continue to the right', '<b>✓ Yes.</b> The branches are in key order. All later keys are to the right.'],
-      ['Search again for each possible key', '<b>No.</b> There are too many possible keys. The tree shows directly which keys exist.']
-    ],
-    shown: 'It finds cat and continues to the right. The branches are in key order.'
-  },
+  notes: {3: 'It finds cat and continues to the right. The branches are in key order.'},
   draw: i => {
     tree.innerHTML = '';
     letters.forEach((line, depth) => line.forEach(([letter, width], c) => {
@@ -36,16 +28,6 @@ const tree = el('div', {className: 'cells fourths'}, fig.picture);
 const note = el('p', {className: 'label'}, fig.picture);
 fig.show(0);
 
-ask($('check1'), [
-  ['A new path with three nodes', 'The path c, a exists already. The new key shares it.'],
-  ['One new branch below c, a', 'The new key shares c and a. Only b is new, and it is to the left of r.', true],
-  ['Nothing, until the tree is built again', 'The engine adds a key to the tree that exists. It does not build the tree again.']
-]);
-ask($('check2'), [
-  ['price = 5', 'The optimizer uses the index if its estimated cost is lower than a scan.', true],
-  ['price > 5', 'The tree has the order, but the optimizer uses an ART index for ranges only if it is the primary key index.'],
-  ['Both', 'For a property that is not the primary key, the optimizer uses the index only for equality.']
-]);
 
 /* radix tree: the model to try */
 let words;

@@ -2,15 +2,7 @@
 const shops = ['Berlin', 'Paris', 'Berlin', 'Rome'], firstShop = {Berlin: 0, Paris: 1, Rome: 3}, nextShop = {0: 2};
 const fig = steps($('figure'), {
   names: ['Next: read the shops', 'Next: the hash table', 'Next: the orders', 'Show me'],
-  guess: {
-    at: 3,
-    answers: [
-      ['All four', '<b>No.</b> The hash table leads to the shops in Berlin. The join does not read the shops in Paris and Rome.'],
-      ['Only one', '<b>No.</b> The hash table has only the first shop in Berlin, but this shop has the number of the next one.'],
-      ['Two', '<b>✓ Yes.</b> The hash table leads to the first shop in Berlin, and this shop leads to the second one.']
-    ],
-    shown: 'Two. The hash table leads to the first shop in Berlin, and this shop leads to the second one.'
-  },
+  notes: {4: 'Two. The hash table leads to the first shop in Berlin, and this shop leads to the second one.'},
   draw: i => {
     picture.innerHTML = '';
     const row = text => {
@@ -35,15 +27,6 @@ const picture = el('div', {}, fig.picture);
 fig.picture.style.minHeight = '340px';
 fig.show(0);
 
-ask($('check1'), [
-  ['The table with 10 rows', 'The complete build side must be in memory. The planner chooses the smaller input.', true],
-  ['The table with 1 million rows', 'The hash table would then need much more memory. The planner chooses the smaller input.']
-]);
-ask($('check2'), [
-  ['It compares the order with every shop', 'This is not necessary. The hash of Oslo is not in the hash table, so there is no match.'],
-  ['It finds no match in the hash table', 'The hash of Oslo is not there, so the join reads no shop.', true],
-  ['It adds Oslo to the hash table', 'The hash table has only the cities of the shops. The join only searches it for each order.']
-]);
 
 /* group table */
 let taken = 0;

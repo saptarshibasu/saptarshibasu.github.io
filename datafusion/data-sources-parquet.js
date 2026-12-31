@@ -7,15 +7,7 @@ const texts = [['k1', 'k999949'], ['k10', 'k999954'], ['k100017', 'k999960'], ['
 const pages = [0, 1, 2, 3, 4].map(p => [number(200001 + p * 20480), number(Math.min(300000, 200000 + (p + 1) * 20480))]);
 const fig = steps($('figure'), {
   names: ['Next: a filter', 'Next: the pages', 'Next: another filter', 'Show me'],
-  guess: {
-    at: 3,
-    answers: [
-      ['Nine, because one row matches', '<b>No.</b> The engine does not know yet where this row is. In each group, <code>k7919</code> is between the smallest and the largest value.'],
-      ['None', '<b>✓ Yes.</b> In each group, <code>k7919</code> is between the smallest and the largest value. Each group can hold it.'],
-      ['All ten', '<b>No.</b> The query would then lose the row that matches. The engine skips a group only if no row can match.']
-    ],
-    shown: 'None. In each group, <code>k7919</code> is between the smallest and the largest value.'
-  },
+  notes: {4: 'None. In each group, <code>k7919</code> is between the smallest and the largest value.'},
   draw: i => {
     groups.innerHTML = '';
     const text = i > 2;
@@ -34,16 +26,6 @@ function parts(title, name, values, mark) {
 }
 fig.show(0);
 
-ask($('check1'), [
-  ['Yes', 'An amount can be 30 or 40, and these pass the filter. The engine must read the group.'],
-  ['No', 'The largest amount is 40, so there can be a match. The engine must read the group.', true],
-  ['Only the rows of 20 or less', 'The two values do not show which rows are small. The engine reads the group, and the filter then tests each row.']
-]);
-ask($('check2'), [
-  ['Create an index on city', 'DataFusion has no indexes. It uses the values that are in the file.'],
-  ['Sort the file by city', 'Equal cities are then in the same row groups. The engine can skip the other groups.', true],
-  ['Write all rows in one row group', 'One group holds all cities, so the engine cannot skip it. Smaller parts are better for this.']
-]);
 
 /* byte map of orders.parquet */
 const bytes = [

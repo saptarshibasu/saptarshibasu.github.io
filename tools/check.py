@@ -71,6 +71,15 @@ def check_page(page):
         elif anchor and f'id="{anchor}"' not in read(target):
             errors.append(f'{name}: no such anchor {link}')
 
+    # the color theme changes from visit to visit
+    if page.parent not in (ROOT, ROOT / 'tools'):
+        code = page.with_suffix('.js')
+        whole = re.sub(r'href=(["\']).*?\1', '', text + (read(code) if code.exists() else ''))
+        for found in re.findall(r'''(?<=[:"'\s(])(?:#[0-9a-fA-F]{3,8}\b|(?:rgb|hsl)a?\([^)]*\))''', whole):
+            errors.append(f'{name}: the color {found} is fixed. Use a variable of assets/style.css')
+        for found in re.findall(r'\b(?:blue|amber|yellow|green|purple|violet|orange|teal|gr[ae]y|pink|red(?!-black))\b.{0,30}', whole, re.I):
+            warnings.append(f'{name}: names a color, but each theme has others: "{found}"')
+
 
 def check_database(entry, topics):
     def field(key):
@@ -135,12 +144,12 @@ def check_database(entry, topics):
                     errors.append(f'{name}: does not load {script}')
             if re.findall(r'<link rel="stylesheet" href="(.*?)"', text) != ['../assets/style.css'] or '<style' in text:
                 errors.append(f'{name}: every page has the same design: load assets/style.css and no other style')
-            if re.search('class="steps"|id="openAll"|class="check"', text) and 'src="../assets/lesson.js"' not in text:
-                errors.append(f'{name}: steps, questions and details need assets/lesson.js')
-            if '<p class="meta">' not in text:
-                errors.append(f'{name}: no <p class="meta"> below the title, see guides/lessons.md')
+            if re.search('class="steps"', text) and 'src="../assets/lesson.js"' not in text:
+                errors.append(f'{name}: a figure in steps needs assets/lesson.js')
+            if re.search(r'^  <details', text, re.M):
+                errors.append(f'{name}: a closed box hides facts: make it a section with <h2>, see guides/lessons.md')
             if 'src="../assets/theme.js"' not in text:
-                errors.append(f'{name}: no assets/theme.js in <head>, for the theme that the reader chose')
+                errors.append(f'{name}: no assets/theme.js in <head>, for the color theme')
             if 'id="tabs"' not in text:
                 errors.append(f'{name}: no place for the menus, <div id="tabs">')
             if '<meta name="description"' not in text:
@@ -249,6 +258,15 @@ for db, entry in entries.items():
         check_database(entry, topics)
 if (ROOT / 'AGENTS.md').stat().st_size > 20000:
     errors.append('AGENTS.md: over 20,000 bytes, and some assistants ignore the rest. Move a part to a guide')
+# every color theme sets the same names, and the reader can choose each of them
+themes = {name: set(re.findall(r'--(\w+):#', colors)) for name, colors in
+          re.findall(r'\[data-theme=(\w+)\]\{([^}]*--bg:[^}]*)\}', read(ROOT / 'assets/style.css'))}
+names = re.findall(r"(\w+): '", re.search(r'const THEMES = \{(.*?)\}', read(ROOT / 'assets/theme.js'))[1])
+if list(themes) != names:
+    errors.append(f'assets/theme.js lists the themes {names}, but assets/style.css has {list(themes)}')
+for name in themes:
+    if odd := set.union(*themes.values()) - themes[name]:
+        errors.append(f'assets/style.css: the theme {name} does not set {", ".join("--" + x for x in sorted(odd))}')
 # each assistant looks for skills in its own folder: guides/assistants.md
 skills = [{p.relative_to(ROOT / d).as_posix(): read(p) for p in (ROOT / d).rglob('*') if p.is_file()}
           for d in ('.claude/skills', '.agents/skills')]

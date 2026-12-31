@@ -8,15 +8,7 @@ const moments = [
 ];
 const fig = steps($('figure'), {
   names: ['Next: write it', 'Next: register it', 'Next: the query', 'Show me'],
-  guess: {
-    at: 3,
-    answers: [
-      ['The query fails', '<b>No.</b> The planner sees that the types are different and adds a conversion, as for a built-in function.'],
-      ['The function must convert the numbers', '<b>No.</b> The planner adds the conversion to the plan. The function gets only 64-bit numbers.'],
-      ['The planner converts the column', '<b>✓ Yes.</b> The function gives its types to the engine. The planner adds the conversion, as for a built-in function.']
-    ],
-    shown: 'The planner converts the column. The function gives its types to the engine, as a built-in function does.'
-  },
+  notes: {4: 'The planner converts the column. The function gives its types to the engine, as a built-in function does.'},
   draw: i => {
     const [written, known, result] = moments[i];
     picture.innerHTML = '';
@@ -40,15 +32,6 @@ const picture = el('div', {}, fig.picture);
 fig.picture.style.minHeight = '330px';
 fig.show(0);
 
-ask($('check1'), [
-  ['A change to the scan code of DataFusion', 'The core does not have to change. The engine asks each table for a scan operator, and your table can supply its own.'],
-  ['A table with the interface TableProvider', 'It returns a scan operator that reads from the web service. You register it with <code>register_table</code>.', true],
-  ['A new optimizer rule', 'A rule changes a plan. It does not supply rows. For a new source of data you write a table.']
-]);
-ask($('check2'), [
-  ['One time', 'The function gets the whole column of the batch and returns a whole column.', true],
-  ['1,000 times', 'The function gets a whole column, not one amount. Its own code then reads each amount.']
-]);
 
 /* extension points in the order of a query: [button, title, text, write, register, example] */
 const points = [

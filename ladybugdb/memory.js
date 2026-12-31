@@ -4,15 +4,7 @@ const pools = [[3, 7, 12, 20, 0, 0, 0, 0], [3, 7, 12, 20, 'q', 'q', 'q', 'q'], [
 const notes = ['Four places are free', 'The pool is full', 'The query asks for two more places', 'Pages 3 and 7 are now only in the data file', 'The query asks for one more place: refused'];
 const fig = steps($('figure'), {
   names: ['Next: a query', 'Next: more memory', 'Show me', 'Next: still more'],
-  guess: {
-    at: 2,
-    answers: [
-      ['It removes a part of the hash table', '<b>No.</b> The hash table has no second copy. Without a part of it, the result would be wrong.'],
-      ['It removes copies of pages', '<b>✓ Yes.</b> The data file still has these pages. The engine can read them again.'],
-      ['It stops the query', '<b>No, not yet.</b> The pool holds copies of pages. The engine can remove them, because the data file has them too.']
-    ],
-    shown: 'It removes copies of pages. The data file still has them, and the engine can read them again.'
-  },
+  notes: {3: 'It removes copies of pages. The data file still has them, and the engine can read them again.'},
   draw: i => {
     places.innerHTML = '';
     pools[i].forEach((what, p) => el('div', {
@@ -27,16 +19,6 @@ const places = el('div', {className: 'cells fourths'}, fig.picture);
 const note = el('p', {className: 'label'}, fig.picture);
 fig.show(0);
 
-ask($('check1'), [
-  ['The query fails', 'The data file has the page. The engine reads it again.'],
-  ['The engine reads the page from the data file', 'The copy in memory only makes the next read faster.', true],
-  ['The data of page 3 is lost', 'The engine removed only the copy in memory. If the copy had changes, the engine wrote them to the file first.']
-]);
-ask($('check2'), [
-  ['The sort writes rows to a temporary file', 'Only <code>COPY FROM</code> can do this. The rows of a sort stay in the pool.'],
-  ['The query fails', 'The rows of a sort stay in the pool, and only <code>COPY FROM</code> can write such memory to the disk.', true],
-  ['The pool grows', 'The pool has a fixed size. You set it when you open the database.']
-]);
 
 /* page states */
 const states = ['EVICTED', 'LOCKED', 'UNLOCKED', 'MARKED'];

@@ -1,14 +1,15 @@
 # Instructions for AI assistants
 
 A static site explaining how databases work inside, with interactive diagrams, written from each
-database's source code. Plain HTML, CSS and JavaScript: no build step, no third-party libraries,
-fonts or images. It must work on GitHub Pages and opened from disk.
+database's source code. Plain HTML, CSS and JavaScript: no build step, no third-party libraries
+or images. The one font family is in `assets/fonts/` with its licence: load nothing from another server. It must work on
+GitHub Pages and opened from disk.
 
 **First run `python tools/status.py`**, unless its output is already in this conversation. It shows unfinished
 work and the next step. Where `python` does not exist, use `python3` in every command.
 
 **Before you change a file, start a branch:** `python tools/branch.py start <name>`, then work only in
-the folder that it prints. Other sessions can be at work at the same time. `guides/branches.md` says
+the folder that it prints: the main folder, or a separate one if another session is at work there. `guides/branches.md` says
 how, and how to end with a pull request.
 
 This file is a router. Find your task, open only the guide it names, and open the next guide when
@@ -22,7 +23,8 @@ you reach that step. Do not read all the guides or a whole database folder up fr
 | A database already there, no topic named | Write its `planned` topics, starting with the first in the order of `TOPICS`, but Core ideas last. If none is `planned`, write nothing: say the database is complete and offer a review or a version update |
 | A database and a topic, or a question to add to a page | `guides/write-topic.md` for that topic |
 | "Update X", or "what is new in X?" | `guides/update-version.md`: update from the commits added since the recorded one. For the question, only its first step |
-| "Convert a page to a lesson" | `guides/lessons.md`, then `guides/write-topic.md` |
+| "Convert a page to the common form" | `guides/lessons.md`, then `guides/write-topic.md` |
+| A change to the look, the menus, the colors or the front page | `guides/design.md` |
 | "Review" | `guides/review-and-test.md`. Report findings; change files only if asked |
 
 A database's entry in `assets/databases.js` is the state of the work: `planned` topics are not
@@ -44,7 +46,7 @@ folder, building it there with the project's own build tool, and running it on t
 | Path | What it is |
 |---|---|
 | `assets/databases.js` | Groups, topics in order, and one entry per database |
-| `assets/contents.js`, `assets/words.js` | Titles, sections and words of every page, for the search and the front page. Written by `tools/contents.py`: never change them by hand |
+| `assets/contents.js`, `assets/words.js` | Titles, sections and words of every page, for the search. Written by `tools/contents.py`: never change them by hand |
 | `<id>/` | One database's pages. A page's long script is the `.js` file of the same name |
 | `<id>/SOURCES.md` | Which source files each page came from, and where to start for unwritten ones |
 | `_template/` | An empty page for each topic |
@@ -58,7 +60,7 @@ The scripts in `tools/`. Each prints its full usage when started with `-h`: do n
 
 | Script | Use it to |
 |---|---|
-| `branch.py` | start a branch with its own folder, see the work of other sessions, open a pull request with the GitHub CLI |
+| `branch.py` | start a branch, bring the main folder up to date, see the work of other sessions, open a pull request with the GitHub CLI |
 | `status.py` | see what is unfinished and what to do next |
 | `new_db.py`, `scout.py` | set up a new database; list the source files likely to answer each topic |
 | `new_topic.py` | start a topic: prints what to answer and where to look |
@@ -90,13 +92,14 @@ The scripts in `tools/`. Each prints its full usage when started with `-h`: do n
 - **If your tool blocks a command**, such as a download, a commit or a push, ask for its permission and run the
   same command again. Do not look for a way around it. `guides/assistants.md` lists what the scripts need.
 - **Name no database in the guides, scripts, templates, hooks or skills.** They serve every database.
-- **Every page is a lesson**, or for a page to search in, the short form of one: `guides/lessons.md`.
+- **Every page has the same form**, and a page to search in has a short one: `guides/lessons.md`. No quizzes, no
+  closed boxes, and no counts of pages, sections or files.
 - **Simple English.** All text on the pages follows `guides/writing.md`. Read it before you write or
   change a sentence, then run `tools/prose.py`.
 - **One subject per page.** Each explanation lives on one page and others link to it. Keep a page or
   script under about 12,000 characters.
 - **The code is the authority**, at the commit recorded in `assets/databases.js`. Never guess.
-- **The Overview names the commit.** `assets/site.js` shows the commit in `source` and its `date` there,
+- **The Overview names the commit.** `assets/site.js` shows the commit in `source` and its `date` there and on the front page,
   and the `version` in each footer. They come from the entry. Do not write them on a page by hand.
 - **Never use or change the owner's own clones.** Source code comes only from the temporary folder
   of `tools/source.py`. Edit nothing there, and put build output in a folder beside it.

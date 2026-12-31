@@ -15,8 +15,6 @@
 <nav aria-label="Topics"><div id="tabs"></div></nav>
 <header>
   <h1>Which thread does the work?</h1>
-  <p class="meta"><span>About 4 minutes</span> <span>You need: <a href="clients.html">How does a program talk to the database?</a></span>
-    <a href="#details">Go to the details</a></p>
 </header>
 <main>
 <p>The database runs inside your process and starts a fixed number of <b>worker threads</b>. The thread that
@@ -45,109 +43,95 @@
     from your program.</p>
   <p>For this reason, a few commits take much longer than the others. These commits run a checkpoint.</p>
 
-  <h2>Check yourself</h2>
-  <div class="check" id="check1"><p>A commit makes the log, the file of recent changes, larger than 16 MB. No
-    other transaction writes, and the settings have their default values. What happens?</p></div>
-  <div class="check" id="check2"><p>A program has the file open for writes. A second program opens the same file
-    for writes. What happens?</p></div>
+  <h2>Several connections, one queue and one set of workers</h2>
+  <p>LadybugDB runs inside the process of the application. When a database opens, it starts a fixed
+    number of worker threads. The default is one for each hardware thread. All connections share
+    them.</p>
+  <div class="card">
+    <div class="lane"><b>Application threads</b><div class="row"><span class="box">connection
+      1</span><span class="box">connection 2</span></div></div>
+    <div class="lane"><b>Task queue</b><div class="row"><span class="box">pipeline A</span><span
+      class="box">pipeline B</span><span class="box">pipeline C</span></div></div>
+    <div class="lane"><b>Worker threads</b><div class="row"><span class="box">1</span><span
+      class="box">2</span><span class="box">3</span><span class="box">4</span></div></div>
+    <p class="mute">Source:
+      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/common/task_system/task_scheduler.cpp">task_scheduler.cpp</a>,
+      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/processor/processor.cpp">processor.cpp</a>.</p>
+  </div>
+  <p>The thread that calls <code>query</code> parses and plans the query, and divides the plan into
+    tasks, one for each <a href="query-execution.html">pipeline</a>. It puts a task in the queue
+    and sleeps until the task ends. A worker takes the first task in the queue that accepts another
+    thread.</p>
 
-  <h2 id="details">In depth</h2>
-  <p>All other facts, with links to the source code. <button id="openAll">Open all</button></p>
-  <details>
-    <summary>Several connections, one queue and one set of workers</summary>
-    <p>LadybugDB runs inside the process of the application. When a database opens, it starts a fixed
-      number of worker threads. The default is one for each hardware thread. All connections share
-      them.</p>
-    <div class="card">
-      <div class="lane"><b>Application threads</b><div class="row"><span class="box">connection
-        1</span><span class="box">connection 2</span></div></div>
-      <div class="lane"><b>Task queue</b><div class="row"><span class="box">pipeline A</span><span
-        class="box">pipeline B</span><span class="box">pipeline C</span></div></div>
-      <div class="lane"><b>Worker threads</b><div class="row"><span class="box">1</span><span
-        class="box">2</span><span class="box">3</span><span class="box">4</span></div></div>
-      <p class="mute">Source:
-        <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/common/task_system/task_scheduler.cpp">task_scheduler.cpp</a>,
-        <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/processor/processor.cpp">processor.cpp</a>.</p>
-    </div>
-    <p>The thread that calls <code>query</code> parses and plans the query, and divides the plan into
-      tasks, one for each <a href="query-execution.html">pipeline</a>. It puts a task in the queue
-      and sleeps until the task ends. A worker takes the first task in the queue that accepts another
-      thread.</p>
-  </details>
-  <details>
-    <summary>Which thread runs a task: four cases, and the limits</summary>
-    <p>Choose a task.</p>
-    <div class="card">
-      <div class="list" id="who"></div>
-      <p id="whoText"></p>
-    </div>
-    <p>Two numbers limit the threads. The number of workers is constant after the database opens
-      (<code>maxNumThreads</code>). The <code>threads</code> setting of a connection limits how many
-      workers can work on one of its tasks.</p>
-  </details>
-  <details>
-    <summary>What starts a checkpoint and other work, and which call waits</summary>
-    <p>Other databases do this work in the background. Here it is a part of a call from the application:</p>
-    <div class="card">
-      <table><tr><th>Work</th><th>What starts it, and which call waits</th></tr>
-        <tr><td><a href="recovery.html">Checkpoint</a></td><td>each of these causes a checkpoint, and its
-          caller waits. If <code>auto_checkpoint</code> is off, the first two do not
-          <ul>
-            <li>a commit that makes the log larger than 16 MB while no other transaction writes</li>
-            <li><code>COPY FROM</code></li>
-            <li>the creation of a large index</li>
-            <li>the <code>CHECKPOINT</code> statement</li>
-            <li>the close of the database</li>
-          </ul></td></tr>
-        <tr><td>Removal of old row versions</td><td>the checkpoint. A database in memory has no
-          checkpoints. It removes them after a commit</td></tr>
-        <tr><td><a href="memory.html">Eviction</a> of cached pages</td><td>the thread that needs
-          memory</td></tr>
-        <tr><td><a href="writes.html#statistics">Statistics</a></td><td>the plan of a query, or
-          <code>ANALYZE</code></td></tr>
-        <tr><td>Recovery</td><td>the call that opens the database</td></tr>
-      </table>
-    </div>
-  </details>
-  <details>
-    <summary>What the threads share, and how each part is protected</summary>
-    <p>The threads of one database share all the parts below. Each part has its own protection, so there
-      is no single lock for the whole database.</p>
-    <div class="card">
-      <table><tr><th>Shared part</th><th>Protection</th></tr>
-        <tr><td>Task queue</td><td>one mutex (a lock that only one thread can hold)</td></tr>
-        <tr><td>Cached pages</td><td>a state and a version number for each page. Atomic operations change
-          them</td></tr>
-        <tr><td>Changed rows</td><td><a href="transactions.html">row versions</a>. A writer keeps its new
-          rows private until commit</td></tr>
-        <tr><td>Catalog</td><td>versions of each entry, and one lock for each list</td></tr>
-        <tr><td>Transactions and commit order</td><td>one mutex. A thread does not hold it during the
-          write to the log</td></tr>
-      </table>
-    </div>
-  </details>
-  <details id="open-twice">
-    <summary>What happens if you open one file twice</summary>
-    <p>A database that opens a file for writes locks it. A read-only open takes no lock on that file, so
-      there can be one writer and several readers.</p>
-    <div class="card">
-      <table class="matrix"><tr><th>Already open for writes</th><th>Open for writes</th><th>Open
-        read-only</th></tr>
-        <tr><td>by another process</td><td>refused</td><td>permitted, if no checkpoint runs and no
-          checkpoint is incomplete</td></tr>
-        <tr><td>by the same process</td><td>refused</td><td>permitted, with the same exception</td></tr>
-      </table>
-      <p class="mute">Source:
-        <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/storage_manager.cpp">storage_manager.cpp</a>,
-        <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/main/database.cpp">database.cpp</a>,
-        <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/wal/wal_replayer.cpp">wal_replayer.cpp</a>,
-        <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/test/api/db_locking_test.cpp">db_locking_test.cpp</a>.</p>
-    </div>
-    <p>A read-only database loads the log and the catalog once, when it opens. It does not see later
-      commits of the writer. To see them, open it again. A checkpoint of the writer also changes pages
-      that an open reader uses. If a writer is busy, do not keep a reader open for a long time. If you
-      need several writers, use one process, one <code>Database</code> and many connections.</p>
-  </details>
+  <h2>Which thread runs a task: four cases, and the limits</h2>
+  <p>Choose a task.</p>
+  <div class="card">
+    <div class="list" id="who"></div>
+    <p id="whoText"></p>
+  </div>
+  <p>Two numbers limit the threads. The number of workers is constant after the database opens
+    (<code>maxNumThreads</code>). The <code>threads</code> setting of a connection limits how many
+    workers can work on one of its tasks.</p>
+
+  <h2>What starts a checkpoint and other work, and which call waits</h2>
+  <p>Other databases do this work in the background. Here it is a part of a call from the application:</p>
+  <div class="card">
+    <table><tr><th>Work</th><th>What starts it, and which call waits</th></tr>
+      <tr><td><a href="recovery.html">Checkpoint</a></td><td>each of these causes a checkpoint, and its
+        caller waits. If <code>auto_checkpoint</code> is off, the first two do not
+        <ul>
+          <li>a commit that makes the log larger than 16 MB while no other transaction writes</li>
+          <li><code>COPY FROM</code></li>
+          <li>the creation of a large index</li>
+          <li>the <code>CHECKPOINT</code> statement</li>
+          <li>the close of the database</li>
+        </ul></td></tr>
+      <tr><td>Removal of old row versions</td><td>the checkpoint. A database in memory has no
+        checkpoints. It removes them after a commit</td></tr>
+      <tr><td><a href="memory.html">Eviction</a> of cached pages</td><td>the thread that needs
+        memory</td></tr>
+      <tr><td><a href="writes.html#statistics">Statistics</a></td><td>the plan of a query, or
+        <code>ANALYZE</code></td></tr>
+      <tr><td>Recovery</td><td>the call that opens the database</td></tr>
+    </table>
+  </div>
+
+  <h2>What the threads share, and how each part is protected</h2>
+  <p>The threads of one database share all the parts below. Each part has its own protection, so there
+    is no single lock for the whole database.</p>
+  <div class="card">
+    <table><tr><th>Shared part</th><th>Protection</th></tr>
+      <tr><td>Task queue</td><td>one mutex (a lock that only one thread can hold)</td></tr>
+      <tr><td>Cached pages</td><td>a state and a version number for each page. Atomic operations change
+        them</td></tr>
+      <tr><td>Changed rows</td><td><a href="transactions.html">row versions</a>. A writer keeps its new
+        rows private until commit</td></tr>
+      <tr><td>Catalog</td><td>versions of each entry, and one lock for each list</td></tr>
+      <tr><td>Transactions and commit order</td><td>one mutex. A thread does not hold it during the
+        write to the log</td></tr>
+    </table>
+  </div>
+
+  <h2 id="open-twice">What happens if you open one file twice</h2>
+  <p>A database that opens a file for writes locks it. A read-only open takes no lock on that file, so
+    there can be one writer and several readers.</p>
+  <div class="card">
+    <table class="matrix"><tr><th>Already open for writes</th><th>Open for writes</th><th>Open
+      read-only</th></tr>
+      <tr><td>by another process</td><td>refused</td><td>permitted, if no checkpoint runs and no
+        checkpoint is incomplete</td></tr>
+      <tr><td>by the same process</td><td>refused</td><td>permitted, with the same exception</td></tr>
+    </table>
+    <p class="mute">Source:
+      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/storage_manager.cpp">storage_manager.cpp</a>,
+      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/main/database.cpp">database.cpp</a>,
+      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/wal/wal_replayer.cpp">wal_replayer.cpp</a>,
+      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/test/api/db_locking_test.cpp">db_locking_test.cpp</a>.</p>
+  </div>
+  <p>A read-only database loads the log and the catalog once, when it opens. It does not see later
+    commits of the writer. To see them, open it again. A checkpoint of the writer also changes pages
+    that an open reader uses. If a writer is busy, do not keep a reader open for a long time. If you
+    need several writers, use one process, one <code>Database</code> and many connections.</p>
 </main>
 <script src="../assets/databases.js"></script>
 <script src="../assets/site.js"></script>

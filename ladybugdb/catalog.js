@@ -10,15 +10,7 @@ const alter = [
 const who = ['A, which runs the ALTER', 'B, which started before the ALTER', 'C, which starts now'];
 const fig = steps($('figure'), {
   names: ['Next: add a column', 'Next: commit', 'Show me', 'Next: a rollback'],
-  guess: {
-    at: 2,
-    answers: [
-      ['id, name, age', '<b>No.</b> B started before the commit, so the new version stays hidden from it.'],
-      ['id, name', '<b>✓ Yes.</b> The new version has the commit time 9, and B started before that.'],
-      ['None: B gets an error', '<b>No.</b> The old version is still there, so B can continue.']
-    ],
-    shown: 'B sees <code>id, name</code>. The new version has the commit time 9, and B started before that.'
-  },
+  notes: {3: 'B sees <code>id, name</code>. The new version has the commit time 9, and B started before that.'},
   draw: i => {
     versions.innerHTML = '';
     const [list, sees] = alter[i];
@@ -34,16 +26,6 @@ const versions = el('div', {className: 'cells'}, fig.picture);
 const view = el('table', {}, fig.picture);
 fig.show(0);
 
-ask($('check1'), [
-  ['An error', 'Only one open transaction can change an entry.', true],
-  ['A second new version', 'Two new versions of one entry cannot exist at the same time.'],
-  ['It waits', 'The engine does not wait here. The second transaction gets an error.']
-]);
-ask($('check2'), [
-  ['It uses the old plan', 'The version number of the catalog changed, so the engine does not use the old plan.'],
-  ['The engine plans it again', 'Each change increases the version number of the catalog. The engine sees this and makes a new plan.', true],
-  ['It fails', 'The engine makes a new plan. The program does not have to prepare the query again.']
-]);
 
 /* a string in memory */
 function drawString() {
