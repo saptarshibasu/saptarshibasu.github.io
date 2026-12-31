@@ -44,12 +44,11 @@ first on a file that you do not know. Use `show <file> 80-160` when both are not
 
 - Give the page the form that `lessons.md` describes: a question as the title, one figure, then one section
   for each mechanism. Keep the standard file name.
-- Show it before telling it: a diagram or table first, then at most a short paragraph.
+- Show it before telling it: a diagram or table first, then the text that it needs.
 - Draw what has a shape: file and page layouts, trees, before and after. Label every part and
   explain its notation next to it. Use one running example across the database's pages.
 - Interactive only when stepping or changing a value teaches something a picture cannot.
-- Read `writing.md` first and follow it for every sentence, label and text in a script. Define a term
-  where it first appears.
+- Read `writing.md` first and follow it for every sentence, label and text in a script.
 - Do not repeat a diagram in text, or another page: link to it. Put new facts in the existing
   diagram when they fit there.
 - Write in your own words and draw your own diagrams. Never copy documentation text, figures,
@@ -57,7 +56,7 @@ first on a file that you do not know. Use `show <file> 80-160` when both are not
 - Link claims to the source. Write `href="src:path/in/the/repository"`: `tools/links.py` puts in the
   address at the recorded commit.
 
-**Size.** Keep a page and a script under about 12,000 characters and HTML lines near 100. Move a
+**Size.** Never cut an explanation to meet a limit: split the page. Keep a page and a script under about 12,000 characters and HTML lines near 100. Move a
 script over 50 lines to `<page>.js`. Split a page with two subjects into parts named after the
 topic, such as `indexes-hash.html`, and list them under `parts` in the database's entry; the first
 part keeps the topic's own file name.

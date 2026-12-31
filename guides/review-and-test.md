@@ -15,7 +15,8 @@ page. Try to disprove each one:
 4. **Order and lifetime.** What happens first, and when exactly is a file or structure removed?
 5. **Agreement.** Do two places on the page, or two pages, say different things or use a word in two
    senses? Do the diagram, its labels and the text agree?
-6. **Names.** Are the project's own technical names used, and each explained where it first appears?
+6. **Names and introductions.** Are the project's own technical names used? Read the page from the top: apply both rules
+   of "Introduce it before you use it" in `writing.md` to each sentence, and open each link that replaces an explanation.
 7. **Gaps.** Is every question of the topic in `topics.md` answered, with a picture where there is a
    layout or a sequence? Say on the page what does not exist in this database.
 8. **Examples.** `python tools/run.py <id> <topic>` prints the real results. Compare them with the
@@ -25,9 +26,6 @@ page. Try to disprove each one:
 10. **Language.** Read each sentence against `writing.md`: one name for each thing, one meaning for each
     word, no text that looks generated. After a rewrite, run `python tools/claims.py --lost`: it lists
     numbers, code terms and words such as "only" that are no longer there.
-11. **Clear to a reader who cannot see the code.** For each sentence, ask: who does this, which one exactly, how do I
-    do it, and what changes for me? If the page does not answer, use "Write for a reader who cannot see the code" in
-    `writing.md`.
 
 Fix what you find in your own new text.
 

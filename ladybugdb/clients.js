@@ -33,11 +33,11 @@ fig.show(0);
 
 /* prepared statements */
 const prep = [
-  ['No change: same parameter types', 'The engine uses the stored physical plan again. It does not parse, bind, plan or map the statement.'],
-  ['A parameter has a different type', 'The engine binds and plans the statement again for the new types, and stores the new plan.'],
-  ['The schema of a table changed', 'Every catalog change increases a version number. The stored plan has an older number, so the engine plans the statement again.'],
-  ['The statement has a parameter in SKIP or LIMIT', 'The number is a part of the plan, so the engine plans the statement again for every run.'],
+  ['No change: same parameter types', 'The engine runs the stored plan again. It makes no new plan.'],
+  ['A parameter has a different type', 'A plan is made for exact types. The engine makes a new plan for the new types, and stores it.'],
+  ['The definition of a table changed', 'The change increased the version number. The stored plan has an older number, so the engine makes a new plan.'],
+  ['The statement has a parameter in SKIP or LIMIT', 'The value of this parameter is a part of the plan. So the engine makes a new plan for every run.'],
   ['The statement uses a table of another database',
-    'The program opened a second database from this one with <code>ATTACH</code>. The version number does not show all changes there: another program can change that database. So the engine plans the statement again for every run.']
+    'The statement <a href="data-sources.html#attach"><code>ATTACH</code></a> opens a second database next to this one. Another program can change the tables there, and this does not increase the version number here. The engine cannot know if the stored plan is still correct, so it makes a new plan for every run.']
 ];
 choices($('prep'), prep.map(p => p[0]), i => { $('prepText').innerHTML = prep[i][1]; });

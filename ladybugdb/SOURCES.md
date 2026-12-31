@@ -273,6 +273,7 @@ A summary: see the pages it links to.
 - `src/processor/operator/persistent/reader/npy/npy_reader.cpp`
 - `src/processor/operator/persistent/reader/parquet/parquet_reader.cpp`
 - `src/storage/table/foreign_rel_table.cpp`
+- `src/main/database_manager.cpp`
 
 ## extensions.html
 

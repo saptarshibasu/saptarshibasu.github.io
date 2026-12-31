@@ -41,7 +41,7 @@
   <p><b>The commit waits for the disk.</b> The program gets its answer only after the records are on the
     disk. Thus a commit that succeeded is safe, although the data file did not change.</p>
   <p><b>One exception:</b> rows from a bulk load are not in the log. They are safe after a <a
-    href="writes.html#copy">checkpoint</a>.</p>
+    href="writes.html">checkpoint</a>.</p>
   <p><b>A crash during a checkpoint is a normal case.</b> The new pages are still in a separate file. Recovery copies
     them again, and a second copy causes no damage.</p>
 
@@ -67,7 +67,7 @@
     <table><tr><th>In the log</th><th>Not in the log</th></tr>
       <tr><td>Rows that a transaction inserted, changed or deleted</td><td>Rows from <code>COPY
         FROM</code>. They go directly to the data file, and the commit usually runs a <a
-        href="writes.html#copy">checkpoint</a></td></tr>
+        href="writes.html">checkpoint</a></td></tr>
       <tr><td><code>CREATE</code>, <code>ALTER</code> and <code>DROP</code> of tables and other catalog
         entries</td><td>The contents of a large new index, for the same reason</td></tr>
       <tr><td>Sequences, and loads of extensions</td><td>Transactions that rolled back</td></tr>

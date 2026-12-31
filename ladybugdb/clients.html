@@ -30,8 +30,8 @@
         <code>Database</code> object. The program sends its queries through this object, one call at a time.</li>
       <li><b>The program calls <code>query</code>.</b> It asks for the people that Alice follows. There are
         three.</li>
-      <li><b>All three rows are in memory.</b> The engine ran the query to its end before the call
-        returned.</li>
+      <li><b>All three rows are in memory.</b> The <b>engine</b>, the part of the database that runs queries, completed
+        the query before the call returned.</li>
       <li><b>The program reads a row.</b> <code>getNext</code> takes the next row from the result. It does not
         run more of the query.</li>
     </ol>
@@ -41,7 +41,7 @@
   <p><b>There is no server between the two.</b> A call to the database is a function call in the same process.
     No network carries the rows.</p>
   <p><b>A complete result has a cost.</b> A large result needs memory for all of its rows. To prevent this, use
-    <code>LIMIT</code>, or write the result to a file with <code>COPY (query) TO</code>.</p>
+    <code>LIMIT</code>, or write the result to a file with <a href="data-sources.html"><code>COPY (query) TO</code></a>.</p>
 
   <h2>The layers inside your process, and queries in parallel</h2>
   <p>LadybugDB has no network protocol, no port and no login.</p>
@@ -67,35 +67,44 @@
       <code>:memory:</code>, or an empty path, makes a new database that has no file. Its data is lost when
       the program closes it.</li>
   </ul>
-  <p>One connection runs one call at a time. Each <code>query</code> or <code>execute</code> holds the
-    lock of the connection until it ends. To run queries in parallel, open one connection for each thread.</p>
+  <p>One connection runs one call at a time. It has a lock: if a second thread uses the same connection, that thread waits
+    until the first call ends. To run queries in parallel, open one connection for each thread.</p>
 
   <h2>What is private to a connection, and what all connections share</h2>
-  <p>Each connection has its own state, for example its open transaction and its <code>timeout</code>. This state
+  <p>Each connection has its own state, for example its open <a href="transactions.html">transaction</a> and its
+    <a href="#stop">time limit</a> for a query. This state
     is a <b>session</b>. It starts when the program makes the <code>Connection</code> object, and ends when the
     program closes it.</p>
   <p>Two queries are in the same session only if the program runs them with the same <code>Connection</code>
-    object. Two connections are two sessions, also in one program. If you set <code>timeout</code> on the
-    first connection, the second one keeps its own value.</p>
+    object. Two connections are two sessions, also in one program. If you change the time limit of
+    the first connection, the second one keeps its own.</p>
   <p>Other things belong to the database, so all of its connections share them. If one connection changes such a
     thing, the change applies to all the others too. For example, if one connection runs <code>USE</code> to select
-    another default database, the other connections also get this default.</p>
+    another <a href="data-sources.html#attach">default database</a>, the other connections also get this default.</p>
   <div class="card">
     <table><tr><th>Private to the connection</th><th>Shared by all connections</th></tr>
-      <tr><td>the open transaction, if any</td><td>data, catalog and buffer pool</td></tr>
-      <tr><td>prepared statements</td><td>attached databases</td></tr>
-      <tr><td>query limits: <code>threads</code>, <code>timeout</code>,
-        <code>var_length_extend_max_depth</code></td><td>the default database (<code>USE</code>) and the
-          default graph (<code>USE GRAPH</code>)</td></tr>
-      <tr><td>planner switches, such as <code>enable_plan_optimizer</code></td><td>storage
-        settings: <code>checkpoint_threshold</code>, <code>auto_checkpoint</code>,
-        <code>spill_to_disk</code>, <code>enable_multi_writes</code></td></tr>
+      <tr><td>the open transaction, if any</td><td>the data, the list of tables (<a
+        href="catalog.html">catalog</a>) and the memory for pages (<a href="memory.html">buffer pool</a>)</td></tr>
+      <tr><td><a href="#prepared">prepared statements</a></td><td><a href="data-sources.html#attach">attached
+        databases</a></td></tr>
+      <tr><td>limits for each query: the number of threads (<code>threads</code>), the <a href="#stop">time</a>
+        (<code>timeout</code>) and the <a href="query-execution-paths.html">length of a path</a>
+        (<code>var_length_extend_max_depth</code>)</td><td>the default database, which <code>USE</code> selects, and
+          the default graph, which <code>USE GRAPH</code> selects</td></tr>
+      <tr><td>settings for the plan, such as <code>enable_plan_optimizer</code>, which turns the <a
+        href="query-planning.html#rules">rewrite rules</a> on or off</td><td>settings for the storage:<br>when a <a href="writes.html">checkpoint</a> runs
+        (<code>checkpoint_threshold</code>, <code>auto_checkpoint</code>)<br>if a bulk load can <a
+        href="memory.html">use the disk</a> (<code>spill_to_disk</code>)<br>if <a
+        href="transactions.html">several transactions can write</a> (<code>enable_multi_writes</code>)</td></tr>
     </table>
     <p class="mute">Source:
       <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/main/settings.cpp">settings.cpp</a>,
       <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/include/main/client_config.h">client_config.h</a>,
       <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/main/database_manager.cpp">database_manager.cpp</a>.</p>
   </div>
+  <p>A <b>graph</b> here is a separate set of tables in the same database. The first one has the name
+    <code>main</code>, and <code>CREATE GRAPH</code> makes another. A query finds only the tables of the default
+    graph.</p>
   <p>To change a setting, run a <code>CALL</code> statement with its name and the new value. This one limits each
     query of the connection to two threads:</p>
   <pre>CALL threads=2;</pre>
@@ -103,10 +112,14 @@
     transaction commits if the statement succeeds, and rolls back if it fails. If you close a
     connection, its open transaction rolls back. See <a href="transactions.html">Transactions</a>.</p>
 
-  <h2>Prepared statements, and when the engine plans them again</h2>
-  <p>The engine parses and plans a <b>prepared statement</b> once. The statement can then run many times
-    with different parameter values. Before each run, the engine checks that the stored plan is still
-    valid. Choose what changed after the last run.</p>
+  <h2 id="prepared">Prepared statements, and when the engine plans them again</h2>
+  <p>Before a query runs, the engine makes a <b>plan</b>: the list of steps that find the result. The page <a
+    href="query-journey.html">Query journey</a> shows how. For a <b>prepared statement</b>, the engine makes the plan
+    once and stores it. The statement can then run many times with different values for its parameters.</p>
+  <p>A stored plan can become wrong, for example after a change to a table. To find this, the database has a
+    <b>version number</b>. A change to the definition of a table increases it. Each stored plan keeps the number from
+    the time when it was made. Before each run, the engine compares the two numbers and makes a few other checks. Choose
+    what changed after the last run.</p>
   <div class="card">
     <div class="list" id="prep"></div>
     <p id="prepText"></p>
@@ -142,7 +155,7 @@
     <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/main/query_result/arrow_query_result.cpp">arrow_query_result.cpp</a> for Arrow.</p>
   <p>After an error, the result has <code>isSuccess()</code> equal to false and contains the message.</p>
 
-  <h2>How to stop a query</h2>
+  <h2 id="stop">How to stop a query</h2>
   <p>The thread that calls <code>query</code> waits until the query ends, so it cannot stop the query itself. There
     are two ways to stop it.</p>
   <ul>
@@ -161,7 +174,7 @@
       no effect on the query.</li>
     <li>A call to <code>interrupt()</code> sets it to true. If there is a time limit, the thread that waits for the query
       measures the time, and sets it to true at the limit.</li>
-    <li>The threads that work on the query run its operators. Each operator reads <code>interrupted</code> before it makes
+    <li>An <a href="query-execution.html">operator</a> is one step of the plan. Each operator reads <code>interrupted</code> before it makes
       its next batch of rows. If the value is true, the operator stops with an error.</li>
     <li>The call to <code>query</code> returns a result with the error <code>Interrupted.</code> The connection can then
       run another query.</li>
@@ -173,10 +186,9 @@
     <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/processor/operator/physical_operator.cpp">physical_operator.cpp</a>.</p>
 
   <h2>Who can read the data: no users and no passwords</h2>
-  <p>The core has no users, passwords or permissions. Any person who can open the file can read all of
-    it. The file system and your application must protect the file. The grammar accepts <code>CREATE
-    USER</code> and <code>CREATE ROLE</code>, but the core only sends them to an <a
-    href="extensions.html">extension</a>. If you open the database read-only, it refuses every write.</p>
+  <p>LadybugDB has no users, passwords or permissions. Any person who can open the file can read all of
+    it. The file system and your application must protect the file. An <a href="extensions.html">extension</a> can
+    add the statements <code>CREATE USER</code> and <code>CREATE ROLE</code>. Without one, they give an error. If you open the database read-only, it refuses every write.</p>
 </main>
 <script src="../assets/databases.js"></script>
 <script src="../assets/site.js"></script>
