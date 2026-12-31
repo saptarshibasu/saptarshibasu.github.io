@@ -6,7 +6,7 @@
 <title>Layout test</title>
 </head>
 <body>
-<p>Opens every page at four widths and in both themes, and uses every control. Run it with
+<p>Opens every page at four widths and in both themes, uses every control and clicks every tab. Run it with
   <code>python tools/layout.py [database id] [page.html ...]</code>, or open this page from a local
   server as <code>tools/layout.html?db=&lt;id&gt;</code>.</p>
 <pre id="out">running</pre>
@@ -147,6 +147,32 @@ async function test(path, width) {
   page.frame.remove();
 }
 
+// Clicks every tab of a database as a reader does: each must open another page and mark itself.
+async function clickTabs(path) {
+  const frame = document.createElement('iframe');
+  frame.style.cssText = 'position:absolute;left:0;top:0;width:1280px;height:900px;border:0;visibility:hidden';
+  const loads = act => new Promise(done => {
+    frame.onload = () => done(true);
+    setTimeout(() => done(false), 5000);
+    act();
+  });
+  const go = () => loads(() => { frame.src = `../${path}?${Math.random()}`; if (!frame.isConnected) document.body.append(frame); });
+  const tabs = () => [...frame.contentDocument.querySelectorAll('.groups > *, .topics > *, .subtabs > *')]
+    .filter(e => !e.matches('small, .planned'));
+  await go();
+  const count = tabs().length;
+  for (let i = 0; i < count; i++) {
+    await go();
+    const tab = tabs()[i], label = tab.textContent, row = tab.parentElement.className.split(' ')[0];
+    const moved = await loads(() => tab.click());
+    const on = moved && frame.contentDocument.querySelector(`.${row} .on`);
+    if (!moved) note(`${path}: the tab "${label}" does not open a page`);
+    else if (!on || on.textContent !== label) note(`${path}: the tab "${label}" opens a page that does not mark it`);
+  }
+  if (!count) note(`${path}: no tabs`);
+  frame.remove();
+}
+
 // ?shot=<path>&top=<px>: the page at two widths, side by side, for a picture of what a reader sees
 async function shot(path) {
   document.body.replaceChildren();
@@ -172,6 +198,10 @@ async function shot(path) {
   for (const path of pages) for (const width of WIDTHS) {
     $out.textContent = `${path} at ${width}px`;
     try { await test(path, width); } catch (e) { note(`${path}: ${e.message}`); document.querySelectorAll('iframe').forEach(f => f.remove()); }
+  }
+  for (const id of new Set(pages.filter(p => p.includes('/')).map(p => p.split('/')[0]))) {
+    $out.textContent = `tabs of ${id}`;
+    try { await clickTabs(pages.find(p => p.startsWith(id + '/'))); } catch (e) { note(`${id}: tabs: ${e.message}`); }
   }
   const result = [`${pages.length} pages at ${WIDTHS.join(', ')} px, ${problems.length} problems`, ...problems].join('\n');
   $out.textContent = result;

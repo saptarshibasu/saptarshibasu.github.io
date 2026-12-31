@@ -49,9 +49,10 @@ nav{position:sticky;top:0;background:var(--bg);border-bottom:1px solid var(--lin
 .groups small{margin-left:auto;font-size:12px;color:var(--mute)}
 /* the words of both rows line up; a filled tab reaches past them */
 .topics{padding:8px 0;margin-left:-13px}
-.groups button{font:inherit;font-size:14px;color:var(--mute);background:none;border:0;border-bottom:2px solid transparent;border-radius:0;padding:4px 8px;cursor:pointer}
-.groups button:hover{color:var(--ink)}
-.groups button.on{color:var(--ink);font-weight:600;border-color:var(--acc)}
+.groups a,.groups .planned{font-size:14px;color:var(--mute);border-bottom:2px solid transparent;padding:4px 8px}
+.groups a{text-decoration:none}
+.groups a:hover{color:var(--ink)}
+.groups a.on{color:var(--ink);font-weight:600;border-color:var(--acc)}
 .topics a,.topics .planned{font-size:14px;padding:4px 12px;border-radius:8px;border:1px solid transparent;color:var(--ink)}
 .topics a{text-decoration:none}
 .topics .planned{color:var(--mute)}

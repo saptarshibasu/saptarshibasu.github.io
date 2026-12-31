@@ -1,4 +1,4 @@
-"""Opens pages in a hidden browser and uses every control: layout, script errors, contrast.
+"""Opens pages in a hidden browser and uses every control and tab: layout, script errors, contrast.
 
 Usage: python tools/layout.py [database id] [page.html ...]
        python tools/layout.py --shot <folder> <database id> <page.html> ...
