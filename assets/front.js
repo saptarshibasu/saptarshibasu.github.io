@@ -20,10 +20,10 @@ async function repoDetails(repo) {
   }
 }
 
-// The databases as a list or as a grid. The choice stays in the browser.
+// The databases as a grid, or as a list. The choice stays in the browser.
 const VIEWS = {
-  list: ['List', '<path d="M3 5h14M3 10h14M3 15h14"/>'],
-  grid: ['Grid', '<path d="M3.5 3.5h5v5h-5zM11.5 3.5h5v5h-5zM3.5 11.5h5v5h-5zM11.5 11.5h5v5h-5z"/>']
+  grid: ['Grid', '<path d="M3.5 3.5h5v5h-5zM11.5 3.5h5v5h-5zM3.5 11.5h5v5h-5zM11.5 11.5h5v5h-5z"/>'],
+  list: ['List', '<path d="M3 5h14M3 10h14M3 15h14"/>']
 };
 function showView(name) {
   $('dbs').classList.toggle('grid', name === 'grid');
@@ -33,7 +33,7 @@ Object.entries(VIEWS).forEach(([name, [title, icon]]) => {
   const b = el('button', {type: 'button', value: name, title, ariaLabel: title, innerHTML: `<svg viewBox="0 0 20 20" aria-hidden="true">${icon}</svg>`}, $('views'));
   b.onclick = () => { save('view', name); showView(name); };
 });
-showView(saved('view') === 'grid' ? 'grid' : 'list');
+showView(saved('view') === 'list' ? 'list' : 'grid');
 
 DATABASES.forEach(async d => {
   const row = el('li', {}, $('dbs')), text = el('div', {}, row);
