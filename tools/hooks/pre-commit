@@ -25,11 +25,12 @@ if ! out=$("$python" tools/prose.py); then
   exit 1
 fi
 # open the pages that changed, or all of them when a shared file changed
-if ! git diff --cached --quiet -- assets/site.js assets/style.css; then
+if ! git diff --cached --quiet -- assets/site.js assets/style.css assets/lesson.js assets/lesson.css; then
   "$python" tools/layout.py || exit 1
 else
   for db in $(git diff --cached --name-only --diff-filter=d | sed -n 's,^\([a-z][a-z0-9]*\)/.*\.\(html\|js\)$,\1,p' | grep -v '^assets$\|^tools$' | sort -u); do
-    pages=$(git diff --cached --name-only --diff-filter=d -- "$db" | sed -n 's,^[^/]*/\([^/]*\)\.\(html\|js\)$,\1.html,p' | sort -u)
+    pages=$(git diff --cached --name-only --diff-filter=d -- "$db" | sed -n 's,^[^/]*/\([^/]*\)\.\(html\|js\)$,\1.html,p' | sort -u |
+      while read -r page; do if [ -f "$db/$page" ]; then echo "$page"; fi; done)
     case "$pages" in *data.html*) pages= ;; esac
     # shellcheck disable=SC2086
     "$python" tools/layout.py "$db" $pages || exit 1

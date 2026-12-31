@@ -1,86 +1,118 @@
 <!DOCTYPE html>
-<html lang="en" data-db="ladybugdb">
+<html lang="en" data-db="ladybugdb" class="lesson">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Transactions and concurrency - LadybugDB internals</title>
-<meta name="description" content="Transactions and concurrency in LadybugDB: Who sees which change, and when?">
+<title>Who sees a change, and when? - LadybugDB internals</title>
+<meta name="description" content="How LadybugDB readers and writers work at the same time: row versions on a timeline, and the four steps of a commit.">
 <link rel="icon" href="../assets/icon.svg">
-<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/lesson.css">
 </head>
 <body>
 <noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All
   databases</a></p></noscript>
 <nav aria-label="Topics"><div id="tabs"></div></nav>
 <header>
-  <h1>Transactions and concurrency</h1>
+  <h1>Who sees a change, and when?</h1>
+  <p class="meta"><span>About 5 minutes</span> <span>You need: <a href="storage.html">Where is
+    the data on disk?</a></span> <a href="#details">Go to the details</a></p>
 </header>
 <main>
-  <h2>Who sees which row?</h2>
-  <p>Multi-version concurrency control (MVCC) lets readers and writers work at the same time. A row can
-    have an insert version and a delete version. Each version is the ID of the transaction that writes
-    it. At commit, the commit timestamp replaces the ID. A reader sees its own changes, and the changes
-    that were committed before it started. A row is visible if the reader sees its insert and does not
-    see its delete.</p>
-  <div class="card">
-    <label>Reader started at time <b id="tsVal"></b>
-      <input type="range" id="ts" min="0" max="10" value="5"></label>
-    <table class="compact"><thead><tr><th>Row</th><th>Inserted</th><th>Deleted</th><th>Visible?</th></tr></thead><tbody id="rows"></tbody></table>
-    <p class="mute">If two transactions delete or update the same row, the second gets a write-write
-      conflict.</p>
-  </div>
+  <p>Each <b>transaction</b> sees the database as it was at one moment: the moment when the transaction
+    started. Later changes of other transactions stay hidden from it.</p>
 
-  <h2 id="row-versions">Where the versions are</h2>
-  <p>A version number also shows if the change is committed. The ID of an open transaction is always
-    much larger than any commit timestamp.</p>
-  <div class="card">
-    <table><tr><th>Where</th><th>What is there</th></tr>
-      <tr><td><b>Row versions</b>, in
-        memory</td><td><a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/include/storage/table/version_info.h">VersionInfo</a>:
-        the insert and delete version numbers of rows, in blocks of 2,048</td></tr>
-      <tr><td><b>Updated values</b>, in
-        memory</td><td><a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/include/storage/table/update_info.h">UpdateInfo</a>: new values, until a checkpoint writes them into the columns</td></tr>
-      <tr><td><b>Undo buffer</b>, one for each
-        transaction</td><td><a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/include/storage/undo_buffer.h">UndoBuffer</a>: what the transaction inserted, deleted or updated. Commit and rollback use it</td></tr>
-      <tr><td><b>WAL file</b></td><td>the changes of committed transactions, for recovery. The log does
-        not contain data from COPY. COPY causes a checkpoint instead.</td></tr>
-      <tr><td><b>Data file</b></td><td>after a checkpoint,
-        <a href="storage-metadata.html#row-versions">insert and delete status in the
-        metadata</a></td></tr>
+  <section class="figure" id="figure" aria-label="Interactive figure: when each row exists, and what a reader sees">
+    <ol class="steps">
+      <li>Each bar shows the time in which a row exists. The blue line is a <b>reader</b> that starts at time
+        5. It sees each row that the line crosses.</li>
+      <li><b>At time 6, another transaction deletes Bob.</b> The reader still sees Bob, because it started
+        before that. The row stays in the database, with the time of the delete.</li>
+      <li><b>A new reader starts at time 7.</b> The row of Bob is still in the database. Does the new reader
+        see it?</li>
+      <li><b>Each reader has its own view.</b> Move the slider to start the reader at a different time.</li>
+    </ol>
+  </section>
+
+  <h2>Why does it work this way?</h2>
+  <p>Readers and writers can work at the same time. A writer keeps the old version of a row, so a reader that
+    started earlier can still use it.</p>
+  <p>This method has the name <b>MVCC</b>: multi-version concurrency control. A transaction also sees its
+    own changes.</p>
+  <p>Two writers can still have a conflict. If two transactions delete or update the same row, the second gets
+    a <b>write-write conflict</b>.</p>
+
+  <h2 id="commit">How does a change become visible?</h2>
+  <p>A change is private at first. Follow it to the data file.</p>
+  <section class="figure" id="commitFigure" aria-label="Interactive figure: the four steps of a commit">
+    <ol class="steps">
+      <li><b>Write.</b> The change is in the private memory of the transaction. No other transaction can see
+        it.</li>
+      <li><b>Log.</b> At commit, the transaction writes its records to the shared log.</li>
+      <li><b>Publish.</b> The change becomes visible. Transactions that start after this moment see it.</li>
+      <li><b>Checkpoint.</b> Later, a checkpoint writes the change into the data file.</li>
+    </ol>
+  </section>
+  <p>What happens after a crash at each step: <a href="recovery.html">Logging and recovery</a>.</p>
+
+  <h2>Check yourself</h2>
+  <div class="check" id="check1"><p>A reader started at time 5. At time 6, Bob is deleted. At time 9, the same
+    reader reads again. Does it see Bob?</p></div>
+  <div class="check" id="check2"><p>Two open transactions change the age of Carol. What does the second one
+    get?</p></div>
+
+  <h2 id="details">Details</h2>
+  <p>You do not need these to understand the idea. <button id="openAll">Open all</button></p>
+  <details>
+    <summary>The exact rule for one row</summary>
+    <p>A row can have an insert version and a delete version. Each version is the ID of the transaction that
+      writes it. At commit, the commit timestamp replaces the ID.</p>
+    <p>A reader sees its own changes, and the changes that were committed before it started. A row is visible
+      if the reader sees its insert and does not see its delete.</p>
+    <p>A version number also shows if the change is committed. The ID of an open transaction is always much
+      larger than any commit timestamp.</p>
+  </details>
+  <details id="row-versions">
+    <summary>Where the versions are</summary>
+    <table>
+      <thead><tr><th>Where</th><th>What is there</th></tr></thead>
+      <tbody>
+        <tr><td><b>Row versions</b>, in memory</td><td><a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/include/storage/table/version_info.h">VersionInfo</a>:
+          the insert and delete version numbers of rows, in blocks of 2,048</td></tr>
+        <tr><td><b>Updated values</b>, in memory</td><td><a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/include/storage/table/update_info.h">UpdateInfo</a>:
+          new values, until a checkpoint writes them into the columns</td></tr>
+        <tr><td><b>Undo buffer</b>, one for each transaction</td><td><a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/include/storage/undo_buffer.h">UndoBuffer</a>:
+          what the transaction inserted, deleted or updated. Commit and rollback use it</td></tr>
+        <tr><td><b>WAL file</b></td><td>the changes of committed transactions, for recovery. The log does not
+          contain data from COPY. COPY causes a checkpoint instead</td></tr>
+        <tr><td><b>Data file</b></td><td>after a checkpoint, <a href="storage-metadata.html#row-versions">insert
+          and delete status in the metadata</a></td></tr>
+      </tbody>
     </table>
-  </div>
-  <h2 id="commit">Commit: from private changes to durable data</h2>
-  <p>Choose a stage of a write transaction.</p>
-  <div class="card">
-    <div class="row" id="txSteps"></div>
-    <p id="txText"></p>
-  </div>
-  <p>What happens after a crash at each stage: <a href="recovery.html">Logging and recovery</a>.</p>
+  </details>
+  <details>
+    <summary>The four steps of a commit, with the names in the source</summary>
+    <ol>
+      <li><b>Write.</b> New rows go to LocalStorage, undo records to the UndoBuffer, and log records to a
+        LocalWAL. By default several write transactions can run at the same time
+        (<code>enable_multi_writes</code>).</li>
+      <li><b>Log.</b> At commit, the transaction writes the LocalWAL to the shared WAL.</li>
+      <li><b>Publish.</b> The transaction commits LocalStorage and UndoBuffer, in WAL order.</li>
+      <li><b>Checkpoint.</b> The Checkpointer applies the changes to the data files.</li>
+    </ol>
+  </details>
+  <details>
+    <summary>Commits that run a checkpoint immediately</summary>
+    <p>COPY FROM into a native database runs a checkpoint at commit if <code>auto_checkpoint</code> is on. Some
+      CREATE INDEX statements do the same.</p>
+    <p>Such a commit first waits until other write transactions end. If this takes too long, the commit fails
+      and the transaction rolls back.</p>
+  </details>
+  <p class="related">Related: <a href="writes.html">Writes and maintenance</a>,
+    <a href="storage-metadata.html#row-versions">row versions on disk</a>.</p>
 </main>
 <script src="../assets/databases.js"></script>
 <script src="../assets/site.js"></script>
-<script>
-/* MVCC */
-const versions = [['Alice', 1, null], ['Bob', 2, 6], ['Carol', 4, null], ['Dan', 8, null]];
-function visibility() {
-  const start = +$('ts').value;
-  $('tsVal').textContent = start;
-  $('rows').innerHTML = versions.map(([n, ins, del]) => {
-    const why = ins > start ? 'no: the insert is later' : del !== null && del <= start ? 'no: already deleted' : 'yes';
-    return `<tr><td>${n}</td><td>committed at ${ins}</td><td>${del === null ? '-' : 'committed at ' + del}</td><td>${why}</td></tr>`;
-  }).join('');
-}
-$('ts').oninput = visibility;
-visibility();
-
-/* commit */
-const tx = [
-  ['1. Write', 'New rows go to LocalStorage, undo records to the UndoBuffer, and log records to a LocalWAL. Other transactions cannot see them. By default several write transactions can run at the same time (<code>enable_multi_writes</code>).'],
-  ['2. Log', 'At commit, the transaction writes the LocalWAL to the shared WAL.'],
-  ['3. Publish', 'The transaction commits LocalStorage and UndoBuffer, in WAL order. Later transactions can see the changes.'],
-  ['4. Checkpoint', 'Later, the Checkpointer applies the changes to the data files. COPY FROM into a native database runs a checkpoint at commit if auto_checkpoint is on. Some CREATE INDEX statements do the same. Such a commit first waits until other write transactions end. If this takes too long, the commit fails and the transaction rolls back.']
-];
-choices($('txSteps'), tx.map(t => t[0]), i => { $('txText').innerHTML = tx[i][1]; });
-</script>
+<script src="../assets/lesson.js"></script>
+<script src="transactions.js"></script>
 </body>
 </html>

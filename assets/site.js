@@ -19,7 +19,7 @@ function choices(box, labels, pick) {
 }
 
 // Overview: the path of one request, then every group with its topics and what each answers.
-function drawMap(pages, box) {
+function drawMap(pages, box, groups = $('mapTopics') || box) {
   const topic = (parent, [file, title, , , planned]) => planned
     ? el('span', {className: 'planned', textContent: title}, parent)
     : el('a', {href: file, textContent: title}, parent);
@@ -32,7 +32,7 @@ function drawMap(pages, box) {
   GROUPS.forEach(([name, about]) => {
     const topics = pages.filter(page => page[2] === name);
     if (!topics.length) return;
-    const layer = el('div', {className: 'layer'}, box);
+    const layer = el('div', {className: 'layer'}, groups);
     const head = el('div', {}, layer);
     el('b', {textContent: name}, head);
     el('span', {textContent: about, className: 'mute'}, head);
@@ -65,6 +65,9 @@ function drawMap(pages, box) {
   const pick = el('select', {}, el('label', {}, bar));
   pick.setAttribute('aria-label', 'Database');
   DATABASES.forEach(d => el('option', {value: d.id, textContent: d.name, selected: d === db}, pick));
+  // the topic this page belongs to: itself, or the one it is a part of
+  const parts = db.parts || {};
+  const topic = Object.keys(parts).find(t => parts[t].some(([file]) => file === current)) || current;
   // stay on the same topic if the other database has it
   pick.onchange = () => {
     const other = DATABASES.find(d => d.id === pick.value);
@@ -73,6 +76,29 @@ function drawMap(pages, box) {
     const page = has(current) || inParts ? current : has(topic) ? topic : 'index.html';
     location.href = `../${other.id}/${page}`;
   };
+
+  if ($('map')) drawMap(db.pages, $('map'));
+
+  // the exact commit is on the Overview only: every source link on the other pages leads to it
+  if (current === 'index.html') {
+    const basis = $('basis') || el('p', {className: 'basis'}, document.querySelector('header h1').parentElement);
+    basis.append(`Version ${db.version}, commit `);
+    const commit = (repo, hash) => el('a', {href: `https://github.com/${repo}/commit/${hash}`, textContent: hash}, basis);
+    commit(db.repo, db.source.split('/').pop());
+    basis.append(` of ${new Date(db.date + 'T00:00:00Z').toLocaleDateString('en-GB', {day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC'})}`);
+    (db.also || []).forEach(([repo, hash]) => {
+      basis.append(`, ${repo} commit `);
+      commit(repo, hash);
+    });
+  }
+
+  const about = el('p', {textContent: `Diagrams are simplified. The linked source is the reference. The ${db.name} pages describe version ${db.version}. `}, foot);
+  el('a', {href: db.source, textContent: 'Source code of that version'}, about);
+  about.append(' · ');
+  el('a', {href: 'NOTICE.txt', textContent: `${db.name} licence notice`}, about);
+
+  // a page in the lesson design has menus, not tabs: lesson.js builds them
+  if (document.documentElement.classList.contains('lesson')) return;
 
   // On narrow screens the tab rows scroll sideways: keep the current choice in view and fade an edge
   // that hides more. Styles are in style.css.
@@ -88,9 +114,6 @@ function drawMap(pages, box) {
   };
 
   const tabs = $('tabs');
-  // the topic this page belongs to: itself, or the one it is a part of
-  const parts = db.parts || {};
-  const topic = Object.keys(parts).find(t => parts[t].some(([file]) => file === current)) || current;
   const link = (box, file, title, on) => {
     const a = el('a', {href: file, textContent: title, className: on ? 'on' : ''}, box);
     if (file === current) a.setAttribute('aria-current', 'page');
@@ -122,8 +145,6 @@ function drawMap(pages, box) {
   rows.forEach(settle);
   window.addEventListener('resize', () => rows.forEach(showEdges));
 
-  if ($('map')) drawMap(db.pages, $('map'));
-
   // previous and next page, in tab order, through the parts of each topic
   const order = db.pages.filter(page => !page[4])
     .flatMap(([file, title]) => (parts[file] || [[file, title]])
@@ -136,21 +157,4 @@ function drawMap(pages, box) {
     el('small', {textContent: label}, a);
     a.append(page[1]);
   });
-
-  // the exact commit is on the Overview only: every source link on the other pages leads to it
-  if (current === 'index.html') {
-    const basis = el('p', {className: 'basis', textContent: `Version ${db.version}, commit `}, document.querySelector('header h1').parentElement);
-    const commit = (repo, hash) => el('a', {href: `https://github.com/${repo}/commit/${hash}`, textContent: hash}, basis);
-    commit(db.repo, db.source.split('/').pop());
-    basis.append(` of ${new Date(db.date + 'T00:00:00Z').toLocaleDateString('en-GB', {day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC'})}`);
-    (db.also || []).forEach(([repo, hash]) => {
-      basis.append(`, ${repo} commit `);
-      commit(repo, hash);
-    });
-  }
-
-  const about = el('p', {textContent: `Diagrams are simplified. The linked source is the reference. The ${db.name} pages describe version ${db.version}. `}, foot);
-  el('a', {href: db.source, textContent: 'Source code of that version'}, about);
-  about.append(' · ');
-  el('a', {href: 'NOTICE.txt', textContent: `${db.name} licence notice`}, about);
 })();

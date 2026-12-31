@@ -108,6 +108,11 @@ if __name__ == '__main__':
         del args[i:i + 2]
     if len(args) == 4 and args[0] == 'put':
         put(*args[1:])
+        page = ROOT / args[1] / args[2]
+        html, tag = page.read_text(encoding='utf-8'), '<script src="../assets/lesson.js"></script>\n'
+        if 'class="lesson"' in html and tag not in html:  # put writes the scripts after site.js again
+            site = '<script src="../assets/site.js"></script>\n'
+            page.write_text(html.replace(site, site + tag), encoding='utf-8', newline='\n')
         args = ['check', *args[1:3]]
     if len(args) < 3 or args[0] != 'check':
         sys.exit(__doc__)

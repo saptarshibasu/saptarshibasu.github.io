@@ -19,6 +19,7 @@ you reach that step. Do not read all the guides or a whole database folder up fr
 | A database already there, no topic named | Write its `planned` topics, starting with the first in the order of `TOPICS`, but Core ideas last. If none is `planned`, write nothing: say the database is complete and offer a review or a version update |
 | A database and a topic, or a question to add to a page | `guides/write-topic.md` for that topic |
 | "Update X", or "what is new in X?" | `guides/update-version.md`: update from the commits added since the recorded one. For the question, only its first step |
+| A page for new readers, or "convert a page to a lesson" | `guides/lessons.md`, then `guides/write-topic.md` |
 | "Review" | `guides/review-and-test.md`. Report findings; change files only if asked |
 
 A database's entry in `assets/databases.js` is the state of the work: `planned` topics are not

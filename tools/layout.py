@@ -1,6 +1,7 @@
 """Opens pages in a hidden browser and uses every control and tab: layout, script errors, contrast.
 
 Usage: python tools/layout.py [database id] [page.html ...]
+       python tools/layout.py <other folder> <page.html> ...   for a draft that is not in the registry
        python tools/layout.py --shot <folder> <database id> <page.html> ...
 --shot tests nothing: it saves pictures of the pages, wide and narrow side by side, to look at.
 
