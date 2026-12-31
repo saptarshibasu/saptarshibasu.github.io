@@ -4,17 +4,19 @@ Reading the code misses things: a message no code prints any more, an automatic 
 that starts with an empty part. Running example statements finds them. Do this once per database,
 then reuse the installation for every topic.
 
-1. **Look for an installation** of the version described, or one close to it.
-2. **Otherwise ask the owner before downloading.** Name the file or package, its official source,
-   its size and its version. One yes covers this database. If the answer is no, go on from the
-   source alone and say so in your report.
-3. **Install it in a temporary folder** outside every repository, for example a Python virtual
-   environment, an unpacked archive or a container. Never build in the source folder, install a
-   service, or connect to a database the owner uses.
-4. **Compare versions.** If the release is not the recorded commit, check with
-   `git -C ../<name> diff --stat <release tag> <commit> -- <files>` that the code you test is the
-   same. If they differ, the recorded commit decides what the page says.
-5. **Use throwaway data** in that folder, and delete it afterwards.
+1. **Prefer the recorded commit itself.** If the project builds with one ordinary command and its
+   build tool is installed, build it from the temporary source folder, in the background, with the
+   output in `<temporary folder>/database-builds/<id>`. Use the project's lock file, and a debug
+   build unless speed matters.
+2. **Otherwise use the official package of the same version.** Ask the owner before downloading it:
+   name the file or package, its source, size and version. If the answer is no, go on from the
+   source alone and say so in your report. If only another version can be had, check with
+   `git diff --stat` that the code you test is the same; the recorded commit decides.
+3. **Keep it separate.** Never install a service or connect to a database the owner uses. Use
+   throwaway data in a temporary folder, and delete it afterwards.
+
+Write the start command and version once under "Running it" at the top of `<id>/SOURCES.md`, so the
+next session need not work it out again.
 
 For each topic, run what the page claims:
 

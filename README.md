@@ -7,7 +7,7 @@ Plain HTML, CSS and JavaScript: no build step.
 index.html          landing page, lists the databases
 assets/             shared styles, helpers, navigation
   databases.js      the topics, and the list of databases with their pages
-ladybugdb/          one folder per database
+<id>/               one folder per database
   SOURCES.md        the source files behind each page
   data.js           example data used by its diagrams
 _template/          an empty page for each topic
@@ -20,8 +20,9 @@ A long topic is split into parts that share one tab: see `parts` in `assets/data
 ## Add or change content
 
 Start with `guides/add-database.md` for a new database, or `guides/write-topic.md` for one topic.
-AI assistants start with `AGENTS.md`: naming a database is enough. Each database's source code is
-expected in a sibling folder of this repository.
+AI assistants start with `AGENTS.md`: naming a database is enough. `python tools/source.py <id>`
+fetches a database's source code into a temporary folder. Turn on the check before each commit once
+per clone: `git config core.hooksPath tools/hooks`.
 
 ## Check and preview
 

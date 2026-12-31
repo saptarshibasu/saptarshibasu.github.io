@@ -1,6 +1,8 @@
 """Opens pages in a hidden browser and uses every control: layout, script errors, contrast.
 
 Usage: python tools/layout.py [database id] [page.html ...]
+       python tools/layout.py --shot <folder> <database id> <page.html> ...
+--shot tests nothing: it saves pictures of the pages, wide and narrow side by side, to look at.
 
 Uses an installed Chrome, Edge or Chromium with a temporary profile. If there is none, it prints an
 address to open in any browser and waits. Exit code 1 if there are problems. Changes nothing.
@@ -48,24 +50,57 @@ def browser():
 args = sys.argv[1:]
 if args and args[0] in ('-h', '--help'):
     sys.exit(__doc__)
+shots = None
+if args and args[0] == '--shot':
+    if len(args) < 4:
+        sys.exit(__doc__)
+    shots, args = Path(args[1]).resolve(), args[2:]
+    shots.mkdir(parents=True, exist_ok=True)
 query = [('report', '1')] + [('page' if a.endswith('.html') else 'db', a) for a in args]
 server = ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Handler, directory=str(ROOT)))
 threading.Thread(target=server.serve_forever, daemon=True).start()
-url = f'http://127.0.0.1:{server.server_port}/tools/layout.html?{urlencode(query)}'
+base = f'http://127.0.0.1:{server.server_port}/tools/layout.html?'
 exe = browser()
-with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as profile:
-    run = subprocess.Popen(
-        [exe, '--headless=new', '--disable-gpu', '--no-first-run', '--window-size=1400,1000',
-         f'--user-data-dir={profile}', url],
-        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) if exe else None
+
+
+def start(profile, url, *more):
+    return subprocess.Popen(
+        [exe, '--headless=new', '--disable-gpu', '--no-first-run', '--hide-scrollbars', *more,
+         f'--user-data-dir={profile}', url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def answer(profile, url):
+    """Opens the address and waits until the page has reported its result."""
+    result.clear()
+    done.clear()
+    run = start(profile, url, '--window-size=1400,1000') if exe else None
     if not run:
         print(f'No Chrome or Edge found. Open this address in a browser:\n{url}', flush=True)
     finished = done.wait(SECONDS)
     if run:
         run.terminate()
         run.wait()
+    if not finished:
+        sys.exit(f'No result after {SECONDS} seconds.')
+    return result[0]
+
+
+with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as profile:
+    if shots:
+        if not exe:
+            sys.exit('Pictures need Chrome or Edge.')
+        for page in args[1:]:
+            path = f'{args[0]}/{page}'
+            if not (ROOT / path).exists():
+                sys.exit(f'{path} does not exist.')
+            height = int(answer(profile, base + urlencode({'shot': path, 'report': 1})))
+            for n, top in enumerate(range(0, height, 1500)):
+                file = shots / f'{args[0]}-{page[:-5]}-{n + 1}.png'
+                start(profile, base + urlencode({'shot': path, 'top': top}), '--window-size=1700,1500',
+                      '--virtual-time-budget=4000', f'--screenshot={file}').wait(60)
+                print(file)
+        sys.exit()
+    text = answer(profile, base + urlencode(query))
 server.shutdown()
-if not finished:
-    sys.exit(f'No result after {SECONDS} seconds.')
-print(result[0])
-sys.exit(0 if ', 0 problems' in result[0] else 1)
+print(text)
+sys.exit(0 if ', 0 problems' in text else 1)

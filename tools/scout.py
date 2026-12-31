@@ -16,9 +16,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 CODE = set('c cc cpp cxx h hh hpp hxx rs go java kt scala py zig swift cs erl ex g4 y yy l'.split())
-SKIP = re.compile(r'(^|/)(third_party|third-party|3rdparty|vendor|vendored|external|extern|deps|'
+SKIP = re.compile(r'(^|/)(dev|xtask|gen|benches|[\w-]+[-_]examples|[\w-]*sqllogictest|third_party|third-party|3rdparty|vendor|vendored|external|extern|deps|'
                   r'node_modules|tests?|testing|testdata|unittests?|benchmarks?|examples?|tools?|'
-                  r'scripts|docs?|contrib|build|generated|bindings?|bin|tpch|tpcds|dsdgen|dbgen)(/|$)|_test\.|_tests\.|Test\.', re.I)
+                  r'scripts|docs?|contrib|build|generated|bindings?|bin|tpch|tpcds|dsdgen|dbgen)(/|$)|_test\.|_tests\.|(^|/)(tests?|mocks?|testing|test_util\w*)\.|Test\.', re.I)
 
 
 def git(folder, *args):
@@ -56,11 +56,15 @@ def scout(folder, commit='HEAD', limit=8):
     code = [n for n in names if n.rsplit('.', 1)[-1] in CODE and not SKIP.search(n)]
     stems = defaultdict(set)     # file without extension -> its words; headers join their source
     first, bytes_of = {}, Counter()
+
     def header(n):
         return n.rsplit('.', 1)[-1] in ('h', 'hh', 'hpp', 'hxx')
 
     def base(n):
-        return n.rsplit('/', 1)[-1].rsplit('.', 1)[0]
+        name = n.rsplit('/', 1)[-1].rsplit('.', 1)[0]
+        if name in ('mod', 'lib', 'index', '__init__') and '/' in n:  # named after its folder
+            name = next((d for d in reversed(n.split('/')[:-1]) if d not in ('src', 'lib')), name)
+        return name
     bodies = defaultdict(list)   # headers join the source file of the same name
     for n in code:
         if not header(n):

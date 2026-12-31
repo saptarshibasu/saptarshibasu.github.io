@@ -2,10 +2,23 @@
 
 ## Review
 
-Try to disprove each new claim against the source, especially words like "all", "only", "never",
-"always" and "one". Then look for missing cases (updates, rollback, bulk load, non-default
-settings), undefined terms and repeated text. Fix what you find in your own new text.
-Then run the page's examples as described in `run-database.md`.
+Do this for every topic before calling it finished, without being asked. Try to disprove the page:
+
+1. **Absolute words.** For each "all", "only", "never", "always", "one", "every" and "until", find the
+   code that could make it false. This is the most common mistake.
+2. **The other paths.** Does the claim still hold for a bulk load, an update, a delete, a rollback, an
+   open reader, an empty table, and with the setting off?
+3. **Reached or only declared.** For each format, option or operator described, find the caller that
+   uses it. Is it on by default?
+4. **Order and lifetime.** What happens first, and when exactly is a file or structure removed?
+5. **Agreement.** Do two places on the page, or two pages, say different things or use a word in two
+   senses? Do the diagram, its labels and the text agree?
+6. **Names.** Are the project's own technical names used, and each explained where it first appears?
+7. **Gaps.** Is every question of the topic in `topics.md` answered, with a picture where there is a
+   layout or a sequence? Say on the page what does not exist in this database.
+8. **Examples.** Run them, as described in `run-database.md`.
+
+Fix what you find in your own new text.
 
 ## Test
 
@@ -16,7 +29,9 @@ Then run the page's examples as described in `run-database.md`.
 2. Run `python tools/layout.py <id> <page.html> ...` and fix every problem. It opens the pages at four
    widths, uses every control, and reports sideways scrolling, script errors, boxes that nothing
    fills, and weak contrast in both themes. Without page names it tests the whole database.
-3. Look at each new page once, narrow and wide: is the diagram readable, does the text make sense?
+3. Look at each new page once: `python tools/layout.py --shot <temporary folder> <id> <page.html>`
+   saves pictures of it, wide and narrow. Is the diagram readable, does the text make sense? Do not
+   start a server or drive a browser by hand for this.
 4. After changing `assets/`, run both scripts without a database id: they then test every database.
    Try the tabs and the database switcher.
 

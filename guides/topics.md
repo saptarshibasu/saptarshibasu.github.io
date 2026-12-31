@@ -3,6 +3,10 @@
 Read only the section for your topic: search for its file name. "Look for" lists words to search for
 in folder, file and function names; projects differ, so treat them as a start.
 
+For a query engine or library without its own storage, keep a topic when the engine does that work on
+other systems' files (for example `writes.html`: how query results are written out). Omit it when the
+work belongs to the application or the storage system, and say so on the Overview.
+
 ## index.html: Overview
 
 The "At a glance" facts and the data model on one small example that later pages reuse. `<div id="map">` draws the map of topics by itself.

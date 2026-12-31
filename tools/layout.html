@@ -114,7 +114,26 @@ async function test(path, width) {
   page.frame.remove();
 }
 
+// ?shot=<path>&top=<px>: the page at two widths, side by side, for a picture of what a reader sees
+async function shot(path) {
+  document.body.replaceChildren();
+  document.body.style.margin = 0;
+  const frames = [[1280, 0], [390, 1300]].map(([width, left]) => {
+    const frame = document.createElement('iframe');
+    frame.style.cssText = `position:absolute;left:${left}px;width:${width}px;height:900px;border:0`;
+    frame.src = '../' + path;
+    document.body.append(frame);
+    return frame;
+  });
+  await Promise.all(frames.map(f => new Promise(done => { f.onload = done; })));
+  const heights = frames.map(f => f.contentDocument.documentElement.scrollHeight);
+  frames.forEach((f, i) => { f.style.height = heights[i] + 'px'; f.style.top = `-${query.get('top') || 0}px`; });
+  document.documentElement.style.overflow = 'hidden';
+  if (query.has('report')) fetch('/layout-result', {method: 'POST', body: String(Math.max(...heights))});
+}
+
 (async () => {
+  if (query.has('shot')) return shot(query.get('shot'));
   const pages = pagesToTest();
   if (!pages.length) note('no such page');
   for (const path of pages) for (const width of WIDTHS) {

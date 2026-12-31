@@ -25,6 +25,8 @@ def files_in(entry, key):
 def check_page(page):
     text, name = read(page), page.relative_to(ROOT).as_posix()
     ids = re.findall(r'\sid="([^"$]+)"', text)
+    if re.search(r'<\w[^>$]*\sid=[^"\'\s]', text):
+        errors.append(f'{name}: put quotes around ids')
     for dup in {i for i in ids if ids.count(i) > 1}:
         errors.append(f'{name}: id "{dup}" is used twice')
     for _, link in re.findall(r'''(?:href|src)=(["'])(.*?)\1''', text):

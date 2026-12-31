@@ -118,7 +118,7 @@ at = links[-1]
 
 # 3. the database's folder
 licences = [n for n in git(source, 'ls-tree', '--name-only', commit).splitlines()
-            if re.match(r'(licen[cs]e|copying|copyright|notice)', n, re.I)]
+            if re.match(r'(licen[cs]e|copying|copyright|notice)\b(?!.*\.(toml|json|ya?ml)$)', n, re.I)]
 found = scout(source, commit)
 start = '\n'.join(f'- `{f}`: ' + (', '.join(f'`{x}`' for x in found[f])
                                  or 'nothing found by name') for f in planned)

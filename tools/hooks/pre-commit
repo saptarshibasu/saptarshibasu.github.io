@@ -1,0 +1,23 @@
+#!/bin/sh
+# Checks a commit before it is made. Turn on once per clone: git config core.hooksPath tools/hooks
+cd "$(git rev-parse --show-toplevel)" || exit 1
+case "$(git var GIT_AUTHOR_IDENT)" in
+  *@users.noreply.github.com\>*) ;;
+  *) echo "The author email is not a GitHub noreply address. See the last rule in AGENTS.md."; exit 1 ;;
+esac
+python=$(command -v python || command -v python3) || { echo "Python not found: nothing checked."; exit 1; }
+if ! out=$("$python" tools/check.py); then
+  echo "$out"
+  exit 1
+fi
+# open the pages that changed, or all of them when a shared file changed
+if ! git diff --cached --quiet -- assets/site.js assets/style.css; then
+  "$python" tools/layout.py || exit 1
+else
+  for db in $(git diff --cached --name-only --diff-filter=d | sed -n 's|^\([a-z][a-z0-9]*\)/.*\.\(html\|js\)$|\1|p' | grep -v '^assets$\|^tools$' | sort -u); do
+    pages=$(git diff --cached --name-only --diff-filter=d -- "$db" | sed -n 's|^[^/]*/\([^/]*\)\.\(html\|js\)$|\1.html|p' | sort -u)
+    case "$pages" in *data.html*) pages= ;; esac
+    # shellcheck disable=SC2086
+    "$python" tools/layout.py "$db" $pages || exit 1
+  done
+fi

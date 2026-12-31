@@ -10,10 +10,11 @@ already.)
 2. The topic's section in `guides/topics.md` (search for its file name).
 3. The topic's section in `<id>/SOURCES.md`.
 4. When changing a page: that page and its `.js` file. When writing a new one: its `_template/`
-   page, and one finished `ladybugdb/` page on the same topic as an example of depth and form.
+   page, and the finished page that `new_topic.py` names as an example of depth and form.
 5. `<id>/data.js`, if it exists and the topic needs the running example.
 
-If the source folder is missing, see step 2 of `add-database.md`.
+Read the source with `python tools/source.py <id> find|files|show`: it searches the recorded commit
+and limits its output.
 
 ## 2. Research
 
@@ -23,6 +24,9 @@ If the source folder is missing, see step 2 of `add-database.md`.
   never used must not be described as what happens.
 - Documentation and comments can be out of date. When they disagree with the code, follow the code
   and say so on the page.
+- Follow each thing through its whole life, not only the simplest path: created, changed, deleted,
+  rolled back, loaded in bulk, reloaded after a restart. For a structure also ask: where is it on
+  disk, byte by byte where fixed; where is its definition recorded; how does a query find it?
 - Check defaults. An example statement must work with default settings, or say which setting to
   change. A test case in the repository is good evidence;
   running it is better: `run-database.md`.
