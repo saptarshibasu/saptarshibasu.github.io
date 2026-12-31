@@ -5,33 +5,29 @@
    Text sizes: 13, 14, 15, 17, 18, 21, 32. Spaces: 4, 8, 12, 16, 24, 32, 48, 64.
    Surfaces: --bg is the page, --side the menu, --card a raised panel, --panel a drawing area or code on it.
    Color themes: every theme sets the same names. assets/theme.js has the list and sets data-theme.
-   Text has a contrast of 4.5 or more in all of them, also white text on --main and --strip.
-   Each group of topics has one color of the theme for its headings: --tone. The strip of a figure is --strip on
-   every page: the green of the theme.
+   Text has a contrast of 4.5 or more in all of them, also white text on --main.
+   Each group of topics has one color of the theme for its headings: --tone. --main is the green of the
+   theme, on every page: the strip of a figure, the main button and the current item of the menu.
    --fwd and --bwd: the two directions of a relationship. Paper always has the first theme. */
 @font-face{font-family:"IBM Plex Sans";src:url(fonts/ibm-plex-sans.woff2) format("woff2");font-weight:100 700;font-display:swap}
 @font-face{font-family:"IBM Plex Mono";src:url(fonts/ibm-plex-mono.woff2) format("woff2");font-display:swap}
 :root,[data-theme=harbor]{
   --bg:#e9eef2;--side:#f8fafb;--card:#ffffff;--panel:#f2f6f8;--ink:#2f3e4d;--text:#465564;--mute:#586674;--line:#dde4e9;--edge:#8d9ba8;
-  --acc:#2f6390;--accSoft:#e6eff6;--main:#3f6f97;--hi:#f8e8c0;--hiEdge:#a87c2c;--ok:#35704f;--bad:#9c4a43;--fwd:#735696;--bwd:#35704f;--shadow:#2f3e4d;
-  --t0:#3a668c;--t1:#2b6a6b;--t2:#8a5340;--t3:#6d558d;--f1:#35787a;--f2:#9c604b;
-  --strip:#35787a}
+  --acc:#2f6390;--accSoft:#e6eff6;--main:#35787a;--hi:#f8e8c0;--hiEdge:#a87c2c;--ok:#35704f;--bad:#9c4a43;--fwd:#735696;--bwd:#35704f;--shadow:#2f3e4d;
+  --t0:#3a668c;--t1:#2b6a6b;--t2:#8a5340;--t3:#6d558d;--f1:#35787a;--f2:#9c604b}
 @media screen{
 [data-theme=meadow]{
   --bg:#ecf0e6;--side:#fafbf7;--card:#ffffff;--panel:#f4f7ef;--ink:#35402f;--text:#4c5846;--mute:#5c6755;--line:#e0e6d8;--edge:#97a38c;
   --acc:#41693f;--accSoft:#eaf2e5;--main:#4d7a4b;--hi:#fae3b4;--hiEdge:#b07a24;--ok:#35704f;--bad:#9c4a43;--fwd:#735696;--bwd:#35704f;--shadow:#35402f;
-  --t0:#41693f;--t1:#7d5a1e;--t2:#2f6675;--t3:#8c4f5f;--f1:#8b6728;--f2:#38717f;
-  --strip:#4d7a4b}
+  --t0:#41693f;--t1:#7d5a1e;--t2:#2f6675;--t3:#8c4f5f;--f1:#8b6728;--f2:#38717f}
 [data-theme=clay]{
   --bg:#f4ebe4;--side:#fdfaf7;--card:#ffffff;--panel:#faf4ef;--ink:#47372f;--text:#604f46;--mute:#6d5b52;--line:#ebdfd6;--edge:#b09c8f;
-  --acc:#96482f;--accSoft:#fbeee7;--main:#a9573c;--hi:#d5ebe6;--hiEdge:#3f8579;--ok:#35704f;--bad:#9c4a43;--fwd:#735696;--bwd:#35704f;--shadow:#47372f;
-  --t0:#96482f;--t1:#5a6428;--t2:#7a4b72;--t3:#2d6a68;--f1:#6b7633;--f2:#8a5a81;
-  --strip:#6b7633}
+  --acc:#96482f;--accSoft:#fbeee7;--main:#6b7633;--hi:#d5ebe6;--hiEdge:#3f8579;--ok:#35704f;--bad:#9c4a43;--fwd:#735696;--bwd:#35704f;--shadow:#47372f;
+  --t0:#96482f;--t1:#5a6428;--t2:#7a4b72;--t3:#2d6a68;--f1:#6b7633;--f2:#8a5a81}
 [data-theme=dusk]{
   --bg:#1f1f2b;--side:#252533;--card:#2b2c3b;--panel:#242532;--ink:#dcdcea;--text:#bcbccd;--mute:#a2a3b8;--line:#3a3b4d;--edge:#72748c;
-  --acc:#b7abec;--accSoft:#3a3754;--main:#6f61a8;--hi:#57452a;--hiEdge:#d0a45c;--ok:#8cc8a8;--bad:#e2a8a2;--fwd:#c3addf;--bwd:#8cc8a8;--shadow:#000000;
-  --t0:#b7abec;--t1:#86c3c4;--t2:#e0ae97;--t3:#dda6c0;--f1:#33777a;--f2:#9a5c48;
-  --strip:#33777a}
+  --acc:#b7abec;--accSoft:#3a3754;--main:#33777a;--hi:#57452a;--hiEdge:#d0a45c;--ok:#8cc8a8;--bad:#e2a8a2;--fwd:#c3addf;--bwd:#8cc8a8;--shadow:#000000;
+  --t0:#b7abec;--t1:#86c3c4;--t2:#e0ae97;--t3:#dda6c0;--f1:#33777a;--f2:#9a5c48}
 :root[data-theme=dusk]{color-scheme:dark}}
 :root{
   --rise:0 1px 4px color-mix(in srgb,var(--shadow) 16%,transparent);
@@ -77,7 +73,7 @@ select:hover{border-color:var(--edge)}
 .sitebar button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:34px;padding:0 10px;font-size:14px;font-weight:400;color:var(--mute);border-color:var(--line)}
 .sitebar button:hover{color:var(--ink);border-color:var(--edge)}
 .sitebar .icon{width:34px;padding:0}
-.sitebar .logo{width:24px;height:24px;fill:var(--main);stroke:var(--bg);stroke-width:1.5}
+.sitebar .logo{width:24px;height:24px;fill:var(--acc);stroke:var(--bg);stroke-width:1.5}
 .find{min-width:210px;justify-content:flex-start!important}
 kbd{font:12px/1 var(--code);color:var(--mute);border:1px solid var(--line);border-radius:4px;padding:3px 6px;margin-left:auto}
 .toMenu{display:none!important}
@@ -158,11 +154,11 @@ button[aria-pressed=true]{background:var(--hi);border-color:var(--hiEdge);color:
 .figure p{max-width:none}
 /* the text of the step is on a green strip that stands out of the frame */
 .figure:has(>.say){margin-top:40px;padding-top:0}
-.figure>.say{order:-1;min-height:calc(3.3em + 28px);margin:-20px -8px 16px;padding:14px 18px;border-radius:5px;color:#fff;background:var(--strip);box-shadow:var(--lift)}
+.figure>.say{order:-1;min-height:calc(3.3em + 28px);margin:-20px -8px 16px;padding:14px 18px;border-radius:5px;color:#fff;background:var(--main);box-shadow:var(--lift)}
 .say :is(b,code,a,.term){color:inherit;text-decoration-color:currentColor}
 .progress{display:flex;gap:4px;margin-bottom:12px}
 .progress i{flex:1;height:3px;border-radius:2px;background:var(--line)}
-.progress .on{background:var(--strip)}
+.progress .on{background:var(--main)}
 .picture{box-sizing:content-box;background:var(--panel);border-radius:5px;padding:18px 20px}
 .withGraph{display:grid;grid-template-columns:280px 1fr;gap:0 40px;align-items:center}
 .rowbox{grid-column:1/-1;position:relative;margin-top:12px}
@@ -358,7 +354,7 @@ svg text{fill:var(--ink);font-size:15px}
 .deep a:hover{border-color:var(--acc);background:var(--accSoft)}
 /* front page: one row for each database */
 .front :is(header,main,footer){max-width:904px}
-.front header{margin-top:48px;padding:28px 32px;border-radius:6px;background:var(--strip);box-shadow:var(--lift)}
+.front header{margin-top:48px;padding:28px 32px;border-radius:6px;background:var(--main);box-shadow:var(--lift)}
 .front header :is(h1,p){color:#fff}
 .front :is(main,footer){padding-left:0;padding-right:0}
 .dbs{display:grid;gap:16px;list-style:none;margin:24px 0 0;padding:0!important;max-width:none!important}

@@ -157,7 +157,7 @@ async function openSearch(root, id) {
   const themes = el('details', {className: 'themes'}, tools), chooser = el('summary', {title: 'Color theme'}, themes);
   chooser.setAttribute('aria-label', 'Color theme');
   const list = el('div', {}, themes);
-  const dots = box => ['main', 'f1', 'f2'].forEach(color => { el('i', {}, box).style.background = `var(--${color})`; });
+  const dots = box => ['acc', 'f1', 'f2'].forEach(color => { el('i', {}, box).style.background = `var(--${color})`; });
   dots(chooser);
   Object.entries({...THEMES, '': 'A new theme at each visit'}).forEach(([name, text]) => {
     const b = button(list, {});
