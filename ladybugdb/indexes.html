@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Indexes - LadybugDB internals</title>
-<meta name="description" content="Indexes in LadybugDB: How is a row found without scanning everything?">
+<title>How does the database find one person? - LadybugDB internals</title>
+<meta name="description" content="How a LadybugDB index leads from an id to one row, and which index each query filter uses.">
 <link rel="icon" href="../assets/icon.svg">
 <link rel="stylesheet" href="../assets/style.css">
 </head>
@@ -13,11 +13,47 @@
   databases</a></p></noscript>
 <nav aria-label="Topics"><div id="tabs"></div></nav>
 <header>
-  <h1>Indexes</h1>
+  <h1>How does the database find one person?</h1>
+  <p class="meta"><span>About 3 minutes</span> <span>You need: <a href="storage.html">Where is the data on disk?</a></span>
+    <a href="#details">Go to the details</a></p>
 </header>
 <main>
-  <h2>The built-in index types</h2>
-  <div class="card">
+  <p>It uses an <b>index</b>: a second, small structure that knows the row of each id. For the primary key,
+    the engine makes one by default. Without an index, it must compare the id in each row.</p>
+
+  <section class="figure" id="figure" aria-label="Interactive figure: a search for the person with id 93">
+    <ol class="steps">
+      <li><b>You want the person with id 93.</b> The table has one row for each person. The rows are in the
+        order of their insert, not in the order of the ids.</li>
+      <li><b>Without an index, the engine scans.</b> It compares 93 with the id in each row. With a million
+        persons, this is much work.</li>
+      <li><b>With an index, the engine calculates.</b> Here it divides 93 by 4. The remainder is 1, so it
+        reads only slot 1. What is next to the id in this slot?</li>
+      <li><b>The slot holds the row number.</b> The engine compares the ids in the slot. Next to 93 it finds
+        row 2.</li>
+      <li><b>The engine reads row 2.</b> The person is Carol. The other slots and the other rows were not
+        necessary.</li>
+    </ol>
+  </section>
+
+  <h2>Why does it work this way?</h2>
+  <p><b>The index stays small.</b> It holds only ids and row numbers. The data of a person exists one time, in
+    the table.</p>
+  <p><b>The calculation is fast, but it loses the order.</b> The ids 92 and 93 are in different slots. For this
+    reason, the default <b>hash index</b> can answer <code>id = 93</code>, but not <code>id &gt; 60</code>.</p>
+  <p><b>Each index has a cost.</b> The engine must add each new key to it. So it makes only the primary key
+    index by default, and you create others.</p>
+
+  <h2>Check yourself</h2>
+  <div class="check" id="check1"><p>The table has only the default index on <code>id</code>. You search for
+    <code>name = 'Carol'</code>. What does the engine do?</p></div>
+  <div class="check" id="check2"><p>You delete Carol and commit. What happens to the entry for 93 in the
+    index?</p></div>
+
+  <h2 id="details">Details</h2>
+  <p>You do not need these to understand the idea. <button id="openAll">Open all</button></p>
+  <details>
+    <summary>The built-in index types</summary>
     <table><tr><th></th><th><a href="indexes-hash.html">Hash index</a></th>
         <th><a href="indexes-art.html">ART index</a></th></tr>
       <tr><td><b>Made</b></td><td>by default, for the primary key</td>
@@ -25,11 +61,30 @@
       <tr><td><b>Can index</b></td><td>the primary key</td><td>the primary key or another property</td></tr>
       <tr><td><b>Answers</b></td><td>equality</td><td>equality. The optimizer uses it for ranges only if it is the primary key index</td></tr>
     </table>
-    <p class="mute">An extension can add more index types.</p>
-  </div>
-  <h2>How an index follows changes</h2>
-  <p>For the primary key index and indexes made with <code>CREATE INDEX</code>:</p>
-  <div class="card">
+    <p>An extension can add more index types.</p>
+  </details>
+  <details>
+    <summary>Which index the engine uses for each query filter</summary>
+    <table><tr><th>Query filter</th><th>What the engine does</th></tr>
+      <tr><td><code>p.ID = 7</code></td><td>if the pattern has only one node table, the optimizer uses
+        its primary key index for a primary key scan</td></tr>
+      <tr><td><code>p.ID IN [1, 2]</code></td><td>index lookups or a table scan. The optimizer uses the
+        one with the lower estimated cost</td></tr>
+      <tr><td><code>p.ID &gt; 10</code></td><td>only an ART index can do this. The optimizer uses it
+        only if its estimated cost is lower</td></tr>
+      <tr><td>another property <code>=</code> a value</td><td>the optimizer searches the catalog for an
+        ART index on the property. It uses the index if its estimated cost is lower</td></tr>
+      <tr><td><code>=</code> or <code>IN</code> on a primary key with no stored index</td><td>the engine
+        can build a hash index in memory for the query (<code>enable_in_memory_hash_index</code>, on by
+        default)</td></tr>
+      <tr><td>no suitable index</td><td>the engine scans the table and applies the filter</td></tr>
+    </table>
+    <p class="mute">Source:
+      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/optimizer/filter_push_down_optimizer.cpp">filter_push_down_optimizer.cpp</a>.</p>
+  </details>
+  <details>
+    <summary>How an index follows changes: insert, commit, rollback, update, delete, checkpoint</summary>
+    <p>For the primary key index and indexes made with <code>CREATE INDEX</code>:</p>
     <table><tr><th>When</th><th>Hash index</th><th>ART index</th></tr>
       <tr><td><b>Insert, before commit</b></td><td colspan="2">the new row and its key stay in the
         private memory of the transaction (<code>COPY</code> is different, see below)</td></tr>
@@ -50,15 +105,15 @@
     </table>
     <p>A checkpoint keeps entries that an open reader still needs. <code>COPY</code> adds keys to a hash
       index during the load, before commit.</p>
-    <p class="mute">When you create an ART index, the engine also writes the tree to the write-ahead
-      log. For a large tree it runs a checkpoint instead. Source:
+    <p>When you create an ART index, the engine also writes the tree to the write-ahead
+      log. For a large tree it runs a checkpoint instead.</p>
+    <p class="mute">Source:
       <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/table/node_table.cpp">node_table.cpp</a>.</p>
-  </div>
-
-  <h2 id="unique">Indexes for UNIQUE constraints</h2>
-  <p>Each <code>UNIQUE</code> constraint has its own ART index. This index only prevents duplicates.
-    Query filters do not use it.</p>
-  <div class="card">
+  </details>
+  <details id="unique">
+    <summary>Indexes for UNIQUE constraints</summary>
+    <p>Each <code>UNIQUE</code> constraint has its own ART index. This index only prevents duplicates.
+      Query filters do not use it.</p>
     <table><tr><th></th><th>Index for a UNIQUE constraint</th></tr>
       <tr><td><b>Covers</b></td><td>one or more properties of a node table or a relationship table. For
         relationships, also the two end nodes</td></tr>
@@ -72,11 +127,10 @@
     <p class="mute">Source:
       <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/unique_constraint_checker.cpp">unique_constraint_checker.cpp</a>,
       <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/docs/unique_constraints.md">unique constraints</a>.</p>
-  </div>
-
-  <h2>How a query finds an index</h2>
-  <p>Two places record the details of an index.</p>
-  <div class="card">
+  </details>
+  <details>
+    <summary>Where the engine records an index</summary>
+    <p>Two places record the details of an index.</p>
     <table><tr><th></th><th>Catalog</th><th>Metadata</th></tr>
       <tr><td><b>Holds</b></td><td>type, table, name, indexed property</td><td>the same information, and
         the key type, a mark for the primary key, and the positions of its pages</td></tr>
@@ -86,29 +140,13 @@
     </table>
     <p>If a primary key already has <code>_PK</code>, <code>CREATE INDEX</code> (hash) on it builds
       nothing. It only adds a catalog entry, which gives a name to the index that exists.</p>
-  </div>
-  <p>When the database opens, it reads both places, and each table keeps its index objects. The
-    optimizer then decides:</p>
-  <div class="card">
-    <table><tr><th>Query filter</th><th>What the engine does</th></tr>
-      <tr><td><code>p.ID = 7</code></td><td>if the pattern has only one node table, the optimizer uses
-        its primary key index for a primary key scan</td></tr>
-      <tr><td><code>p.ID IN [1, 2]</code></td><td>index lookups or a table scan. The optimizer uses the
-        one with the lower estimated cost</td></tr>
-      <tr><td><code>p.ID &gt; 10</code></td><td>only an ART index can do this. The optimizer uses it
-        only if its estimated cost is lower</td></tr>
-      <tr><td>another property <code>=</code> a value</td><td>the optimizer searches the catalog for an
-        ART index on the property. It uses the index if its estimated cost is lower</td></tr>
-      <tr><td><code>=</code> or <code>IN</code> on a primary key with no stored index</td><td>the engine
-        can build a hash index in memory for the query (<code>enable_in_memory_hash_index</code>, on by
-        default)</td></tr>
-      <tr><td>no suitable index</td><td>the engine scans the table and applies the filter</td></tr>
-    </table>
-    <p class="mute">Source:
-      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/optimizer/filter_push_down_optimizer.cpp">filter_push_down_optimizer.cpp</a>.</p>
-  </div>
+    <p>When the database opens, it reads both places, and each table keeps its index objects. The
+      optimizer then decides which index a query uses.</p>
+  </details>
 </main>
 <script src="../assets/databases.js"></script>
 <script src="../assets/site.js"></script>
+<script src="../assets/lesson.js"></script>
+<script src="indexes.js"></script>
 </body>
 </html>

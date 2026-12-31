@@ -137,11 +137,13 @@ function drawMap(pages, box, groups = $('mapTopics') || box) {
     if (e.key === 'Escape' && m.open) { m.open = false; m.firstChild.focus(); }
   }));
 
-  // below the title: the question of the topic, and the other parts of it. A lesson has its own line
+  // below the title: the name of the topic, or the other parts of it. A lesson has its own line, with the time
+  // to read. A page without this line gets the question of the topic
   const header = document.querySelector('header'), entry = db.pages.find(([file]) => file === topic);
   if (at < 0 && entry && current !== 'index.html') {
-    const meta = el('p', {className: 'meta'}, header);
-    el('span', {textContent: entry[3]}, meta);
+    const own = header.querySelector('.meta'), meta = own || el('p', {className: 'meta'}, header);
+    if (!own) el('span', {textContent: entry[3]}, meta);
+    else if (!parts[topic]) el('span', {textContent: `Topic: ${entry[1]}`}, meta);
     if (parts[topic]) {
       const row = el('span', {textContent: 'Parts: '}, meta);
       parts[topic].forEach(([file, title], i) => {

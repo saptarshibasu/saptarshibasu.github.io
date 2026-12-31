@@ -1,3 +1,48 @@
+/* the figure: a column of 300,000 ids. Each step: label, cells [name, about, class], note */
+const parts = [
+  ['The column id', [['300,000 ids', '0 to 299,999']], 'One column, before the engine cuts it'],
+  ['The column id, in node groups', [['group 0', '131,072 ids', 'changed'], ['group 1', '131,072 ids', 'changed'], ['group 2', '37,856 ids', 'changed']], '131,072 + 131,072 + 37,856 = 300,000'],
+  ['The ids of node group 0, in segments', [['segment 0', '121,600 ids', 'changed'], ['segment 1', '9,472 ids', 'changed']], '121,600 + 9,472 = 131,072'],
+  ['Segment 0, in memory', [['id 0', '8 bytes'], ['id 1', '8 bytes'], ['…', ''], ['id 121,599', '8 bytes']], '121,600 ids, 8 bytes each'],
+  ['Segment 0, in the file', [['page 1', 'ids 0 to 1,926'], ['page 2', 'ids 1,927 to 3,853'], ['…', ''], ['page 64', 'the last 199 ids']], '1,927 ids in each page, 17 bits each'],
+  ['Segment 0, in the file', [['page 1', 'ids 0 to 1,926'], ['…', ''], ['page 52', 'ids 98,277 to 100,203', 'on'], ['…', ''], ['page 64', 'the last 199 ids']], 'Page 1 + 51 = page 52, position 1,723']
+];
+const fig = steps($('figure'), {
+  names: ['Next: node groups', 'Next: segments', 'Next: one segment', 'Show me', 'Next: find a value'],
+  guess: {
+    at: 3,
+    answers: [
+      ['With 8 bytes for each id', '<b>No.</b> The file would have 238 pages for these ids. Most of the bits would be zero.'],
+      ['With only the bits that the largest id needs', '<b>✓ Yes.</b> Each id gets the same small number of bits. The position of an id stays easy to calculate.'],
+      ['Only the first id and the last id', '<b>No.</b> From these two, the engine cannot know which ids are between them. It omits the pages only if all values are equal.']
+    ],
+    shown: 'With only the bits that the largest id needs. Each id gets the same number of bits.'
+  },
+  draw: i => {
+    const [name, list, text] = parts[i];
+    title.innerHTML = `<b>${name}</b>`;
+    row.innerHTML = '';
+    list.forEach(([what, about, cls]) => el('div', {className: 'cell ' + (cls || ''), innerHTML: `<b>${what}</b><small>${about || '&nbsp;'}</small>`}, row));
+    note.textContent = text;
+  }
+});
+const title = el('p', {className: 'label'}, fig.picture);
+const row = el('div', {className: 'cells'}, fig.picture);
+const note = el('p', {className: 'label'}, fig.picture);
+fig.picture.style.minHeight = '112px';
+fig.show(0);
+
+ask($('check1'), [
+  ['0 pages', 'All values are equal, so the metadata holds the value 7 one time.', true],
+  ['3 pages, one for each node group', 'If all values of a segment are equal, the engine writes no page. The metadata holds the value.'],
+  ['586 pages, with 8 bytes for each value', 'That is the size without compression. Equal values need no page.']
+]);
+ask($('check2'), [
+  ['Larger numbers need fewer bits', 'A larger number needs more bits. But the engine stores only the difference from a base value.'],
+  ['The engine stores the difference from a base value', 'The metadata holds the base value. The differences here are smaller than 9,472, and 14 bits are sufficient.', true],
+  ['The segment has fewer ids', 'The number of ids changes the number of pages. The bits for each id come from the values.']
+]);
+
 /* storage levels */
 const levels = [
   ['Node table', ['group 0', 'group 1', 'group 2'], 'By default a node group has 2^17 = 131,072 rows.'],

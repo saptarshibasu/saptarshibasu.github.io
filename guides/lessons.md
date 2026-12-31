@@ -1,13 +1,14 @@
 # Write a lesson
 
 A lesson is a page for a reader who is new to the subject. It has one main idea, one figure with steps,
-and all other facts in closed boxes. The lessons of a database are listed in order under `start` in its
-entry in `assets/databases.js`, each with the question that it answers. Follow `write-topic.md` too:
+and all other facts in closed boxes. Every page has this form. The few that a new reader needs first are
+listed in order under `start` in the database's entry in `assets/databases.js`, each with its question.
+The menu of all topics keeps the standard names. Follow `write-topic.md` too:
 this guide says only what is different.
 
 ## Parts of the page, in this order
 
-1. **The question** as the title, the same words in `<title>`, `<h1>` and `start`. Below it, in
+1. **The question** as the title, the same words in `<title>` and `<h1>`, and in `start` if it is there. Below it, in
    `<p class="meta">`: the time to read, the lesson that the reader needs first, and a link to the details.
 2. **The answer** in two or three sentences.
 3. **The figure**: a `<section class="figure">` with an `<ol class="steps">`, one item for each step. The
@@ -18,6 +19,12 @@ this guide says only what is different.
    inside, so that a reader can decide. The last box or the text links to the source.
 
 `assets/site.js` adds the menus and the link to the next lesson.
+
+## Pages to search in
+
+A reader opens some pages to find one thing: Core ideas, Source map and Contribute. They keep the question,
+the line below it and the short answer. The list, the search or the steps to follow come next and stay
+visible. A figure and the questions are not necessary. Only the facts that few readers need go in boxes.
 
 ## Limits
 
@@ -30,6 +37,8 @@ this guide says only what is different.
   invites the reader to use it.
 - Never remove a fact to make a page short: move it to a box. Use `tools/claims.py --lost` before the
   commit.
+- Keep the `id` of a heading that other pages link to: put it on the box or on a part of it. A link opens
+  the box.
 - Use each mark with one meaning, as the top of `assets/style.css` says.
 
 ## Build it

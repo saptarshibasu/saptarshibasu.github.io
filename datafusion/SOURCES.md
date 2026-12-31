@@ -74,6 +74,8 @@ The crate folders and the files listed in `source-map.js`, all checked to exist.
 ## memory-caches.html
 
 - `datafusion/execution/src/cache/cache_manager.rs`
+- `datafusion/datasource/src/url.rs`
+- `datafusion/catalog-listing/src/table.rs`
 
 ## catalog.html
 
@@ -98,6 +100,7 @@ The crate folders and the files listed in `source-map.js`, all checked to exist.
 - `datafusion/sql/src/parser.rs`
 - `datafusion/sql/src/planner.rs`
 - `datafusion/optimizer/src/analyzer/type_coercion.rs`
+- `datafusion/sql/src/utils.rs`
 
 ## query-planning.html
 
@@ -135,6 +138,8 @@ The crate folders and the files listed in `source-map.js`, all checked to exist.
 - `datafusion/catalog/src/streaming.rs`
 - `datafusion/expr/src/table_source.rs`
 - `datafusion/datasource/src/file_groups.rs`
+- `datafusion/datasource-parquet/src/row_group_filter.rs`
+- `datafusion/common/src/parquet_config.rs`
 
 ## data-sources-parquet.html
 

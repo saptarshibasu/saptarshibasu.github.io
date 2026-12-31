@@ -19,7 +19,7 @@ you reach that step. Do not read all the guides or a whole database folder up fr
 | A database already there, no topic named | Write its `planned` topics, starting with the first in the order of `TOPICS`, but Core ideas last. If none is `planned`, write nothing: say the database is complete and offer a review or a version update |
 | A database and a topic, or a question to add to a page | `guides/write-topic.md` for that topic |
 | "Update X", or "what is new in X?" | `guides/update-version.md`: update from the commits added since the recorded one. For the question, only its first step |
-| A page for new readers, or "convert a page to a lesson" | `guides/lessons.md`, then `guides/write-topic.md` |
+| "Convert a page to a lesson" | `guides/lessons.md`, then `guides/write-topic.md` |
 | "Review" | `guides/review-and-test.md`. Report findings; change files only if asked |
 
 A database's entry in `assets/databases.js` is the state of the work: `planned` topics are not
@@ -82,10 +82,11 @@ The scripts in `tools/`. Each prints its full usage when started with `-h`: do n
 - **Keep the state in files.** After a long conversation is shortened, run `python tools/status.py`
   and read only the guide for the next step. Facts not yet on a page are in `SOURCES.md`.
 - **Name no database in the guides, scripts, templates, hooks or skills.** They serve every database.
+- **Every page is a lesson**, or for a page to search in, the short form of one: `guides/lessons.md`.
 - **Simple English.** All text on the pages follows `guides/writing.md`. Read it before you write or
   change a sentence, then run `tools/prose.py`.
 - **One subject per page.** Each explanation lives on one page and others link to it. Keep a page or
-  script under about 10,000 characters.
+  script under about 12,000 characters.
 - **The code is the authority**, at the commit recorded in `assets/databases.js`. Never guess.
 - **The Overview names the commit.** `assets/site.js` shows the commit in `source` and its `date` there,
   and the `version` in each footer. They come from the entry. Do not write them on a page by hand.

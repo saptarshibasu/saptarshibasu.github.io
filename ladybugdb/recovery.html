@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Logging and recovery - LadybugDB internals</title>
-<meta name="description" content="Logging and recovery in LadybugDB: What survives a crash, and how?">
+<title>What survives a crash? - LadybugDB internals</title>
+<meta name="description" content="Which changes LadybugDB has after a crash: the log, recovery, checkpoints and backups.">
 <link rel="icon" href="../assets/icon.svg">
 <link rel="stylesheet" href="../assets/style.css">
 </head>
@@ -13,115 +13,141 @@
   databases</a></p></noscript>
 <nav aria-label="Topics"><div id="tabs"></div></nav>
 <header>
-  <h1>Logging and recovery</h1>
+  <h1>What survives a crash?</h1>
+  <p class="meta"><span>About 5 minutes</span> <span>You need: <a href="writes.html">What happens to one change?</a></span>
+    <a href="#details">Go to the details</a></p>
 </header>
 <main>
-  <h2>The log</h2>
-  <p>A commit first writes its changes to the <b>write-ahead log</b> (WAL), a file next to the database.
-    Only then can other transactions see the changes. After a crash, the database reads the log again
-    and restores the committed changes.</p>
-  <div class="card">
-    <div class="tree"><b>shop.db.wal</b>
-      <div class="tree"><b>header</b>: ID of the database, and a mark that says if checksums are on</div>
-      <div class="tree"><b>BEGIN</b></div>
-      <div class="tree"><b>one record for each change</b>: for example the values of 100 new
-        rows</div>
-      <div class="tree"><b>COMMIT</b></div>
-      <div class="tree"><b>BEGIN</b>, the next transaction, and so on</div></div>
-    <p class="mute">Each record has a length and, by default, a checksum. Source:
-      <a href="https://github.com/LadybugDB/ladybug/tree/6dacef83c43dff8629d173f2462b7735c863b729/src/include/storage/wal/record">record</a>, <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/wal/wal.cpp">wal.cpp</a>.</p>
-  </div>
-  <p>Records describe rows and tables, not pages. While a transaction runs, it writes its records to a
-    private log. They reach the shared log only at commit. For this reason, the shared log never
-    contains changes of an open transaction.</p>
-  <div class="card">
-    <table><tr><th>In the log</th><th>Not in the log</th></tr>
-      <tr><td>Rows that a transaction inserted, changed or deleted</td><td>Rows from <code>COPY
-        FROM</code>. They go directly to the data file, and the commit usually runs a <a
-        href="writes.html#copy">checkpoint</a></td></tr>
-      <tr><td><code>CREATE</code>, <code>ALTER</code> and <code>DROP</code> of tables and other catalog
-        entries</td><td>The contents of a large new index, for the same reason</td></tr>
-      <tr><td>Sequences, and loads of extensions</td><td>Transactions that rolled back</td></tr>
-    </table>
-  </div>
+  <p>A committed change survives a crash. The commit first writes its changes to a <b>log</b> on the
+    disk. After a crash, the database reads the log and restores these changes. This is
+    <b>recovery</b>.</p>
 
-  <h2>When is a commit safe?</h2>
-  <p>A commit is safe when its records are on the disk. It is not sufficient that the operating system
-    has them. The database waits until the disk has them (a <b>sync</b>). Commits that arrive during a
-    sync use the next sync together. Choose the time of the power failure.</p>
-  <div class="card">
-    <div class="list" id="commitCrash"></div>
-    <p id="commitText"></p>
-  </div>
+  <section class="figure" id="figure" aria-label="Interactive figure: the log, the memory and the data file in a crash">
+    <ol class="steps">
+      <li><b>Transaction 1 inserts Eve and commits.</b> Its records are in the log on the disk. The data file
+        does not have Eve yet.</li>
+      <li><b>Transaction 2 inserts Frank. The power fails during its commit.</b> Only a part of its records is
+        on the disk. Everything in memory is lost.</li>
+      <li><b>The power is back, and the database opens.</b> Which of the two rows does it have?</li>
+      <li><b>It has Eve.</b> Recovery found the <code>COMMIT</code> record of transaction 1 and did its insert
+        again. It did not use the records of transaction 2.</li>
+      <li><b>Recovery removes the incomplete part.</b> The log now ends with a complete commit, and the
+        database is open for use.</li>
+    </ol>
+  </section>
 
-  <h2>Crash recovery during a checkpoint</h2>
-  <p>The log grows with every commit, so a <b>checkpoint</b> moves committed changes into the data file.
-    It first writes the changed pages to a separate <b>shadow file</b>. The checkpoint is committed when
-    a <code>CHECKPOINT</code> record is on the disk in the log. Another page explains
-    <a href="processes.html">when checkpoints run</a>. Choose the step in which the crash occurs.</p>
-  <div class="card">
-    <div class="list" id="ckpt"></div>
-    <p id="ckptText"></p>
-    <p class="mute">Source:
-      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/checkpointer.cpp">checkpointer.cpp</a>, <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/shadow_file.cpp">shadow_file.cpp</a>.</p>
-  </div>
+  <h2>Why does it work this way?</h2>
+  <p><b>The <code>COMMIT</code> record decides.</b> Recovery applies all changes of a transaction or none of
+    them. If the record is not there, recovery applies none.</p>
+  <p><b>The commit waits for the disk.</b> The program gets its answer only after the records are on the
+    disk. Thus a commit that succeeded is safe, although the data file did not change.</p>
+  <p><b>One exception:</b> rows from a bulk load are not in the log. They are safe after a <a
+    href="writes.html#copy">checkpoint</a>.</p>
 
-  <h2>How the database opens after a crash</h2>
-  <div class="card">
-    <div class="stages"><span class="box">1. Complete or cancel a checkpoint that did not
-      end</span><span class="mute">&rarr;</span><span class="box">2. Read catalog and
-      metadata</span><span class="mute">&rarr;</span><span class="box">3. Apply the committed
-      transactions in the log</span><span class="mute">&rarr;</span><span class="box">4. Open for
-      use</span></div>
-    <table><tr><th>What recovery finds in the log</th><th>What it does</th></tr>
-      <tr><td>An incomplete record at the end</td><td>removes it and keeps the earlier commits. This is
-        the usual result of a crash</td></tr>
-      <tr><td>A damaged record with valid records after it</td><td>refuses to open and does not change
-        the log, because a crash does not cause this</td></tr>
-      <tr><td>An <code>ABORT</code> record</td><td>skips the transaction that the record names. The log
-        has its commit, but the engine could not apply it</td></tr>
-    </table>
-    <p class="mute">Source:
-      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/wal/wal_replayer.cpp">wal_replayer.cpp</a>.</p>
-  </div>
-  <p><code>throwOnWalReplayFailure</code> is off by default. If it is on, the database also refuses to
-    open in the first case. If a write to the log fails, for example because the disk is full, the
-    database refuses all further writes until you open it again. The exact rules are in
-    <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/docs/checkpoint_recovery.md">checkpoint recovery</a>.</p>
+  <h2>Check yourself</h2>
+  <div class="check" id="check1"><p>The program gets the answer that the commit succeeded. One second later,
+    the power fails. The data file did not change yet. Is the change lost?</p></div>
+  <div class="check" id="check2"><p>A checkpoint is committed and copies pages into the data file. The power
+    fails in the middle of the copy. What does recovery do?</p></div>
 
-  <h2>Backup</h2>
-  <div class="card">
-    <table><tr><th>Way</th><th>How to use it</th></tr>
-      <tr><td><code>EXPORT DATABASE 'folder'</code></td><td>writes the data to files, with scripts that
-        create and load the tables. <code>IMPORT DATABASE</code> reads them into a new database, which
-        can have a newer version</td></tr>
-      <tr><td>Copy of the database file</td><td>only while the database is closed. A normal close
-        usually runs a checkpoint. If a <code>.wal</code> file still exists, copy it too. Also copy the
-        files of <a href="partitioning.html">partitions</a> and named graphs</td></tr>
-    </table>
-  </div>
-  <p>A checkpoint usually deletes the log. If a transaction that started earlier is still open, the log
-    stays until a later checkpoint. In both cases, you cannot use the log to return to an earlier time.</p>
+  <h2 id="details">Details</h2>
+  <p>You do not need these to understand the idea. <button id="openAll">Open all</button></p>
+  <details>
+    <summary>What is in the log, and what is not</summary>
+    <p>A commit first writes its changes to the <b>write-ahead log</b> (WAL), a file next to the database.
+      Only then can other transactions see the changes. After a crash, the database reads the log again
+      and restores the committed changes.</p>
+    <div class="card">
+      <div class="tree"><b>shop.db.wal</b>
+        <div class="tree"><b>header</b>: ID of the database, and a mark that says if checksums are on</div>
+        <div class="tree"><b>BEGIN</b></div>
+        <div class="tree"><b>one record for each change</b>: for example the values of 100 new
+          rows</div>
+        <div class="tree"><b>COMMIT</b></div>
+        <div class="tree"><b>BEGIN</b>, the next transaction, and so on</div></div>
+      <p class="mute">Each record has a length and, by default, a checksum. Source:
+        <a href="https://github.com/LadybugDB/ladybug/tree/6dacef83c43dff8629d173f2462b7735c863b729/src/include/storage/wal/record">record</a>, <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/wal/wal.cpp">wal.cpp</a>.</p>
+    </div>
+    <p>Records describe rows and tables, not pages. While a transaction runs, it writes its records to a
+      private log. They reach the shared log only at commit. For this reason, the shared log never
+      contains changes of an open transaction.</p>
+    <div class="card">
+      <table><tr><th>In the log</th><th>Not in the log</th></tr>
+        <tr><td>Rows that a transaction inserted, changed or deleted</td><td>Rows from <code>COPY
+          FROM</code>. They go directly to the data file, and the commit usually runs a <a
+          href="writes.html#copy">checkpoint</a></td></tr>
+        <tr><td><code>CREATE</code>, <code>ALTER</code> and <code>DROP</code> of tables and other catalog
+          entries</td><td>The contents of a large new index, for the same reason</td></tr>
+        <tr><td>Sequences, and loads of extensions</td><td>Transactions that rolled back</td></tr>
+      </table>
+    </div>
+  </details>
+  <details>
+    <summary>When a commit is safe: four times for a power failure</summary>
+    <p>A commit is safe when its records are on the disk. It is not sufficient that the operating system
+      has them. The database waits until the disk has them (a <b>sync</b>). Commits that arrive during a
+      sync use the next sync together. Choose the time of the power failure.</p>
+    <div class="card">
+      <div class="list" id="commitCrash"></div>
+      <p id="commitText"></p>
+    </div>
+  </details>
+  <details>
+    <summary>A crash in each step of a checkpoint</summary>
+    <p>The log grows with every commit, so a <b>checkpoint</b> moves committed changes into the data file.
+      It first writes the changed pages to a separate <b>shadow file</b>. The checkpoint is committed when
+      a <code>CHECKPOINT</code> record is on the disk in the log. Another page explains
+      <a href="processes.html">when checkpoints run</a>. Choose the step in which the crash occurs.</p>
+    <div class="card">
+      <div class="list" id="ckpt"></div>
+      <p id="ckptText"></p>
+      <p class="mute">Source:
+        <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/checkpointer.cpp">checkpointer.cpp</a>, <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/shadow_file.cpp">shadow_file.cpp</a>.</p>
+    </div>
+  </details>
+  <details>
+    <summary>How the database opens after a crash, and when it refuses</summary>
+    <div class="card">
+      <div class="stages"><span class="box">1. Complete or cancel a checkpoint that did not
+        end</span><span class="mute">&rarr;</span><span class="box">2. Read catalog and
+        metadata</span><span class="mute">&rarr;</span><span class="box">3. Apply the committed
+        transactions in the log</span><span class="mute">&rarr;</span><span class="box">4. Open for
+        use</span></div>
+      <table><tr><th>What recovery finds in the log</th><th>What it does</th></tr>
+        <tr><td>An incomplete record at the end</td><td>removes it and keeps the earlier commits. This is
+          the usual result of a crash</td></tr>
+        <tr><td>A damaged record with valid records after it</td><td>refuses to open and does not change
+          the log, because a crash does not cause this</td></tr>
+        <tr><td>An <code>ABORT</code> record</td><td>skips the transaction that the record names. The log
+          has its commit, but the engine could not apply it</td></tr>
+      </table>
+      <p class="mute">Source:
+        <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/wal/wal_replayer.cpp">wal_replayer.cpp</a>.</p>
+    </div>
+    <p><code>throwOnWalReplayFailure</code> is off by default. If it is on, the database also refuses to
+      open in the first case. If a write to the log fails, for example because the disk is full, the
+      database refuses all further writes until you open it again. The exact rules are in
+      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/docs/checkpoint_recovery.md">checkpoint recovery</a>.</p>
+  </details>
+  <details>
+    <summary>How to make a backup</summary>
+    <div class="card">
+      <table><tr><th>Way</th><th>How to use it</th></tr>
+        <tr><td><code>EXPORT DATABASE 'folder'</code></td><td>writes the data to files, with scripts that
+          create and load the tables. <code>IMPORT DATABASE</code> reads them into a new database, which
+          can have a newer version</td></tr>
+        <tr><td>Copy of the database file</td><td>only while the database is closed. A normal close
+          usually runs a checkpoint. If a <code>.wal</code> file still exists, copy it too. Also copy the
+          files of <a href="partitioning.html">partitions</a> and named graphs</td></tr>
+      </table>
+    </div>
+    <p>A checkpoint usually deletes the log. If a transaction that started earlier is still open, the log
+      stays until a later checkpoint. In both cases, you cannot use the log to return to an earlier time.</p>
+  </details>
 </main>
 <script src="../assets/databases.js"></script>
 <script src="../assets/site.js"></script>
-<script>
-/* commit crash */
-const commitCrash = [
-  ['While the transaction still runs', 'The shared log has no record of it. After the restart, the database has none of its changes.'],
-  ['During the write of its records', 'There is no complete COMMIT record, so recovery removes the records that are there.'],
-  ['After the write, before the sync ends', 'It is not known if the records reached the disk, because the sync did not end. The program has no answer yet that the commit succeeded. Recovery applies all of the commit or none of it.'],
-  ['After the sync', 'The commit is safe. Recovery applies it from the log, also if no page of the data file has changed yet.']
-];
-choices($('commitCrash'), commitCrash.map(c => c[0]), i => { $('commitText').textContent = commitCrash[i][1]; });
-
-/* checkpoint crash */
-const ckpt = ['Save the shadow files to disk', 'Save the CHECKPOINT record (commit point)', 'Copy shadow pages into the data files', 'Delete the old log', 'Delete the shadow files'];
-choices($('ckpt'), ckpt.map((step, i) => `Crash during step ${i + 1}: ${step}`), i => {
-  $('ckptText').textContent = i === 0 ? 'There is no CHECKPOINT record yet, so recovery removes the shadow files and applies the log.'
-    : i === 1 ? 'The result depends on the record. If the record did not reach the disk, recovery removes the shadow files and applies the log. If it did, recovery copies the shadow pages into the data files.'
-    : 'The checkpoint is committed, so recovery completes it. Recovery can do a step two times without damage.';
-});
-</script>
+<script src="../assets/lesson.js"></script>
+<script src="recovery.js"></script>
 </body>
 </html>

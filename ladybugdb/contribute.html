@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Contribute - LadybugDB internals</title>
-<meta name="description" content="Contribute in LadybugDB: How to build, test and change it.">
+<title>How do you change LadybugDB? - LadybugDB internals</title>
+<meta name="description" content="How to build LadybugDB, find the files to change, write a test and open a pull request.">
 <link rel="icon" href="../assets/icon.svg">
 <link rel="stylesheet" href="../assets/style.css">
 </head>
@@ -13,29 +13,36 @@
   databases</a></p></noscript>
 <nav aria-label="Topics"><div id="tabs"></div></nav>
 <header>
-  <h1>Contribute</h1>
+  <h1>How do you change LadybugDB?</h1>
+  <p class="meta"><span>About 4 minutes</span> <span>You need: <a href="source-map.html">Where is the code for each part?</a></span></p>
 </header>
 <main>
-  <h2>What do you want to change?</h2>
-  <p>Choose a task to see its steps.</p>
-  <div class="row" id="tasks"></div>
-  <div class="card" id="checklist"></div>
+<p>Build the project, change the files of one task, and add a <code>.test</code> file that shows the new
+    behavior. Then run the tests and open a small pull request.</p>
 
-  <h2>Build and test</h2>
+  <h2>1. Build it and run the tests</h2>
+  <p>Choose your system.</p>
   <div class="row" id="osPick"></div>
   <pre id="commands"></pre>
   <p class="mute">Test data is a git submodule. More options:
     <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/docs/build_tips.md">build
     tips</a>.</p>
 
-  <h2>Read a .test file</h2>
-  <p>Most tests of the engine have this form. Choose a line to see its meaning.</p>
+  <h2>2. Find the files to change</h2>
+  <p>Choose a task to see its steps.</p>
+  <div class="row" id="tasks"></div>
+  <div class="card" id="checklist"></div>
+  <p>The <a href="source-map.html">source map</a> describes every folder of the source code.</p>
+
+  <h2>3. Write a test</h2>
+  <p>Most tests of the engine are <code>.test</code> files in this form. Choose a line to see its meaning.</p>
   <div class="card"><div class="list lines" id="testLines"></div><p id="testText" class="mute"></p></div>
   <p>Full format:
     <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/docs/testing.md">testing
     guide</a>.</p>
 
-  <h2>Open a pull request</h2>
+  <h2>4. Open a pull request</h2>
+  <p>Complete each item of this list.</p>
   <div class="card">
     <label class="chk"><input type="checkbox"><span>Discussed the change with the core team (GitHub
       or Discord)</span></label>
@@ -56,56 +63,7 @@
 </main>
 <script src="../assets/databases.js"></script>
 <script src="../assets/site.js"></script>
-<script src="data.js"></script>
-<script>
-/* contribute */
-const tasks = [
-  ['Add a function', ['Find a similar function under src/function/', 'Declare it under src/include/function/', 'Register it in src/function/function_collection.cpp', 'Add a .test case under test/test_files/function/']],
-  ['Change Cypher syntax', ['Edit src/antlr4/Cypher.g4 (see docs/grammar.md)', 'Transform the new syntax in src/parser/transform/', 'Bind it in src/binder/bind/', 'Plan and execute it, if it needs new behavior', 'Add .test cases, also for the error messages']],
-  ['Add an operator', ['Logical operator in src/planner/operator/', 'A case in PlanMapper::mapOperator (src/processor/map/plan_mapper.cpp)', 'Physical operator in src/processor/operator/', 'Implement copy() and reset the state, because the engine can use a plan again', 'Keep the factorization schema valid']],
-  ['Optimize a query', ['Set LBUG_DUMP_LOGICAL to see the plan before and after', 'Add a pass in src/optimizer/', 'Call it from Optimizer::optimize. Read the comments about the order', 'Add .test cases that compare results']],
-  ['Fix a storage bug', ['Read docs/checkpoint_recovery.md first', 'Look in src/storage/ and src/transaction/', 'Reproduce in test/transaction/ or a .test file with -RELOADDB', 'Change the storage version if the on-disk format changes']],
-  ['Add a setting', ['Declare it in src/include/main/settings.h', 'Implement it in src/main/settings.cpp', 'Register it in options[] in src/main/db_config.cpp', 'Add a .test case that sets and reads it']]
-];
-choices($('tasks'), tasks.map(t => t[0]), i => {
-  $('checklist').innerHTML = '';
-  tasks[i][1].forEach(step => {
-    const l = el('label', {className: 'chk'}, $('checklist'));
-    el('input', {type: 'checkbox'}, l);
-    el('span', {textContent: step}, l);
-  });
-});
-const commands = [
-  `git submodule update --init dataset
-make release                  # build
-make test                     # build (RelWithDebInfo) and run all tests
-
-# one test case, after make test-build-release
-E2E_TEST_FILES_DIRECTORY=test/test_files build/release/test/runner/e2e_test \\
-    --gtest_filter="ddl~partitioned.PartitionedCreateHash"`,
-  `git submodule update --init dataset
-cmake -B build/release -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTS=TRUE .
-cmake --build build/release --config Release
-
-# one test case
-$env:E2E_TEST_FILES_DIRECTORY = "test/test_files"
-build\\release\\test\\runner\\e2e_test.exe --gtest_filter="ddl~partitioned.PartitionedCreateHash"`
-];
-choices($('osPick'), ['Linux / macOS', 'Windows PowerShell'], i => { $('commands').textContent = commands[i]; });
-
-const testFile = [
-  ['-DATASET CSV empty', 'The data to load. "empty" means no data.'],
-  ['--', 'The end of the header.'],
-  ['-CASE CreateAndRead', 'One test, with a fresh database.'],
-  ['-STATEMENT CREATE NODE TABLE T (id INT64 PRIMARY KEY);', 'A Cypher statement to run.'],
-  ['---- ok', 'It must succeed.'],
-  ['-STATEMENT CREATE (:T {id: 1});', 'Another statement.'],
-  ['---- ok', 'It must succeed.'],
-  ['-STATEMENT MATCH (t:T) RETURN t.id;', 'A query. The test compares its rows with the lines below.'],
-  ['---- 1', 'Exactly one row follows. If you do not set -CHECK_ORDER, the test ignores the row order.'],
-  ['1', 'The expected row. A | separates two columns.']
-];
-choices($('testLines'), testFile.map(l => l[0]), i => { $('testText').textContent = testFile[i][1]; });
-</script>
+<script src="../assets/lesson.js"></script>
+<script src="contribute.js"></script>
 </body>
 </html>

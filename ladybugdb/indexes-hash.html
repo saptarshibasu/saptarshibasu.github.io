@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Hash index - LadybugDB internals</title>
-<meta name="description" content="Hash index in LadybugDB: How the default primary key index grows, and its layout on disk.">
+<title>What is inside the hash index? - LadybugDB internals</title>
+<meta name="description" content="The slots of the LadybugDB hash index, how the index grows by one slot at a time, and its layout on disk.">
 <link rel="icon" href="../assets/icon.svg">
 <link rel="stylesheet" href="../assets/style.css">
 </head>
@@ -13,46 +13,94 @@
   databases</a></p></noscript>
 <nav aria-label="Topics"><div id="tabs"></div></nav>
 <header>
-  <h1>Hash index</h1>
+  <h1>What is inside the hash index?</h1>
+  <p class="meta"><span>About 4 minutes</span> <span>You need: <a href="indexes.html">How does the database find one person?</a></span>
+    <a href="#details">Go to the details</a></p>
 </header>
 <main>
-  <h2>Hash index: the default primary key index</h2>
-  <p>The index grows with <b>linear hashing</b>. It splits one slot at a time, so it never has to hash
-    all keys again. This model is simple: each key is its own hash and a slot holds 2 keys. A split
-    occurs when the table is more than 70% full.</p>
-  <div class="card">
-    <div class="row"><button id="hashAdd">Insert next
-      key</button><button id="hashReset">Reset</button></div>
-    <div id="slots"></div>
-    <p id="hashText"></p>
-  </div>
-  <p>The real index consists of 256 sub-indexes. The top bits of the hash select one of them. A slot has
-    256 bytes. It stores one byte of the hash for each entry, to skip most key comparisons. A full slot
-    has a link to an overflow slot.</p>
+  <p>The hash index is a row of <b>slots</b>. A calculation with the key, its <b>hash</b>, selects one slot, and
+    the slot holds the key and its row number. The index grows by one slot at a time.</p>
 
-  <h3>Hash index on disk</h3>
-  <p>Its pages are in the same data file as the table. The metadata records the first header page. For
-    string keys it also records the overflow page.</p>
-  <div class="card">
-    <div class="tree"><b>2 header pages</b>: one small header for each of the 256 sub-indexes
-      (level, next slot to split, number of entries)</div>
-    <div class="tree"><b>directory</b>: the pages that hold each slot array</div>
-    <div class="tree"><b>512 slot arrays</b>: two for each sub-index
-      <div class="tree"><b>primary slots</b>: the hash of a key selects one</div>
-      <div class="tree"><b>overflow slots</b>: for keys that do not fit in a full slot, with a link from
-        that slot</div></div>
-    <div class="tree"><b>one 256-byte slot</b>
-      <div class="tree">one byte of each hash, marks for entries in use, next overflow slot</div>
-      <div class="tree">entries: key and the row number of the node</div></div>
-    <div class="tree"><b>overflow pages</b>: long string keys. Short keys are in the slot</div>
-    <p class="mute">Source:
-      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/index/hash_index.cpp">hash_index.cpp</a>
-      and
-      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/include/storage/index/hash_index_slot.h">hash_index_slot.h</a>.</p>
-  </div>
+  <section class="figure" id="figure" aria-label="Interactive figure: a hash index that grows from four to five slots">
+    <ol class="steps">
+      <li><b>Four slots hold five keys.</b> Below each key is its row number. Divide a key by 4: the
+        remainder is the number of its slot.</li>
+      <li><b>You search for key 9.</b> 9 ÷ 4 has the remainder 1. The engine reads only slot 1 and finds
+        row 4.</li>
+      <li><b>You insert key 3.</b> It goes into slot 3. Now 6 of 8 places are in use, more than 70%, and the
+        index needs one more slot. Which keys can move?</li>
+      <li><b>Slot 0 splits, because it is the next in order.</b> The engine divides its keys by 8. For 12 and
+        20 the remainder is 4, so both go to the new slot 4. No other key moves.</li>
+      <li><b>You search for key 20.</b> 20 ÷ 4 has the remainder 0, but slot 0 is split. So the engine divides
+        by 8 and reads slot 4. The next split is at slot 1.</li>
+    </ol>
+  </section>
+
+  <h2>Why does it work this way?</h2>
+  <p><b>A search stays short.</b> The hash gives the slot, so the engine does not read the others. If there were
+    too many keys for the slots, the engine would compare many keys in each one.</p>
+  <p><b>Growth stays cheap.</b> If the index changed the divisor for all slots at the same time, it would move
+    keys in the whole index. This method, <b>linear hashing</b>, moves the keys of one slot.</p>
+  <p><b>The order is fixed.</b> The engine must remember only which slot is next. From this number it knows
+    if a slot is split.</p>
+
+  <h2>Check yourself</h2>
+  <div class="check" id="check1"><p>After the last step, you search for key 7. Which slot does the engine
+    read?</p></div>
+  <div class="check" id="check2"><p>A new key belongs to a full slot, and this slot is not the next one to
+    split. What happens to the key?</p></div>
+
+  <h2 id="details">Details</h2>
+  <p>You do not need these to understand the idea. <button id="openAll">Open all</button></p>
+  <details>
+    <summary>Try it: insert twelve keys</summary>
+    <p>The index grows with <b>linear hashing</b>. It splits one slot at a time, so it never has to hash
+      all keys again. This model is simple: each key is its own hash and a slot holds 2 keys. A split
+      occurs when the table is more than 70% full.</p>
+    <div class="card">
+      <div class="row"><button id="hashAdd">Insert next
+        key</button><button id="hashReset">Reset</button></div>
+      <div id="slots"></div>
+      <p id="hashText"></p>
+    </div>
+  </details>
+  <details>
+    <summary>How the real index is different: 256 sub-indexes and larger slots</summary>
+    <p>The real index consists of 256 sub-indexes. The top bits of the hash select one of them. A slot has
+      256 bytes. It stores one byte of the hash for each entry, to skip most key comparisons. A full slot
+      has a link to an overflow slot.</p>
+    <p>The index makes sufficient slots for 1.5 times the number of its keys. It calculates this before it adds
+      new keys to the slots, and then splits as many slots as necessary.</p>
+    <p class="mute">Source: <code>reserve</code> and <code>splitSlots</code> in
+      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/index/hash_index.cpp">hash_index.cpp</a>,
+      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/include/storage/index/hash_index_utils.h">hash_index_utils.h</a>.</p>
+  </details>
+  <details>
+    <summary>The hash index on disk</summary>
+    <p>Its pages are in the same data file as the table. The metadata records the first header page. For
+      string keys it also records the overflow page.</p>
+    <div class="card">
+      <div class="tree"><b>2 header pages</b>: one small header for each of the 256 sub-indexes
+        (level, next slot to split, number of entries)</div>
+      <div class="tree"><b>directory</b>: the pages that hold each slot array</div>
+      <div class="tree"><b>512 slot arrays</b>: two for each sub-index
+        <div class="tree"><b>primary slots</b>: the hash of a key selects one</div>
+        <div class="tree"><b>overflow slots</b>: for keys that do not fit in a full slot, with a link from
+          that slot</div></div>
+      <div class="tree"><b>one 256-byte slot</b>
+        <div class="tree">one byte of each hash, marks for entries in use, next overflow slot</div>
+        <div class="tree">entries: key and the row number of the node</div></div>
+      <div class="tree"><b>overflow pages</b>: long string keys. Short keys are in the slot</div>
+      <p class="mute">Source:
+        <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/index/hash_index.cpp">hash_index.cpp</a>
+        and
+        <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/include/storage/index/hash_index_slot.h">hash_index_slot.h</a>.</p>
+    </div>
+  </details>
 </main>
 <script src="../assets/databases.js"></script>
 <script src="../assets/site.js"></script>
+<script src="../assets/lesson.js"></script>
 <script src="indexes-hash.js"></script>
 </body>
 </html>

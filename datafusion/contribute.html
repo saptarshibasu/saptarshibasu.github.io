@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Contribute - Apache DataFusion internals</title>
-<meta name="description" content="Contribute in Apache DataFusion: How to build, test and change it.">
+<title>How do you change DataFusion? - Apache DataFusion internals</title>
+<meta name="description" content="How to build Apache DataFusion, find the files to change, test the change and send it.">
 <link rel="icon" href="../assets/icon.svg">
 <link rel="stylesheet" href="../assets/style.css">
 </head>
@@ -13,10 +13,16 @@
   databases</a></p></noscript>
 <nav aria-label="Topics"><div id="tabs"></div></nav>
 <header>
-  <h1>Contribute</h1>
+  <h1>How do you change DataFusion?</h1>
+  <p class="meta"><span>About 4 minutes</span> <span>You need: <a href="source-map.html">Where is the code
+    for each part?</a></span>
+    <a href="#details">Go to the details</a></p>
 </header>
 <main>
-  <h2>Build it</h2>
+  <p>Build the project, change one crate, add a test in SQL, and run the tests. Then open a pull request. A
+    crate is the Rust word for a library.</p>
+
+  <h2>1. Build it</h2>
   <p>You need Rust and a C compiler. The file <code>rust-toolchain.toml</code> names the Rust version
     (1.99.1). <code>rustup</code> installs this version at the first build.</p>
 <pre>git clone https://github.com/apache/datafusion
@@ -24,7 +30,7 @@ cd datafusion
 git submodule update --init        # test data
 cargo run -p datafusion-cli        # build and open the SQL prompt</pre>
 
-  <h2>Where to make a change</h2>
+  <h2>2. Find the files to change</h2>
   <p>Choose a task.</p>
   <div class="card">
     <div class="list" id="tasks"></div>
@@ -33,7 +39,7 @@ cargo run -p datafusion-cli        # build and open the SQL prompt</pre>
     <p class="mute"><a href="source-map.html">Source map</a> describes every crate.</p>
   </div>
 
-  <h2>Run the tests</h2>
+  <h2>3. Run the tests</h2>
   <p>First test the crate that you changed. Then run the SQL tests, and then all other tests.</p>
 <pre>cargo test -p datafusion-optimizer
 cargo test --profile=ci --test sqllogictests
@@ -41,11 +47,25 @@ cargo test -p datafusion
 cargo test -p datafusion-cli</pre>
   <p>The first build is slow, because there are many crates. A build of one crate with <code>-p</code>
     is much faster.</p>
+  <p>Add a test for your change. See <a href="#sql-test">how to write a test in SQL</a>.</p>
 
-  <h2>Write a test in SQL</h2>
-  <p>Most tests are <code>.slt</code> files. Each file has statements and their correct results. The
-    project prefers these files to Rust tests for all behavior that SQL can show. They still work after
-    a change to the structure of the code.</p>
+  <h2>4. Prepare the pull request</h2>
+  <div class="card"><table>
+    <tr><th>If you changed</th><th>Run</th></tr>
+    <tr><td>anything</td><td><code>./dev/rust_lint.sh</code>: format, warnings, license headers</td></tr>
+    <tr><td>a setting</td><td><code>./dev/update_config_docs.sh</code></td></tr>
+    <tr><td>a function</td><td><code>./dev/update_function_docs.sh</code></td></tr>
+    <tr><td>speed</td><td>a benchmark from <code>benchmarks/bench.sh</code>. Include the numbers in the
+      pull request</td></tr>
+  </table></div>
+
+  <h2 id="details">Details</h2>
+  <p>Read these before your first pull request. <button id="openAll">Open all</button></p>
+  <details id="sql-test">
+    <summary>How to write a test in SQL</summary>
+    <p>Most tests are <code>.slt</code> files. Each file has statements and their correct results. The
+      project prefers these files to Rust tests for all behavior that SQL can show. They still work after
+      a change to the structure of the code.</p>
 <pre>statement ok
 CREATE TABLE t(a INT) AS VALUES (1), (NULL), (3);
 
@@ -56,37 +76,32 @@ SELECT count(*), sum(a) FROM t;
 
 statement error Divide by zero
 SELECT 1 / 0;</pre>
-  <p>Each letter after <code>query</code> is a column: <code>I</code> integer, <code>R</code> decimal
-    number, <code>T</code> text, <code>B</code> true or false. Add <code>rowsort</code> if the order can
-    change.</p>
+    <p>Each letter after <code>query</code> is a column: <code>I</code> integer, <code>R</code> decimal
+      number, <code>T</code> text, <code>B</code> true or false. Add <code>rowsort</code> if the order can
+      change.</p>
 <pre>cargo test --test sqllogictests -- aggregate              # files whose name has "aggregate"
 cargo test --test sqllogictests -- aggregate --complete   # write the results for you</pre>
-  <p class="mute"><code>--complete</code> writes the results of your build into the file. These results
-    can be wrong, so read the difference before you commit. Source:
-    <a href="https://github.com/apache/datafusion/tree/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/sqllogictest/test_files">test_files</a>, <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/sqllogictest/README.md">README</a>.</p>
-
-  <h2>Before the pull request</h2>
-  <div class="card"><table>
-    <tr><th>If you changed</th><th>Run</th></tr>
-    <tr><td>anything</td><td><code>./dev/rust_lint.sh</code>: format, warnings, license headers</td></tr>
-    <tr><td>a setting</td><td><code>./dev/update_config_docs.sh</code></td></tr>
-    <tr><td>a function</td><td><code>./dev/update_function_docs.sh</code></td></tr>
-    <tr><td>speed</td><td>a benchmark from <code>benchmarks/bench.sh</code>. Include the numbers in the
-      pull request</td></tr>
-  </table></div>
-  <ul>
-    <li>Open or find an issue first. This is most important for a large change.</li>
-    <li>Start the title with <code>fix:</code>, <code>feat:</code>, <code>docs:</code> or
-      <code>chore:</code>. The project makes the change log from the titles.</li>
-    <li>If a public interface changes, write this in the pull request. Other projects use these interfaces.</li>
-    <li>You can use AI if you have read all of its output and can explain it. Name the parts that you
-      are not sure about. The project can close a pull request that no person has reviewed.</li>
-  </ul>
-  <p class="mute">Source:
-    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/docs/source/contributor-guide/index.md">contributor guide</a>, <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/docs/source/contributor-guide/testing.md">testing.md</a>, <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/docs/source/contributor-guide/ai-policy.md">ai-policy.md</a>. These rules can change, so read the current version.</p>
+    <p class="mute"><code>--complete</code> writes the results of your build into the file. These results
+      can be wrong, so read the difference before you commit. Source:
+      <a href="https://github.com/apache/datafusion/tree/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/sqllogictest/test_files">test_files</a>, <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/sqllogictest/README.md">README</a>.</p>
+  </details>
+  <details>
+    <summary>What the project expects from a pull request</summary>
+    <ul>
+      <li>Open or find an issue first. This is most important for a large change.</li>
+      <li>Start the title with <code>fix:</code>, <code>feat:</code>, <code>docs:</code> or
+        <code>chore:</code>. The project makes the change log from the titles.</li>
+      <li>If a public interface changes, write this in the pull request. Other projects use these interfaces.</li>
+      <li>You can use AI if you have read all of its output and can explain it. Name the parts that you
+        are not sure about. The project can close a pull request that no person has reviewed.</li>
+    </ul>
+    <p class="mute">Source:
+      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/docs/source/contributor-guide/index.md">contributor guide</a>, <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/docs/source/contributor-guide/testing.md">testing.md</a>, <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/docs/source/contributor-guide/ai-policy.md">ai-policy.md</a>. These rules can change, so read the current version.</p>
+  </details>
 </main>
 <script src="../assets/databases.js"></script>
 <script src="../assets/site.js"></script>
+<script src="../assets/lesson.js"></script>
 <script>
 /* common changes: [task, files, note] */
 const tasks = [

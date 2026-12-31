@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Planning and optimization - Apache DataFusion internals</title>
-<meta name="description" content="Planning and optimization in Apache DataFusion: How is the cheapest plan chosen?">
+<title>How does a plan become faster? - Apache DataFusion internals</title>
+<meta name="description" content="The rules that change a query plan in Apache DataFusion, step by step, and why the order of the joins is yours.">
 <link rel="icon" href="../assets/icon.svg">
 <link rel="stylesheet" href="../assets/style.css">
 </head>
@@ -13,85 +13,128 @@
   databases</a></p></noscript>
 <nav aria-label="Topics"><div id="tabs"></div></nav>
 <header>
-  <h1>Planning and optimization</h1>
+  <h1>How does a plan become faster?</h1>
+  <p class="meta"><span>About 5 minutes</span> <span>You need: <a href="query-journey.html">What happens
+    to one query?</a></span> <a href="#details">Go to the details</a></p>
 </header>
 <main>
-  <h2>How rules rewrite a query</h2>
-  <p>The query below is short but not efficient. It takes all columns, adds constants, and uses a subquery.</p>
+<p>A list of <b>rules</b> changes the plan. Each rule makes one kind of change, such as a filter in a better
+    place, and gives the plan to the next rule. The result of the query stays the same.</p>
+
+  <p>This query is short but not efficient. It takes all columns, adds constants, and uses a subquery.</p>
 <pre>SELECT city FROM (SELECT * FROM orders) t
 WHERE amount &gt; 10 + 10
   AND city IN (SELECT name FROM cities WHERE country = 'DE')</pre>
-  <div class="card">
-    <div class="row"><button id="prev">Back</button><button id="next">Next step</button>
-      <span class="mute" id="ruleNo"></span></div>
-    <p><b id="rule"></b><br><span id="ruleText"></span></p>
-    <pre id="rulePlan"></pre>
-    <p class="mute">From <code>EXPLAIN VERBOSE</code>, which prints the plan after every rule. This page
-      omits the aliases.</p>
-  </div>
+  <section class="figure" id="figure" aria-label="Interactive figure: four rules change the plan of one query">
+    <ol class="steps">
+      <li><b>This is the plan as you wrote it.</b> The last line runs first. The filter computes 10 + 10, and
+        uses the subquery to test each city.</li>
+      <li><b>A rule computes the constant.</b> 10 + 10 becomes 20, once for the whole query.</li>
+      <li><b>A rule changes the subquery into a join.</b> The name of this join is <b>semi join</b>. It keeps an
+        order if its city has a match in the other table.</li>
+      <li><b>A rule moves the filter below the join</b>, next to the table. The join gets fewer orders. The scan
+        gets a copy of the filter.</li>
+      <li><b>A later rule removes columns that no operator needs.</b> The table has the columns
+        <code>order_id</code>, <code>city</code> and <code>amount</code>. Which ones must the scan read?</li>
+      <li><b>The scan reads only two columns.</b> The projection above the filter then removes
+        <code>amount</code>.</li>
+    </ol>
+  </section>
 
-  <h2>Four stages</h2>
-  <div class="card"><table>
-    <tr><th>Stage</th><th>Works on</th><th>How</th></tr>
-    <tr><td>Analyzer</td><td>logical plan</td><td>2 rules that make the plan valid. They process
-      functions such as <code>GROUPING</code>, and add casts</td></tr>
-    <tr><td>Logical optimizer</td><td>logical plan</td><td>26 rules in a fixed order. The optimizer
-      repeats the list until nothing changes, at most 3 times</td></tr>
-    <tr><td>Physical planner</td><td>makes the physical plan</td><td>chooses an algorithm for each step,
-      such as a hash join</td></tr>
-    <tr><td>Physical optimizer</td><td>physical plan</td><td>a list of rules that runs once. The rules
-      change join sides, partitions and sort steps, and send filters to the file scans</td></tr>
-  </table>
+  <h2>Why does it work this way?</h2>
+  <p><b>A rule can use the work of an earlier rule.</b> The filter moved below a join that another rule had made.
+    The optimizer repeats its list of rules until nothing changes, at most 3 times.</p>
+  <p><b>The optimizer does not compare alternatives.</b> A plan has no cost number. Each rule takes a plan and
+    returns a better plan.</p>
+  <p><b>For this reason, your order of the joins is important.</b> DataFusion does not search for a better one.
+    Write the join that removes most rows first.</p>
+
+  <h2>Check yourself</h2>
+  <div class="check" id="check1"><p>How does the optimizer decide that a filter must move below a join?</p></div>
+  <div class="check" id="check2"><p>You write <code>big JOIN mid JOIN small</code>. Which join runs
+    first?</p></div>
+
+  <h2 id="details">Details</h2>
+  <p>You do not need these to understand the idea. <button id="openAll">Open all</button></p>
+  <details>
+    <summary>The same query in nine steps, with the physical plan</summary>
+    <p>The figure omits some steps. This is the complete path to the plan that runs. For example, the first rule
+      adds a cast, and the second rule moves it to the constant.</p>
+    <div class="card">
+      <div class="row"><button id="prev">Back</button><button id="next">Next step</button>
+        <span class="mute" id="ruleNo"></span></div>
+      <p><b id="rule"></b><br><span id="ruleText"></span></p>
+      <div class="side"><pre id="rulePlan"></pre></div>
+      <p class="mute">From <code>EXPLAIN VERBOSE</code>, which prints the plan after every rule. This page
+        omits the aliases.</p>
+    </div>
+  </details>
+  <details>
+    <summary>The four stages, and what each one does</summary>
+    <table>
+      <tr><th>Stage</th><th>Works on</th><th>How</th></tr>
+      <tr><td>Analyzer</td><td>logical plan</td><td>2 rules that make the plan valid. They process
+        functions such as <code>GROUPING</code>, and add casts</td></tr>
+      <tr><td>Logical optimizer</td><td>logical plan</td><td>26 rules in a fixed order. The optimizer
+        repeats the list until nothing changes, at most 3 times</td></tr>
+      <tr><td>Physical planner</td><td>makes the physical plan</td><td>chooses an algorithm for each step,
+        such as a hash join</td></tr>
+      <tr><td>Physical optimizer</td><td>physical plan</td><td>a list of rules that runs once. The rules
+        change join sides, partitions and sort steps, and send filters to the file scans</td></tr>
+    </table>
     <p class="mute">Source:
       <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/optimizer/src/optimizer.rs">optimizer.rs</a>,
       <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/core/src/physical_planner.rs">physical_planner.rs</a>,
-      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-optimizer/src/optimizer.rs">physical-optimizer/optimizer.rs</a>.</p></div>
-  <p>Each rule takes a plan and returns a better plan. <b>The optimizer does not compare
-    alternatives.</b> A plan has no cost number.</p>
-
-  <h2>Join order</h2>
-  <p>DataFusion joins tables in the order that you write. It does not search for a better order. It only
-    decides which input of a hash join it holds in memory. This is the smaller input, by bytes, or by
-    rows if the bytes are not known.</p>
-  <div class="card">
-    <div class="row" id="joins"></div>
-    <pre id="joinPlan"></pre>
-    <p id="joinText"></p>
-    <p class="mute">big has 100,000 rows, mid 1,000, small 1. Source:
-      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-optimizer/src/join_selection.rs">join_selection.rs</a>.</p>
-  </div>
-  <p>For this reason, write the join that removes most rows first.</p>
-
-  <h2>The choice of join algorithm</h2>
-  <p><a href="query-execution-joins.html#joins">Group by and joins</a> explains how each one works.</p>
-  <div class="card"><table>
-    <tr><th>Condition</th><th>Plan</th></tr>
-    <tr><td>no equal keys, no filter</td><td>cross join</td></tr>
-    <tr><td>no equal keys, but a filter such as <code>a.x &gt; b.y</code></td><td>nested loop join</td></tr>
-    <tr><td>equal keys</td><td>hash join</td></tr>
-    <tr><td>equal keys, <code>prefer_hash_join = false</code>, more than one partition</td><td>sort merge
-      join</td></tr>
-    <tr><td>equal keys, both inputs never end</td><td>symmetric hash join</td></tr>
-    <tr><td><code>ASOF JOIN &hellip; MATCH_CONDITION (a.t &gt;= b.t)</code></td><td>as-of join</td></tr>
-  </table></div>
-  <p class="mute">Source:
-    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/core/src/physical_planner.rs">physical_planner.rs</a>.</p>
-
-  <h2>Where the statistics are</h2>
-  <p>Files give exact numbers of rows, minimum and maximum. Each operator then estimates its own output.
-    Take the filter <code>amount &gt; 20</code> on values from 10 to 50. The planner estimates 6 of 8
-    rows and marks the number as inexact. The correct number is 5. If the planner has no statistics, it
-    expects a filter to keep 20% of the rows.</p>
-  <p>If exact statistics already contain the answer, the engine does not read the table. <code>SELECT
-    max(amount), count(*) FROM orders</code> becomes a plan with two constants.</p>
-
-  <h2>Views and stored plans</h2>
-  <p>A view is a stored logical plan. The planner puts it into the query and optimizes both together, so
-    a filter outside the view still reaches the file. There are no materialized views and there is no
-    plan cache. A prepared statement keeps its logical plan. See <a href="clients.html">Clients</a>.</p>
+      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-optimizer/src/optimizer.rs">physical-optimizer/optimizer.rs</a>.</p>
+  </details>
+  <details>
+    <summary>Join order, and which table the join holds in memory</summary>
+    <p>DataFusion joins tables in the order that you write. It does not search for a better order. It only
+      decides which input of a hash join it holds in memory. This is the smaller input, by bytes, or by
+      rows if the bytes are not known.</p>
+    <div class="card">
+      <div class="row" id="joins"></div>
+      <pre id="joinPlan"></pre>
+      <p id="joinText"></p>
+      <p class="mute">big has 100,000 rows, mid 1,000, small 1. Source:
+        <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-optimizer/src/join_selection.rs">join_selection.rs</a>.</p>
+    </div>
+  </details>
+  <details>
+    <summary>The choice of join algorithm</summary>
+    <p><a href="query-execution-joins.html#joins">Group by and joins</a> explains how each one works.</p>
+    <table>
+      <tr><th>Condition</th><th>Plan</th></tr>
+      <tr><td>no equal keys, no filter</td><td>cross join</td></tr>
+      <tr><td>no equal keys, but a filter such as <code>a.x &gt; b.y</code></td><td>nested loop join</td></tr>
+      <tr><td>equal keys</td><td>hash join</td></tr>
+      <tr><td>equal keys, <code>prefer_hash_join = false</code>, more than one partition</td><td>sort merge
+        join</td></tr>
+      <tr><td>equal keys, both inputs never end</td><td>symmetric hash join</td></tr>
+      <tr><td><code>ASOF JOIN &hellip; MATCH_CONDITION (a.t &gt;= b.t)</code></td><td>as-of join</td></tr>
+    </table>
+    <p class="mute">Source:
+      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/core/src/physical_planner.rs">physical_planner.rs</a>.</p>
+  </details>
+  <details>
+    <summary>Statistics: how the planner estimates the number of rows</summary>
+    <p>Files give exact numbers of rows, minimum and maximum. Each operator then estimates its own output.
+      Take the filter <code>amount &gt; 20</code> on values from 10 to 50. The planner estimates 6 of 8
+      rows and marks the number as inexact. The correct number is 5. If the planner has no statistics, it
+      expects a filter to keep 20% of the rows.</p>
+    <p>If exact statistics already contain the answer, the engine does not read the table. <code>SELECT
+      max(amount), count(*) FROM orders</code> becomes a plan with two constants.</p>
+  </details>
+  <details>
+    <summary>Views and stored plans</summary>
+    <p>A view is a stored logical plan. The planner puts it into the query and optimizes both together, so
+      a filter outside the view still reaches the file. There are no materialized views and there is no
+      plan cache. A prepared statement keeps its logical plan. See <a href="clients.html">Clients</a>.</p>
+  </details>
 </main>
 <script src="../assets/databases.js"></script>
 <script src="../assets/site.js"></script>
+<script src="../assets/lesson.js"></script>
 <script src="data.js"></script>
 <script src="query-planning.js"></script>
 </body>

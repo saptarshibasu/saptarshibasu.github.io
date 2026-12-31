@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Clients and sessions - LadybugDB internals</title>
-<meta name="description" content="Clients and sessions in LadybugDB: How do applications connect and get results?">
+<title>How does a program talk to the database? - LadybugDB internals</title>
+<meta name="description" content="How a program opens LadybugDB, runs a query and reads the result, all in one process.">
 <link rel="icon" href="../assets/icon.svg">
 <link rel="stylesheet" href="../assets/style.css">
 </head>
@@ -13,103 +13,140 @@
   databases</a></p></noscript>
 <nav aria-label="Topics"><div id="tabs"></div></nav>
 <header>
-  <h1>Clients and sessions</h1>
+  <h1>How does a program talk to the database?</h1>
+  <p class="meta"><span>About 4 minutes</span> <span>You need: <a href="index.html">What is LadybugDB?</a></span>
+    <a href="#details">Go to the details</a></p>
 </header>
 <main>
-  <h2>How a program connects</h2>
-  <p>LadybugDB is a library, not a server. The application loads it into its own process and calls it
-    directly. There is no network protocol, no port and no login.</p>
-  <div class="card">
-    <div class="tree"><b>Your application</b>
-      <div class="tree">Language package: Python, Java, Node.js, Rust or WebAssembly, or the C or
-        C++ API
-        <div class="tree"><b>Connection</b>: one session. A program can open several
-          <div class="tree"><b>Database</b>: one for each open file. Its connections share it
-            <div class="tree">database file on disk, or
-              <code>:memory:</code></div></div></div></div></div>
-    <p class="mute">Source:
-      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/include/main/connection.h">connection.h</a>, <a href="https://github.com/LadybugDB/ladybug/tree/6dacef83c43dff8629d173f2462b7735c863b729/src/c_api">the C API</a>. The language packages are separate repositories, with links in <a href="https://github.com/LadybugDB/ladybug/tree/6dacef83c43dff8629d173f2462b7735c863b729/tools">tools</a>.</p>
-  </div>
-  <p>One connection runs one call at a time. Each <code>query</code> or <code>execute</code> holds the
-    lock of the connection until it ends. To run queries in parallel, open one connection for each thread.</p>
+<p>The database is a library, not a server. The program loads it into its own process and calls its
+    functions. One call runs a complete query, and the program then reads the rows from memory.</p>
 
-  <h2>What a session holds</h2>
-  <p>A <b>session</b> is the state of one connection. All connections to the same database share some
-    things that you can expect to be private.</p>
-  <div class="card">
-    <table><tr><th>Private to the connection</th><th>Shared by all connections</th></tr>
-      <tr><td>the open transaction, if any</td><td>data, catalog and buffer pool</td></tr>
-      <tr><td>prepared statements</td><td>attached databases</td></tr>
-      <tr><td>query limits: <code>threads</code>, <code>timeout</code>,
-        <code>var_length_extend_max_depth</code></td><td>the default database (<code>USE</code>) and the
-          default graph (<code>USE GRAPH</code>)</td></tr>
-      <tr><td>planner switches, such as <code>enable_plan_optimizer</code></td><td>storage
-        settings: <code>checkpoint_threshold</code>, <code>auto_checkpoint</code>,
-        <code>spill_to_disk</code>, <code>enable_multi_writes</code></td></tr>
-    </table>
-    <p class="mute">Set with <code>CALL name=value</code>. Source:
-      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/main/settings.cpp">settings.cpp</a>,
-      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/include/main/client_config.h">client_config.h</a>, <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/main/database_manager.cpp">database_manager.cpp</a>.</p>
-  </div>
-  <p>Without <code>BEGIN TRANSACTION</code>, every statement runs in its own transaction. The
-    transaction commits if the statement succeeds, and rolls back if it fails. If you close a
-    connection, its open transaction rolls back. See <a href="transactions.html">Transactions</a>.</p>
+  <section class="figure" id="figure" aria-label="Interactive figure: a program opens the database and runs one query">
+    <ol class="steps">
+      <li><b>A program starts.</b> It runs in a <b>process</b>, which has its own memory. The code of the
+        database is already in this process, because it is a library.</li>
+      <li><b>The program opens the database.</b> It makes one <code>Database</code> object for the file.
+        There is no network and no login.</li>
+      <li><b>The program opens a connection.</b> A <b>connection</b> is one session: it runs one call at a
+        time.</li>
+      <li><b>The program calls <code>query</code>.</b> It asks for the people that Alice follows. There are
+        three. Which rows are in memory when the call returns?</li>
+      <li><b>All three rows are in memory.</b> The engine ran the query to its end before the call
+        returned.</li>
+      <li><b>The program reads a row.</b> <code>getNext</code> takes the next row from the result. It does not
+        run more of the query.</li>
+    </ol>
+  </section>
 
-  <h2>Prepared statements</h2>
-  <p>The engine parses and plans a <b>prepared statement</b> once. The statement can then run many times
-    with different parameter values. Before each run, the engine checks that the stored plan is still
-    valid. Choose what changed after the last run.</p>
-  <div class="card">
-    <div class="list" id="prep"></div>
-    <p id="prepText"></p>
-    <p class="mute">Source: <code>executeWithParams</code> in
-      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/main/client_context.cpp">client_context.cpp</a>.</p>
-  </div>
-  <p>A statement belongs to the connection that prepared it. A prepared statement is one statement. The
-    <code>query</code> call accepts several, with semicolons between them.</p>
+  <h2>Why does it work this way?</h2>
+  <p><b>There is no server between the two.</b> A call to the database is a function call in the same process.
+    No network carries the rows.</p>
+  <p><b>A complete result has a cost.</b> A large result needs memory for all of its rows. To prevent this, use
+    <code>LIMIT</code>, or write the result to a file with <code>COPY (query) TO</code>.</p>
 
-  <h2>Results</h2>
-  <p>The engine builds the complete result before <code>query</code> returns. The program then reads the
-    rows from a table in memory. This does not run more of the query.</p>
-  <div class="card">
-    <div class="stages"><span class="box">query()</span><span class="mute">&rarr;</span><span
-      class="box">run every pipeline</span><span class="mute">&rarr;</span><span class="box">full
-      result in memory</span><span class="mute">&rarr;</span><span class="box">getNext(),
-      getNext(), &hellip;</span></div>
-    <table><tr><th>Form</th><th>What you get</th></tr>
-      <tr><td>Rows, the
-        default</td><td><a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/main/query_result/materialized_query_result.cpp">MaterializedQueryResult</a>: a factorized table. <code>getNext</code> uses the same row object again, so copy a row that you want to keep</td></tr>
-      <tr><td>Arrow, with
-        <code>queryAsArrow</code></td><td><a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/main/query_result/arrow_query_result.cpp">ArrowQueryResult</a>: the standard column format that data tools share. You choose the size of the chunks</td></tr>
-    </table>
-  </div>
-  <p>For this reason, a large result needs memory for all of its rows. To prevent this, use
-    <code>LIMIT</code>, or write the result to a file with <code>COPY (query) TO</code>. After an error,
-    the result has <code>isSuccess()</code> equal to false and contains the message.</p>
+  <h2>Check yourself</h2>
+  <div class="check" id="check1"><p>The result of a query has a million rows. The program reads only the first
+    row. How many rows did the engine produce?</p></div>
+  <div class="check" id="check2"><p>Two threads of a program must run queries at the same time. What does the
+    program need?</p></div>
 
-  <h2>How to stop a query</h2>
-  <p><code>interrupt()</code> sets a flag. A <code>timeout</code> in milliseconds does the same, but it
-    is off by default. Operators check the flag each time they ask for the next batch of rows. A query
-    stops at its next batch, and not immediately.</p>
-
-  <h2>Access control</h2>
-  <p>The core has no users, passwords or permissions. Any person who can open the file can read all of
-    it. The file system and your application must protect the file. The grammar accepts <code>CREATE
-    USER</code> and <code>CREATE ROLE</code>, but the core only sends them to an <a
-    href="extensions.html">extension</a>. If you open the database read-only, it refuses every write.</p>
+  <h2 id="details">Details</h2>
+  <p>You do not need these to understand the idea. <button id="openAll">Open all</button></p>
+  <details>
+    <summary>The layers inside your process, and queries in parallel</summary>
+    <p>LadybugDB has no network protocol, no port and no login.</p>
+    <div class="card">
+      <div class="tree"><b>Your application</b>
+        <div class="tree">Language package: Python, Java, Node.js, Rust or WebAssembly, or the C or
+          C++ API
+          <div class="tree"><b>Connection</b>: one session. A program can open several
+            <div class="tree"><b>Database</b>: one for each open file. Its connections share it
+              <div class="tree">database file on disk, or
+                <code>:memory:</code></div></div></div></div></div>
+      <p class="mute">Source:
+        <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/include/main/connection.h">connection.h</a>,
+        <a href="https://github.com/LadybugDB/ladybug/tree/6dacef83c43dff8629d173f2462b7735c863b729/src/c_api">the C API</a>. The language packages are separate repositories, with links in
+        <a href="https://github.com/LadybugDB/ladybug/tree/6dacef83c43dff8629d173f2462b7735c863b729/tools">tools</a>.</p>
+    </div>
+    <p>One connection runs one call at a time. Each <code>query</code> or <code>execute</code> holds the
+      lock of the connection until it ends. To run queries in parallel, open one connection for each thread.</p>
+  </details>
+  <details>
+    <summary>What is private to a connection, and what all connections share</summary>
+    <p>A <b>session</b> is the state of one connection. All connections to the same database share some
+      things that you can expect to be private.</p>
+    <div class="card">
+      <table><tr><th>Private to the connection</th><th>Shared by all connections</th></tr>
+        <tr><td>the open transaction, if any</td><td>data, catalog and buffer pool</td></tr>
+        <tr><td>prepared statements</td><td>attached databases</td></tr>
+        <tr><td>query limits: <code>threads</code>, <code>timeout</code>,
+          <code>var_length_extend_max_depth</code></td><td>the default database (<code>USE</code>) and the
+            default graph (<code>USE GRAPH</code>)</td></tr>
+        <tr><td>planner switches, such as <code>enable_plan_optimizer</code></td><td>storage
+          settings: <code>checkpoint_threshold</code>, <code>auto_checkpoint</code>,
+          <code>spill_to_disk</code>, <code>enable_multi_writes</code></td></tr>
+      </table>
+      <p class="mute">Set with <code>CALL name=value</code>. Source:
+        <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/main/settings.cpp">settings.cpp</a>,
+        <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/include/main/client_config.h">client_config.h</a>,
+        <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/main/database_manager.cpp">database_manager.cpp</a>.</p>
+    </div>
+    <p>Without <code>BEGIN TRANSACTION</code>, every statement runs in its own transaction. The
+      transaction commits if the statement succeeds, and rolls back if it fails. If you close a
+      connection, its open transaction rolls back. See <a href="transactions.html">Transactions</a>.</p>
+  </details>
+  <details>
+    <summary>Prepared statements, and when the engine plans them again</summary>
+    <p>The engine parses and plans a <b>prepared statement</b> once. The statement can then run many times
+      with different parameter values. Before each run, the engine checks that the stored plan is still
+      valid. Choose what changed after the last run.</p>
+    <div class="card">
+      <div class="list" id="prep"></div>
+      <p id="prepText"></p>
+      <p class="mute">Source: <code>executeWithParams</code> in
+        <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/main/client_context.cpp">client_context.cpp</a>.</p>
+    </div>
+    <p>A statement belongs to the connection that prepared it. A prepared statement is one statement. The
+      <code>query</code> call accepts several, with semicolons between them.</p>
+  </details>
+  <details>
+    <summary>The two forms of a result: rows and Arrow</summary>
+    <p>The engine builds the complete result before <code>query</code> returns. The program then reads the
+      rows from a table in memory. This does not run more of the query.</p>
+    <div class="card">
+      <div class="stages"><span class="box">query()</span><span class="mute">&rarr;</span><span
+        class="box">run every pipeline</span><span class="mute">&rarr;</span><span class="box">full
+        result in memory</span><span class="mute">&rarr;</span><span class="box">getNext(),
+        getNext(), &hellip;</span></div>
+      <table><tr><th>Form</th><th>What you get</th></tr>
+        <tr><td>Rows, the default</td><td><a
+          href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/main/query_result/materialized_query_result.cpp">MaterializedQueryResult</a>: a
+          factorized table. <code>getNext</code> uses the same row object again, so copy a row that you want
+          to keep</td></tr>
+        <tr><td>Arrow, with <code>queryAsArrow</code></td><td><a
+          href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/main/query_result/arrow_query_result.cpp">ArrowQueryResult</a>: the standard column
+          format that data tools share. You choose the size of the chunks</td></tr>
+      </table>
+    </div>
+    <p>After an error, the result has <code>isSuccess()</code> equal to false and contains the message.</p>
+  </details>
+  <details>
+    <summary>How to stop a query</summary>
+    <p><code>interrupt()</code> sets a flag. A <code>timeout</code> in milliseconds does the same, but it
+      is off by default. Operators check the flag each time they ask for the next batch of rows. A query
+      stops at its next batch, and not immediately.</p>
+  </details>
+  <details>
+    <summary>Who can read the data: no users and no passwords</summary>
+    <p>The core has no users, passwords or permissions. Any person who can open the file can read all of
+      it. The file system and your application must protect the file. The grammar accepts <code>CREATE
+      USER</code> and <code>CREATE ROLE</code>, but the core only sends them to an <a
+      href="extensions.html">extension</a>. If you open the database read-only, it refuses every write.</p>
+  </details>
 </main>
 <script src="../assets/databases.js"></script>
 <script src="../assets/site.js"></script>
-<script>
-/* prepared statements */
-const prep = [
-  ['No change: same parameter types', 'The engine uses the stored physical plan again. It does not parse, bind, plan or map the statement.'],
-  ['A parameter has a different type', 'The engine binds and plans the statement again for the new types, and stores the new plan.'],
-  ['The schema of a table changed', 'Every catalog change increases a version number. The stored plan has an older number, so the engine plans the statement again.'],
-  ['The statement has a parameter in SKIP or LIMIT', 'The number is a part of the plan, so the engine plans the statement again for every run.'],
-  ['The statement uses an attached database', 'The other database can change without the knowledge of this one, so the engine plans the statement again for every run.']
-];
-choices($('prep'), prep.map(p => p[0]), i => { $('prepText').textContent = prep[i][1]; });
-</script>
+<script src="../assets/lesson.js"></script>
+<script src="clients.js"></script>
 </body>
 </html>

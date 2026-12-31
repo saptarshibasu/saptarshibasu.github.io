@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Source map - Apache DataFusion internals</title>
-<meta name="description" content="Source map in Apache DataFusion: Which directory does what?">
+<title>Where is the code for each part? - Apache DataFusion internals</title>
+<meta name="description" content="Which crate of Apache DataFusion does what, and which files to read first.">
 <link rel="icon" href="../assets/icon.svg">
 <link rel="stylesheet" href="../assets/style.css">
 </head>
@@ -13,7 +13,10 @@
   databases</a></p></noscript>
 <nav aria-label="Topics"><div id="tabs"></div></nav>
 <header>
-  <h1>Source map</h1>
+  <h1>Where is the code for each part?</h1>
+  <p class="meta"><span>About 2 minutes, then search</span> <span>You need: <a href="query-journey.html">What
+    happens to one query?</a></span>
+    <a href="#details">Go to the details</a></p>
 </header>
 <main>
   <p>The project consists of crates, the Rust word for libraries. Almost all are folders in
@@ -23,27 +26,33 @@
   <input type="text" id="search" placeholder="Search crates..." aria-label="Search crates">
   <div class="card" id="crate"></div>
   <div id="groups"></div>
-  <h2>Dependencies between crates</h2>
-  <p>Two crates cannot depend on each other, so the crates form layers. This is the main order, from the
-    top. An application usually depends only on <code>core</code>, which gives access to most of the
-    other crates.</p>
-  <div class="card"><table>
-    <tr><th>Layer</th><th>Crates</th><th>Knows about</th></tr>
-    <tr><td>Whole engine</td><td><code>core</code></td><td>everything</td></tr>
-    <tr><td>Tables and files</td><td><code>catalog</code>, <code>catalog-listing</code>,
-      <code>datasource</code> and one crate per file format</td><td>how to list, open and write
-      files</td></tr>
-    <tr><td>Execution</td><td><code>physical-plan</code>, <code>physical-expr</code>,
-      <code>execution</code></td><td>partitions, streams, memory and disk limits</td></tr>
-    <tr><td>Logical planning</td><td><code>sql</code>, <code>optimizer</code>, <code>expr</code></td>
-      <td>names, types and relational algebra. They do not know how the engine reads data</td></tr>
-    <tr><td>Base</td><td><code>common</code></td><td>errors, settings, schemas</td></tr>
-  </table>
-    <p class="mute">Source: the <code>Cargo.toml</code> of each crate, for example
-      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/Cargo.toml">physical-plan</a>. <code>optimizer</code> also uses <code>physical-expr</code>, to compute constant expressions.</p></div>
+
+  <h2 id="details">Details</h2>
+  <p>You do not need this to find a file. <button id="openAll">Open all</button></p>
+  <details>
+    <summary>Which crates can use which other crates</summary>
+    <p>Two crates cannot depend on each other, so the crates form layers. This is the main order, from the
+      top. An application usually depends only on <code>core</code>, which gives access to most of the
+      other crates.</p>
+    <div class="card"><table>
+      <tr><th>Layer</th><th>Crates</th><th>Knows about</th></tr>
+      <tr><td>Whole engine</td><td><code>core</code></td><td>everything</td></tr>
+      <tr><td>Tables and files</td><td><code>catalog</code>, <code>catalog-listing</code>,
+        <code>datasource</code> and one crate per file format</td><td>how to list, open and write
+        files</td></tr>
+      <tr><td>Execution</td><td><code>physical-plan</code>, <code>physical-expr</code>,
+        <code>execution</code></td><td>partitions, streams, memory and disk limits</td></tr>
+      <tr><td>Logical planning</td><td><code>sql</code>, <code>optimizer</code>, <code>expr</code></td>
+        <td>names, types and relational algebra. They do not know how the engine reads data</td></tr>
+      <tr><td>Base</td><td><code>common</code></td><td>errors, settings, schemas</td></tr>
+    </table>
+      <p class="mute">Source: the <code>Cargo.toml</code> of each crate, for example
+        <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/Cargo.toml">physical-plan</a>. <code>optimizer</code> also uses <code>physical-expr</code>, to compute constant expressions.</p></div>
+  </details>
 </main>
 <script src="../assets/databases.js"></script>
 <script src="../assets/site.js"></script>
+<script src="../assets/lesson.js"></script>
 <script src="source-map.js"></script>
 </body>
 </html>

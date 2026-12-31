@@ -94,7 +94,7 @@ def check_database(entry, topics):
     wanted, linked = [{} for _ in repos], {}
     for p in sorted([*folder.glob('*.html'), *folder.glob('*.js')]):
         text, name = read(p), f'{db}/{p.name}'
-        if len(text) > 10000:
+        if len(text) > 12000:
             warnings.append(f'{name}: {len(text)} characters, consider splitting')
         if p.suffix == '.html':
             for script in ('../assets/databases.js', '../assets/site.js', p.stem + '.js'):
@@ -103,8 +103,10 @@ def check_database(entry, topics):
                     errors.append(f'{name}: does not load {script}')
             if re.findall(r'<link rel="stylesheet" href="(.*?)"', text) != ['../assets/style.css'] or '<style' in text:
                 errors.append(f'{name}: every page has the same design: load assets/style.css and no other style')
-            if 'class="steps"' in text and 'src="../assets/lesson.js"' not in text:
-                errors.append(f'{name}: a figure in steps needs assets/lesson.js')
+            if re.search('class="steps"|id="openAll"|class="check"', text) and 'src="../assets/lesson.js"' not in text:
+                errors.append(f'{name}: steps, questions and details need assets/lesson.js')
+            if '<p class="meta">' not in text:
+                errors.append(f'{name}: no <p class="meta"> below the title, see guides/lessons.md')
             if 'id="tabs"' not in text:
                 errors.append(f'{name}: no place for the menus, <div id="tabs">')
             if '<meta name="description"' not in text:

@@ -66,6 +66,8 @@ No source file recorded.
 - `src/storage/table/column_chunk_metadata.cpp`
 - `src/storage/table/column_chunk_data.cpp`
 - `src/storage/table/column.cpp`
+- `src/include/storage/compression/compression.h`
+- `src/storage/table/column_reader_writer.cpp`
 
 ## storage-metadata.html
 
@@ -73,6 +75,7 @@ No source file recorded.
 - `src/storage/table/version_info.cpp`
 - `src/storage/table/node_group.cpp`
 - `src/storage/table/csr_node_group.cpp`
+- `src/storage/table/column_reader_writer.cpp`
 
 ## catalog.html
 
@@ -144,6 +147,10 @@ A summary: see the pages it links to.
 - `docs/selection_vectors.md`
 - `docs/multi_parent_lifetime.md`
 - `docs/semi_mask_in_scan.md`
+- `src/processor/operator/scan/scan_node_table.cpp`
+- `src/include/main/client_config.h`
+- `src/include/main/settings.h`
+- `src/main/client_context.cpp`
 
 ## query-execution-paths.html
 
@@ -153,6 +160,7 @@ A summary: see the pages it links to.
 
 - `src/storage/index/hash_index.cpp`
 - `src/include/storage/index/hash_index_slot.h`
+- `src/include/storage/index/hash_index_utils.h`
 
 ## indexes-art.html
 

@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Parsing and binding - LadybugDB internals</title>
-<meta name="description" content="Parsing and binding in LadybugDB: How is query text understood and checked?">
+<title>How does query text become a checked query? - LadybugDB internals</title>
+<meta name="description" content="How LadybugDB checks the form of a query, and then finds the meaning of each name in it.">
 <link rel="icon" href="../assets/icon.svg">
 <link rel="stylesheet" href="../assets/style.css">
 </head>
@@ -13,101 +13,121 @@
   databases</a></p></noscript>
 <nav aria-label="Topics"><div id="tabs"></div></nav>
 <header>
-  <h1>Parsing and binding</h1>
+  <h1>How does query text become a checked query?</h1>
+  <p class="meta"><span>About 4 minutes</span> <span>You need: <a href="query-journey.html">What
+    happens to one query?</a></span> <a href="#details">Go to the details</a></p>
 </header>
 <main>
-  <h2>From text to a checked query</h2>
-  <p>There are four steps between the query text and the planner. Choose a step to see its result for
-    the same query.</p>
-  <div class="card">
-<pre>MATCH (p:Person) WHERE p.age + 0 &gt; 30 RETURN p.name</pre>
-    <div class="row" id="step"></div>
-<pre id="stepOut"></pre>
-    <p id="stepText"></p>
+  <p>The <b>parser</b> checks the form of the text: is this order of words possible in the language? Then the
+    <b>binder</b> gives each name a meaning. It finds the tables and properties, and it checks the types.</p>
+
+  <section class="figure" id="figure" aria-label="Interactive figure: one query from its text to a checked query">
+    <ol class="steps">
+      <li><b>The engine gets a text.</b> For the engine, it is only a row of characters.</li>
+      <li><b>Parse.</b> The parser accepts the text and makes a tree from it. What does the engine know
+        now?</li>
+      <li><b>Transform.</b> The engine makes its own objects from the tree. The names
+        <code>Person</code> and <code>age</code> are still only text.</li>
+      <li><b>Bind.</b> The binder finds each name in the <b>catalog</b>, the list of all tables. Each part now has a
+        type. The binder also removed the <code>+ 0</code>.</li>
+      <li><b>Rewrite.</b> The engine makes a few last changes. Here it has nothing to change. The checked query
+        goes to the planner.</li>
+    </ol>
+  </section>
+
+  <h2>Why does it work this way?</h2>
+  <p><b>Form and meaning need different knowledge.</b> The form depends only on the rules of the language. The
+    meaning depends on the tables in your database.</p>
+  <p><b>The engine finds errors early.</b> If a name does not exist, the query stops before the engine makes a plan or
+    reads data.</p>
+
+  <h2>Check yourself</h2>
+  <div class="check" id="check1"><p>You write <code>RETRUN</code>, not <code>RETURN</code>. Which step reports
+    the error?</p></div>
+  <div class="check" id="check2"><p>A query works in one database. In a second database, the same text gives an
+    error from the binder. Why?</p></div>
+
+  <h2 id="details">Details</h2>
+  <p>You do not need these to understand the idea. <button id="openAll">Open all</button></p>
+  <details>
+    <summary>What each of the four steps does, with the source</summary>
+    <table><tr><th>Step</th><th>Result</th></tr>
+      <tr><td>Parse</td><td>The syntax tree puts the words in the order of the grammar. Person and age are
+        still only text</td></tr>
+      <tr><td>Transform</td><td>The transformer makes the objects of the database from the syntax tree. The
+        engine no longer needs the ANTLR tree</td></tr>
+      <tr><td>Bind</td><td>Each name now refers to a catalog entry, and each expression has a type</td></tr>
+      <tr><td>Rewrite</td><td>The rewriter removes columns that <code>WITH</code> returns but no later step
+        uses. It removes tables that a pattern cannot match. It gives a default type to every expression that
+        still has none</td></tr>
+    </table>
     <p class="mute">Source:
       <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/parser/parser.cpp">parser.cpp</a>, <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/parser/transformer.cpp">transformer.cpp</a>,
       <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/binder/binder.cpp">binder.cpp</a>, <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/binder/bound_statement_rewriter.cpp">bound_statement_rewriter.cpp</a>.</p>
-  </div>
-
-  <h2>Parser</h2>
-  <p>The <b>parser</b> checks only the form: is this order of words possible in the language? It does
-    not know which tables exist.</p>
-  <div class="card">
-    <table><tr><th>Part</th><th>What it does</th></tr>
-      <tr><td>Grammar, <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/antlr4/Cypher.g4">Cypher.g4</a></td><td>the rules of the language. The ANTLR tool makes C++ code from them, in <a href="https://github.com/LadybugDB/ladybug/tree/6dacef83c43dff8629d173f2462b7735c863b729/third_party/antlr4_cypher">antlr4_cypher</a>. Do not edit that code</td></tr>
-      <tr><td>Syntax tree</td><td>the text, as a tree of the rules that matched it</td></tr>
-      <tr><td><a href="https://github.com/LadybugDB/ladybug/tree/6dacef83c43dff8629d173f2462b7735c863b729/src/parser/transform">Transformer</a></td><td>changes the syntax tree into the objects of the database: statements, patterns, expressions</td></tr>
-    </table>
-  </div>
-  <p>One text can have several statements, with semicolons between them. The parser sends statements
-    that only an <a
-    href="extensions.html">extension</a> knows to that extension. To add to the language, see <a
-      href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/docs/grammar.md">the grammar guide</a>.</p>
-
-  <h2>Binder</h2>
-  <p>The <b>binder</b> gives every name a meaning. It finds tables, properties and functions in the
-    <a href="catalog.html">catalog</a>, and decides the type of each expression.</p>
-  <div class="card">
-    <table><tr><th>It checks</th><th>How</th></tr>
-      <tr><td>Variables</td><td>a <b>scope</b> is the list of names that you can use at one point.
-        <code>WITH</code> starts a new scope that has only the names in its list</td></tr>
-      <tr><td>Labels</td><td>each must be a table. A pattern without a label can match every table. The
-        binder uses the relationships in the pattern to exclude tables</td></tr>
-      <tr><td>Types</td><td>if a type is not correct, the binder adds a conversion (<b>cast</b>). It
-        adds only conversions that are safe. If there is no safe conversion, it reports an error, and
-        you must write <code>CAST</code></td></tr>
-      <tr><td>Functions</td><td>it selects the version for the types. See <a
-        href="functions.html#choose">Functions</a></td></tr>
-      <tr><td>Parameters</td><td>a parameter without a value can have any type. The engine binds the
-        statement again when it has the value</td></tr>
-    </table>
-    <p class="mute">Source:
-      <a href="https://github.com/LadybugDB/ladybug/tree/6dacef83c43dff8629d173f2462b7735c863b729/src/binder/bind_expression">bind_expression</a>, <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/binder/expression_binder.cpp">expression_binder.cpp</a>,
-      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/binder/rewriter/match_clause_pattern_label_rewriter.cpp">match_clause_pattern_label_rewriter.cpp</a>.</p>
-  </div>
-  <p>The binder also makes the query smaller. It computes expressions that have only constants. It also
-    removes steps that change nothing: for whole numbers, <code>x + 0</code> becomes <code>x</code>. But
-    <code>x * 0</code> stays, because the answer is NULL if <code>x</code> is NULL.</p>
-
-  <h2>Which step reports the error?</h2>
-  <p>Both steps stop at the first error. Choose a query with an error.</p>
-  <div class="card">
-    <div class="list" id="err"></div>
-    <p id="errText"></p>
+  </details>
+  <details>
+    <summary>The parser: grammar, syntax tree and transformer</summary>
+    <p>The <b>parser</b> checks only the form: is this order of words possible in the language? It does
+      not know which tables exist.</p>
+    <div class="card">
+      <table><tr><th>Part</th><th>What it does</th></tr>
+        <tr><td>Grammar, <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/antlr4/Cypher.g4">Cypher.g4</a></td><td>the rules of the language. The ANTLR tool makes C++ code from them, in <a href="https://github.com/LadybugDB/ladybug/tree/6dacef83c43dff8629d173f2462b7735c863b729/third_party/antlr4_cypher">antlr4_cypher</a>. Do not edit that code</td></tr>
+        <tr><td>Syntax tree</td><td>the text, as a tree of the rules that matched it</td></tr>
+        <tr><td><a href="https://github.com/LadybugDB/ladybug/tree/6dacef83c43dff8629d173f2462b7735c863b729/src/parser/transform">Transformer</a></td><td>changes the syntax tree into the objects of the database: statements, patterns, expressions</td></tr>
+      </table>
+    </div>
+    <p>One text can have several statements, with semicolons between them. The parser sends statements
+      that only an <a
+      href="extensions.html">extension</a> knows to that extension. To add to the language, see <a
+        href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/docs/grammar.md">the grammar guide</a>.</p>
+  </details>
+  <details>
+    <summary>The five things that the binder checks</summary>
+    <p>The <b>binder</b> gives every name a meaning. It finds tables, properties and functions in the
+      <a href="catalog.html">catalog</a>, and decides the type of each expression.</p>
+    <div class="card">
+      <table><tr><th>It checks</th><th>How</th></tr>
+        <tr><td>Variables</td><td>a <b>scope</b> is the list of names that you can use at one point.
+          <code>WITH</code> starts a new scope that has only the names in its list</td></tr>
+        <tr><td>Labels</td><td>each must be a table. A pattern without a label can match every table. The
+          binder uses the relationships in the pattern to exclude tables</td></tr>
+        <tr><td>Types</td><td>if a type is not correct, the binder adds a conversion (<b>cast</b>). It
+          adds only conversions that are safe. If there is no safe conversion, it reports an error, and
+          you must write <code>CAST</code></td></tr>
+        <tr><td>Functions</td><td>it selects the version for the types. See <a
+          href="functions.html#choose">Functions</a></td></tr>
+        <tr><td>Parameters</td><td>a parameter without a value can have any type. The engine binds the
+          statement again when it has the value</td></tr>
+      </table>
+      <p class="mute">Source:
+        <a href="https://github.com/LadybugDB/ladybug/tree/6dacef83c43dff8629d173f2462b7735c863b729/src/binder/bind_expression">bind_expression</a>, <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/binder/expression_binder.cpp">expression_binder.cpp</a>,
+        <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/binder/rewriter/match_clause_pattern_label_rewriter.cpp">match_clause_pattern_label_rewriter.cpp</a>.</p>
+    </div>
+  </details>
+  <details>
+    <summary>How the binder makes the query smaller</summary>
+    <p>The binder also makes the query smaller. It computes expressions that have only constants. It also
+      removes steps that change nothing: for whole numbers, <code>x + 0</code> becomes <code>x</code>. But
+      <code>x * 0</code> stays, because the answer is NULL if <code>x</code> is NULL.</p>
+  </details>
+  <details>
+    <summary>Which step reports an error, and what the message shows</summary>
+    <p>Both steps stop at the first error. Choose a query with an error.</p>
+    <div class="card">
+      <div class="list" id="err"></div>
+      <p id="errText"></p>
 <pre id="errMsg"></pre>
-    <p class="mute">Source:
-      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/parser/antlr_parser/parser_error_listener.cpp">parser_error_listener.cpp</a>,
-      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/parser/antlr_parser/lbug_cypher_parser.cpp">lbug_cypher_parser.cpp</a>, <a href="https://github.com/LadybugDB/ladybug/tree/6dacef83c43dff8629d173f2462b7735c863b729/src/binder">binder</a>.</p>
-  </div>
-  <p>A syntax error gives the line and the position, and underlines the word. An error from the binder
-    names the table, property or variable. It does not give a position in the text.</p>
+      <p class="mute">Source:
+        <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/parser/antlr_parser/parser_error_listener.cpp">parser_error_listener.cpp</a>,
+        <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/parser/antlr_parser/lbug_cypher_parser.cpp">lbug_cypher_parser.cpp</a>, <a href="https://github.com/LadybugDB/ladybug/tree/6dacef83c43dff8629d173f2462b7735c863b729/src/binder">binder</a>.</p>
+    </div>
+    <p>A syntax error gives the line and the position, and underlines the word. An error from the binder
+      names the table, property or variable. It does not give a position in the text.</p>
+  </details>
 </main>
 <script src="../assets/databases.js"></script>
 <script src="../assets/site.js"></script>
-<script>
-/* steps */
-const steps = [
-  ['1. Parse', 'MATCH\n  pattern: (p:Person)\n  WHERE: > ( + (p.age, 0), 30 )\nRETURN: p.name', 'The syntax tree puts the words in the order of the grammar. Person and age are still only text.'],
-  ['2. Transform', 'statement: query\n  match clause   pattern p, label "Person"\n  expression     GREATER_THAN\n  return clause  "p.name"', 'The transformer makes the objects of the database from the syntax tree. The engine no longer needs the ANTLR tree.'],
-  ['3. Bind', 'p        node, table Person\np.age    property, INT64\n30       literal,  INT64\nWHERE    p.age > 30        BOOL\np.name   property, STRING', 'Each name now refers to a catalog entry, and each expression has a type. The binder removed the + 0.'],
-  ['4. Rewrite', 'tables that p can be:       Person\ntypes still undecided:      none', 'The rewriter makes a few last changes. It removes columns that WITH returns but no later step uses. It removes tables that a pattern cannot match. It gives a default type to every expression that still has none.']
-];
-choices($('step'), steps.map(s => s[0]), i => {
-  $('stepOut').textContent = steps[i][1];
-  $('stepText').textContent = steps[i][2];
-});
-
-/* errors */
-const errors = [
-  ['MATCH (p:Person) WHERE p.age > 30', 'Parser: the form is wrong. A query that only reads must end with RETURN. The offset is the end of the text, where the parser expected more.', 'Invalid input <MATCH (p:Person) WHERE p.age > 30>: expected rule oC_SingleQuery (line: 1, offset: 33)'],
-  ['MATCH (p:Persn) RETURN p', 'Binder: the form is correct, but the catalog has no such table.', 'Table Persn does not exist.'],
-  ['MATCH (p:Person) RETURN p.agee', 'Binder: the table exists, the property does not.', 'Cannot find property agee for p.'],
-  ['MATCH (p:Person) RETURN q.name', 'Binder: the scope has no variable q.', 'Variable q is not in scope.']
-];
-choices($('err'), errors.map(e => e[0]), i => {
-  $('errText').textContent = errors[i][1];
-  $('errMsg').textContent = errors[i][2];
-});
-</script>
+<script src="../assets/lesson.js"></script>
+<script src="parsing.js"></script>
 </body>
 </html>
