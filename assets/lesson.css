@@ -75,6 +75,10 @@ button[aria-pressed=true]{background:var(--hi);border:2px solid var(--hiEdge);co
 .owner.on{border-color:var(--hiEdge);color:var(--ink);font-weight:600}
 .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:16px}
 .bar span{font-size:14px;color:var(--mute);margin-left:auto}
+.bar i{font-style:normal}
+.below .label{margin-bottom:8px}
+.below .answers button{border-color:var(--acc);border-width:2px}
+.graph button:disabled[aria-pressed=false]{color:var(--mute)}
 .below:not(:empty){margin-top:16px}
 .answers{display:flex;flex-wrap:wrap;gap:8px}
 .below .answers{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
@@ -166,5 +170,14 @@ footer p{max-width:none;margin:8px 0 0}
   .bars .verdict{grid-column:1/-1;margin:-6px 0 10px}
   .bars{grid-template-columns:56px 1fr}
   .bar button{padding:4px 12px}
+  /* the question and its answers together at the top, the buttons always in view at the bottom */
+  .stepped{display:flex;flex-direction:column;padding-bottom:0}
+  .stepped .picture{order:2}
+  .stepped .bar{order:3;position:sticky;bottom:0;z-index:2;flex-wrap:nowrap;margin:16px -12px 0;padding:8px 12px;background:var(--panel);border-top:1px solid var(--line)}
+  .stepped>details{order:4}
+  .stepped .below{order:1}
+  .stepped .below:not(:empty){margin:0 0 16px}
+  .bar:not(.end) .again,.bar i{display:none}
+  .bar span{white-space:nowrap}
 }
 @media (prefers-reduced-motion:reduce){.rowbox>div{transition:none}}

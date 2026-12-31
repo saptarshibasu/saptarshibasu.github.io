@@ -61,6 +61,7 @@ DATABASES.forEach(async d => {
   const card = el('div', {className: 'card'}, $('dbs'));
   el('a', {href: `${d.id}/index.html`, textContent: d.name}, el('h3', {}, card));
   const summary = el('p', {textContent: d.summary}, card);
+  if (d.start) el('a', {href: `${d.id}/${d.start[0][0]}`, textContent: `Start here: ${d.start.length} short lessons`}, el('p', {}, card));
   const written = d.pages.filter(page => !page[4]).length;
   el('p', {className: 'mute', textContent: `${written} of ${d.pages.length} topics written`}, card);
   el('p', {className: 'mute', textContent: `Version ${d.version}`}, card);

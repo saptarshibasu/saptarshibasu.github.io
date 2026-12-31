@@ -21,16 +21,14 @@ const side = el('div', {className: 'side'}, fig.picture);
 side.setAttribute('aria-live', 'polite');
 function draw() {
   const name = people[who][0], list = followed(who);
-  drawGraph(who);
+  drawGraph(who, follows, null, step === 1);
   side.innerHTML = '';
   if (!step) {
     const last = list.length > 1 ? ' and ' + list[list.length - 1] : '';
     el('p', {innerHTML: `<b>${name}</b> follows ${(last ? list.slice(0, -1) : list).join(', ')}${last}.`}, side);
     return;
   }
-  // the guess is about one person
-  const asked = step === 1 ? people[3][0] : name;
-  el('pre', {textContent: `MATCH (a:Person)-[:Follows]->(b:Person)\nWHERE a.name = '${asked}'\nRETURN b.name;`}, side);
+  el('pre', {textContent: `MATCH (a:Person)-[:Follows]->(b:Person)\nWHERE a.name = '${name}'\nRETURN b.name;`}, side);
   el('p', {className: 'label', textContent: 'Result: b.name'}, side);
   const cells = el('div', {className: 'cells'}, side);
   (step === 1 ? ['?'] : list).forEach(text => el('div', {className: 'cell' + (step === 1 ? ' free' : ' on'), textContent: text}, cells));

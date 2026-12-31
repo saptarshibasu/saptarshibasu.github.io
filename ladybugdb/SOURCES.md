@@ -25,6 +25,8 @@ all. These claims were run on 0.25.0 by hand, because they need more than one da
 - `-d 64` (a pool of 64 MB) and a large sort: "The buffer pool is full and no memory could be freed".
 - A second process: refused for writes, permitted with `-r`.
 - The bytes of page 0, compared with `storage-pages.html`.
+- The logical plans on `query-journey.html`, before and after the optimizer, with the environment variable
+  `LBUG_DUMP_LOGICAL=1` set for the command above.
 - A log without a checkpoint: the next open applies it and removes the file.
 
 ## index.html
@@ -47,6 +49,9 @@ No source file recorded.
 
 ## storage.html
 
+- `src/storage/database_header.cpp`
+- `src/storage/storage_manager.cpp`
+- `src/storage/checkpointer.cpp`
 - `src/storage/table/csr_node_group.cpp`
 - `src/storage/table/csr_chunked_node_group.cpp`
 - `docs/checkpoint_recovery.md`

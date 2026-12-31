@@ -29,9 +29,10 @@ function steps(box, {names, guess, draw}) {
   const bar = el('div', {className: 'bar'});
   const back = el('button', {textContent: 'Back'}, bar);
   const next = el('button', {className: 'main'}, bar);
-  const again = el('button', {textContent: 'Start again'}, bar);
+  const again = el('button', {className: 'again', textContent: 'Start again'}, bar);
   const count = el('span', {}, bar);
   const below = el('div', {className: 'below'});
+  box.classList.add('stepped');
   below.setAttribute('aria-live', 'polite');
   // the buttons stay in place when the picture above them changes: a page sets the height of .picture
   box.prepend(say, picture, bar, below);
@@ -40,22 +41,31 @@ function steps(box, {names, guess, draw}) {
   el('summary', {textContent: 'All steps as text'}, all);
   all.append(list);
 
-  let at = 0;
+  let at = -1;
   const last = texts.length - 1;
   function show(i, reason) {
     // a button that is about to be disabled must not lose the keyboard focus
-    const focused = document.activeElement;
+    const focused = document.activeElement, first = at < 0, asks = guess && i === guess.at;
     at = i;
     say.innerHTML = texts[i];
-    count.textContent = `Step ${i + 1} of ${texts.length}`;
+    count.innerHTML = `<i>Step</i> ${i + 1} of ${texts.length}`;
     back.disabled = again.disabled = i === 0;
     next.disabled = i === last;
     next.textContent = i === last ? 'Done' : names[i];
+    // the answers are the main thing to press while the figure asks
+    next.className = asks ? '' : 'main';
+    bar.classList.toggle('end', i === last);
+    box.classList.toggle('asks', !!asks);
     below.innerHTML = '';
-    if (guess && i === guess.at) ask(below, guess.answers, why => { show(i + 1, why); back.focus(); });
+    if (asks) {
+      el('p', {className: 'label', innerHTML: '<b>What do you think?</b> Choose an answer.'}, below);
+      ask(below, guess.answers, why => { show(i + 1, why); back.focus({preventScroll: true}); });
+    }
     else if (reason) el('p', {className: 'reply', innerHTML: reason}, below);
     draw(i);
-    if (focused && focused.disabled) (i === 0 ? next : back).focus();
+    if (focused && focused.disabled) (i === 0 ? next : back).focus({preventScroll: true});
+    // on a small screen the new text can be above the visible part
+    if (!first && say.getBoundingClientRect().top < 0) box.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth'});
   }
   next.onclick = () => show(at + 1, guess && at === guess.at ? guess.shown : '');
   back.onclick = () => show(at - 1);
@@ -109,7 +119,8 @@ function steps(box, {names, guess, draw}) {
   const next = start[at + 1] || files[files.findIndex(([file]) => file === current) + 1];
   if (!next) return;
   const p = el('p', {className: 'next'}, document.querySelector('main'));
-  el('small', {textContent: 'Next'}, p);
+  const done = at >= 0 && at === start.length - 1;
+  el('small', {textContent: done ? 'You finished the lessons. Next topic, with all details:' : at < 0 ? 'Next' : 'Next lesson'}, p);
   el('a', {href: next[0], textContent: next[1]}, p);
 })();
 
@@ -124,13 +135,22 @@ document.querySelectorAll('.term').forEach(b => {
 
 // details: open all, open for print, and open the one that a link points into
 {
-  const boxes = [...document.querySelectorAll('main>details')];
-  if ($('openAll')) $('openAll').onclick = e => {
-    const open = boxes.some(d => !d.open);
-    boxes.forEach(d => { d.open = open; });
-    e.currentTarget.textContent = open ? 'Close all' : 'Open all';
-  };
-  addEventListener('beforeprint', () => boxes.forEach(d => { d.open = true; }));
+  const boxes = [...document.querySelectorAll('main>details')], button = $('openAll');
+  if (button) {
+    const name = () => { button.textContent = boxes.some(d => !d.open) ? 'Open all' : 'Close all'; };
+    boxes.forEach(d => d.addEventListener('toggle', name));
+    button.onclick = () => {
+      const open = boxes.some(d => !d.open);
+      boxes.forEach(d => { d.open = open; });
+    };
+  }
+  // on paper: every box, and the text of every step. After that, as it was
+  let closed = [];
+  addEventListener('beforeprint', () => {
+    closed = [...document.querySelectorAll('main details:not([open])')];
+    closed.forEach(d => { d.open = true; });
+  });
+  addEventListener('afterprint', () => closed.forEach(d => { d.open = false; }));
   const reveal = () => {
     const target = location.hash && $(location.hash.slice(1)), box = target && target.closest('details');
     if (box) { box.open = true; target.scrollIntoView(); }
