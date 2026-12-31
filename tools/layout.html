@@ -6,7 +6,7 @@
 <title>Layout test</title>
 </head>
 <body>
-<p>Opens every page at four widths and in both themes, uses every control and clicks every tab. Run it with
+<p>Opens every page at four widths, with a normal and a wide font, and in both themes, uses every control and clicks every tab. Run it with
   <code>python tools/layout.py [database id] [page.html ...]</code>, or open this page from a local
   server as <code>tools/layout.html?db=&lt;id&gt;</code>.</p>
 <pre id="out">running</pre>
@@ -76,8 +76,11 @@ function setTheme(d, theme) {
   }
 }
 
-async function test(path, width) {
+async function test(path, width, font) {
   const page = await open(path, width), {d, w} = page, main = d.querySelector('main');
+  // some systems have a much wider standard font than others
+  if (font) d.head.append(Object.assign(d.createElement('style'), {textContent: `body, button, input, select, .tag {font-family: ${font} !important}`}));
+  const wideFont = font ? ' with a wide font' : '';
   let reported = false;
   const wide = when => {
     if (reported || d.documentElement.scrollWidth <= width) return;
@@ -85,7 +88,7 @@ async function test(path, width) {
     // the innermost element that reaches furthest right
     const right = e => e.getBoundingClientRect().right;
     const far = [...main.querySelectorAll('*')].reduce((a, e) => right(e) > width + 1 && (!a || right(e) >= right(a)) ? e : a, null);
-    note(`${path}: ${d.documentElement.scrollWidth}px wide at ${width}px ${when}` + (far ? `, "${far.textContent.trim().slice(0, 40)}"` : ''));
+    note(`${path}: ${d.documentElement.scrollWidth}px wide at ${width}px ${when}${wideFont}` + (far ? `, "${far.textContent.trim().slice(0, 40)}"` : ''));
   };
   // a label too long for its cell or box runs over its neighbour
   const spills = when => {
@@ -100,7 +103,7 @@ async function test(path, width) {
     });
     if (!e || spills.done) return;
     spills.done = true;
-    note(`${path}: "${e.textContent.trim().slice(0, 40)}" does not fit its box at ${width}px ${when}`);
+    note(`${path}: "${e.textContent.trim().slice(0, 40)}" does not fit its box at ${width}px ${when}${wideFont}`);
   };
   // a bold label and the text after it with no space between them, or a lane label broken inside a word
   const stuck = when => {
@@ -116,7 +119,7 @@ async function test(path, width) {
     });
     if (!label || stuck.done) return;
     stuck.done = true;
-    note(`${path}: label "${label.textContent.trim().slice(0, 40)}" is broken or touches the next text at ${width}px ${when}`);
+    note(`${path}: label "${label.textContent.trim().slice(0, 40)}" is broken or touches the next text at ${width}px ${when}${wideFont}`);
   };
   // elements that a script should fill: empty all the time means nothing fills them
   const empty = new Set([...main.querySelectorAll('[id]')].filter(e => !/^(INPUT|SELECT|TEXTAREA|CANVAS)$/.test(e.tagName)));
@@ -139,7 +142,7 @@ async function test(path, width) {
     }
   }
   empty.forEach(e => note(`${path}: #${e.id} is never filled`));
-  if (width === WIDTHS[WIDTHS.length - 1]) for (const theme of ['light', 'dark']) {
+  if (!font && width === WIDTHS[WIDTHS.length - 1]) for (const theme of ['light', 'dark']) {
     setTheme(d, theme);
     checkContrast(path, page, theme);
   }
@@ -196,9 +199,9 @@ async function shot(path) {
   const pages = pagesToTest();
   query.getAll('page').filter(f => !pages.some(p => p.endsWith('/' + f))).forEach(f => note(`${f}: no such page, or not written yet`));
   if (!pages.length) note('no page to test');
-  for (const path of pages) for (const width of WIDTHS) {
+  for (const path of pages) for (const width of WIDTHS) for (const font of ['', 'Verdana, "DejaVu Sans"']) {
     $out.textContent = `${path} at ${width}px`;
-    try { await test(path, width); } catch (e) { note(`${path}: ${e.message}`); document.querySelectorAll('iframe').forEach(f => f.remove()); }
+    try { await test(path, width, font); } catch (e) { note(`${path}: ${e.message}`); document.querySelectorAll('iframe').forEach(f => f.remove()); }
   }
   for (const id of new Set(pages.filter(p => p.includes('/')).map(p => p.split('/')[0]))) {
     $out.textContent = `tabs of ${id}`;

@@ -189,7 +189,7 @@ main{overflow-wrap:break-word}
 @media (max-width:900px){.hero{grid-template-columns:1fr}.groups small{display:none}}
 @media (min-width:760px){
   .facts tbody{display:grid;grid-template-columns:1fr 1fr;gap:0 40px}
-  .facts tr{display:grid;grid-template-columns:9em 1fr;border-bottom:1px solid var(--line)}
+  .facts tr{display:grid;grid-template-columns:11em 1fr;border-bottom:1px solid var(--line)}
   .facts :is(td,th){border:0}
 }
 @media (max-width:860px){
@@ -227,4 +227,5 @@ main{overflow-wrap:break-word}
   table:not(.facts,.matrix,.compact) :is(td,th):first-child{position:sticky;left:0;min-width:96px;background:var(--bg)}
   .card:not(:has(>table:first-child)) table:not(.facts,.matrix,.compact) :is(td,th):first-child{background:var(--panel)}
 }
-@media (max-width:359px){.matrix,.compact{display:block;overflow-x:auto}}
+@media (max-width:359px){.compact{display:block;overflow-x:auto}}
+@media (max-width:479px){.matrix{display:block;overflow-x:auto}}
