@@ -9,15 +9,17 @@
 <link rel="stylesheet" href="../assets/style.css">
 </head>
 <body>
-<noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All databases</a></p></noscript>
+<noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All
+  databases</a></p></noscript>
 <nav aria-label="Topics"><div id="tabs"></div></nav>
 <header>
   <h1>Processes and threads</h1>
 </header>
 <main>
   <h2>Process model</h2>
-  <p>LadybugDB runs inside the application&rsquo;s process. Opening a database starts a fixed set
-    of <b>worker threads</b>, by default one per hardware thread. All connections share them.</p>
+  <p>LadybugDB runs inside the process of the application. When a database opens, it starts a fixed
+    number of <b>worker threads</b>. The default is one for each hardware thread. All connections share
+    them.</p>
   <div class="card">
     <div class="lane"><b>Application threads</b><div class="row"><span class="box">connection
       1</span><span class="box">connection 2</span></div></div>
@@ -25,90 +27,94 @@
       class="box">pipeline B</span><span class="box">pipeline C</span></div></div>
     <div class="lane"><b>Worker threads</b><div class="row"><span class="box">1</span><span
       class="box">2</span><span class="box">3</span><span class="box">4</span></div></div>
-    <p class="mute">Source: <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/common/task_system/task_scheduler.cpp">task_scheduler.cpp</a>,
+    <p class="mute">Source:
+      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/common/task_system/task_scheduler.cpp">task_scheduler.cpp</a>,
       <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/processor/processor.cpp">processor.cpp</a>.</p>
   </div>
-  <p>The thread that calls <code>query</code> parses, plans and splits the plan into <b>tasks</b>,
-    one per <a href="query-execution.html">pipeline</a>. It puts a task in the queue, and sleeps
-    until that task is done. A worker takes the first task in the queue that still has room for
-    another thread.</p>
+  <p>The thread that calls <code>query</code> parses and plans the query, and divides the plan into
+    <b>tasks</b>, one for each <a href="query-execution.html">pipeline</a>. It puts a task in the queue
+    and sleeps until the task ends. A worker takes the first task in the queue that accepts another thread.</p>
 
-  <h2>Who runs a task?</h2>
+  <h2>Which thread runs a task?</h2>
   <p>Choose a task.</p>
   <div class="card">
     <div class="list" id="who"></div>
     <p id="whoText"></p>
   </div>
-  <p>Two numbers limit this. The size of the pool is fixed when the database opens
+  <p>Two numbers limit the threads. The number of workers is constant after the database opens
     (<code>maxNumThreads</code>). The <code>threads</code> setting of a connection limits how many
-    of them work on one of its tasks.</p>
+    workers can work on one of its tasks.</p>
 
   <h2>Background work</h2>
-  <p>There is none. No thread cleans up, writes changed pages or checkpoints on a timer. When no
-    query is running, the workers sleep. The work other databases do in the background happens
-    here inside a call that somebody made:</p>
+  <p>There is no background work. No thread removes old data, writes changed pages or runs checkpoints
+    on a timer. If there is no query, the workers sleep. Other databases do this work in the background.
+    Here it is a part of a call from the application:</p>
   <div class="card">
-    <table><tr><th>Work</th><th>What triggers it, and who waits</th></tr>
-      <tr><td><a href="recovery.html">Checkpoint</a></td><td>a commit that takes the log over 16
-        MB while nobody else is writing, a <code>COPY FROM</code>, creating a large index, the
-        <code>CHECKPOINT</code> statement, or closing the database. That caller waits for it. With
-        <code>auto_checkpoint</code> off, the first two do not trigger one</td></tr>
-      <tr><td>Removing old row versions</td><td>the checkpoint. An in-memory database has no
-        checkpoints and does it after a commit</td></tr>
+    <table><tr><th>Work</th><th>What starts it, and which call waits</th></tr>
+      <tr><td><a href="recovery.html">Checkpoint</a></td><td>each of these causes a checkpoint, and its
+        caller waits. If <code>auto_checkpoint</code> is off, the first two do not
+        <ul>
+          <li>a commit that makes the log larger than 16 MB while no other transaction writes</li>
+          <li><code>COPY FROM</code></li>
+          <li>the creation of a large index</li>
+          <li>the <code>CHECKPOINT</code> statement</li>
+          <li>the close of the database</li>
+        </ul></td></tr>
+      <tr><td>Removal of old row versions</td><td>the checkpoint. A database in memory has no
+        checkpoints. It removes them after a commit</td></tr>
       <tr><td><a href="memory.html">Eviction</a> of cached pages</td><td>the thread that needs
         memory</td></tr>
-      <tr><td><a href="writes.html#statistics">Statistics</a></td><td>the query being planned, or
+      <tr><td><a href="writes.html#statistics">Statistics</a></td><td>the plan of a query, or
         <code>ANALYZE</code></td></tr>
-      <tr><td>Recovery</td><td>opening the database</td></tr>
+      <tr><td>Recovery</td><td>the call that opens the database</td></tr>
     </table>
   </div>
-  <p>So one commit in many can take much longer than the rest: it is the one that checkpoints.</p>
+  <p>For this reason, a few commits take much longer than the others. These commits run a checkpoint.</p>
 
   <h2>Shared state</h2>
-  <p>Threads of one database share everything below. Each part has its own protection, so there is
-    no single lock around the database.</p>
+  <p>The threads of one database share all the parts below. Each part has its own protection, so there
+    is no single lock for the whole database.</p>
   <div class="card">
     <table><tr><th>Shared part</th><th>Protection</th></tr>
-      <tr><td>Task queue</td><td>one mutex (a lock that one thread holds at a time)</td></tr>
-      <tr><td>Cached pages</td><td>a state and a version number per page, changed by atomic
-        operations</td></tr>
-      <tr><td>Rows being changed</td><td><a href="transactions.html">row versions</a>; writers
-        keep their new rows private until commit</td></tr>
-      <tr><td>Catalog</td><td>versions of each entry, plus a lock around each list</td></tr>
-      <tr><td>Transactions and commit order</td><td>one mutex, not held while the log is
-        written</td></tr>
+      <tr><td>Task queue</td><td>one mutex (a lock that only one thread can hold)</td></tr>
+      <tr><td>Cached pages</td><td>a state and a version number for each page. Atomic operations change
+        them</td></tr>
+      <tr><td>Changed rows</td><td><a href="transactions.html">row versions</a>. A writer keeps its new
+        rows private until commit</td></tr>
+      <tr><td>Catalog</td><td>versions of each entry, and one lock for each list</td></tr>
+      <tr><td>Transactions and commit order</td><td>one mutex. A thread does not hold it during the
+        write to the log</td></tr>
     </table>
   </div>
 
-  <h2 id="open-twice">Opening one file twice</h2>
-  <p>A database opened for writing locks its file. Opening it read-only takes no lock on that
-    file, so readers can sit beside one writer.</p>
+  <h2 id="open-twice">Two opens of one file</h2>
+  <p>A database that opens a file for writes locks it. A read-only open takes no lock on that file, so
+    there can be one writer and several readers.</p>
   <div class="card">
-    <table class="matrix"><tr><th>Already open for writing</th><th>Open for writing</th><th>Open
+    <table class="matrix"><tr><th>Already open for writes</th><th>Open for writes</th><th>Open
       read-only</th></tr>
-      <tr><td>by another process</td><td>refused</td><td>allowed, unless a checkpoint is under way
-        or unfinished</td></tr>
-      <tr><td>by the same process</td><td>refused</td><td>allowed, with the same
-        exception</td></tr>
+      <tr><td>by another process</td><td>refused</td><td>permitted, if no checkpoint runs and no
+        checkpoint is incomplete</td></tr>
+      <tr><td>by the same process</td><td>refused</td><td>permitted, with the same exception</td></tr>
     </table>
-    <p class="mute">Source: <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/storage_manager.cpp">storage_manager.cpp</a>, <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/main/database.cpp">database.cpp</a>,
+    <p class="mute">Source:
+      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/storage_manager.cpp">storage_manager.cpp</a>, <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/main/database.cpp">database.cpp</a>,
       <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/wal/wal_replayer.cpp">wal_replayer.cpp</a>, <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/test/api/db_locking_test.cpp">db_locking_test.cpp</a>.</p>
   </div>
-  <p>A read-only database loads the log and the catalog once, when it opens. It does not follow
-    later commits of the writer; open it again to see them. A checkpoint by the writer also
-    changes pages under a reader that is already open, so do not keep readers open for long beside
-    a busy writer. For several writers, use one process, one <code>Database</code> and many
-    connections.</p>
+  <p>A read-only database loads the log and the catalog once, when it opens. It does not see later
+    commits of the writer. To see them, open it again. A checkpoint of the writer also changes pages
+    that an open reader uses. If a writer is busy, do not keep a reader open for a long time. If you
+    need several writers, use one process, one <code>Database</code> and many connections.</p>
 </main>
 <script src="../assets/databases.js"></script>
 <script src="../assets/site.js"></script>
 <script>
 /* who runs a task */
 const who = [
-  ['A large scan, up to 8 threads', 'Workers join it one by one until 8 are on it or none is free. The calling thread sleeps.'],
-  ['A task that only one thread may work on', 'The calling thread runs it itself, so no worker has to wake up. This needs a free slot in the pool, and does not apply when a timeout is set, because then the caller has to watch the clock.'],
-  ['A task started from inside another task', 'The worker that started it also works on it. Otherwise all workers could be waiting for tasks that nobody is free to run.'],
-  ['A task that fails', 'The error is kept with the task, the other threads on it are told to stop, and the calling thread receives the error.']
+  ['A large scan, up to 8 threads', 'Workers join the task until 8 work on it or no worker is free. The thread that called query sleeps.'],
+  ['A task for only one thread', 'The thread that called query runs the task itself, so it does not have to wake a worker. This needs a free position in the pool. It does not apply if there is a timeout, because the caller must then measure the time.'],
+  ['A task that another task started', 'The worker that started the task also works on it. Without this rule, all workers could wait for tasks that no worker is free to run.'],
+  ['A task that fails', 'The task stores the error, and its other threads stop. The thread that called query receives the error.']
 ];
 choices($('who'), who.map(w => w[0]), i => { $('whoText').textContent = who[i][1]; });
 </script>

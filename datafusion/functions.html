@@ -9,16 +9,17 @@
 <link rel="stylesheet" href="../assets/style.css">
 </head>
 <body>
-<noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All databases</a></p></noscript>
+<noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All
+  databases</a></p></noscript>
 <nav aria-label="Topics"><div id="tabs"></div></nav>
 <header>
   <h1>Expressions and functions</h1>
 </header>
 <main>
   <h2>One call for a whole column</h2>
-  <p>An expression such as <code>amount * 2 &gt; 60</code> is a small tree of objects. It is not compiled
-    to machine code. Each part works on a whole batch and returns a whole column, so walking the tree costs
-    little per row. Choose a part.</p>
+  <p>An expression such as <code>amount * 2 &gt; 60</code> is a small tree of objects. DataFusion does
+    not compile it to machine code. Each part works on a whole batch and returns a whole column, so the
+    cost of the tree for each row is small. Choose a part.</p>
   <div class="card">
     <div class="row" id="parts"></div>
     <div id="partOut"></div>
@@ -26,35 +27,34 @@
     <p class="mute">The first 4 rows. Source:
       <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-expr/src/expressions/binary.rs">binary.rs</a>.</p>
   </div>
-  <p>The value passed between parts, <b>ColumnarValue</b>, is either an array or one single value that counts
-    for all rows. A constant is therefore not copied 8,192 times. The loops over arrays are in the
-    Arrow library, which compiles one version for each type.</p>
+  <p>The parts exchange a <b>ColumnarValue</b>. This is an array, or one single value for all rows. For
+    this reason, the engine does not copy a constant 8,192 times. The loops over arrays are in the Arrow
+    library, which compiles one version for each type.</p>
 
-  <h2>AND skips work, and hides errors</h2>
-  <p>In <code>x &lt;&gt; 0 AND 10 / x &gt; 0</code> the second part divides by zero for some rows. Whether it
-    is run for all rows depends on how many the first part keeps.</p>
+  <h2>AND can skip work and hide errors</h2>
+  <p>In <code>x &lt;&gt; 0 AND 10 / x &gt; 0</code> the second part divides by zero for some rows. The
+    result of the first part decides which rows the second part computes.</p>
   <div class="card"><table>
     <tr><th>First part</th><th>Second part</th></tr>
-    <tr><td>false for every row</td><td>not run</td></tr>
-    <tr><td>true for only a few rows</td><td>run only for those rows; the others are filtered out
-      first</td></tr>
-    <tr><td>otherwise</td><td>run for all rows, because that is quicker than filtering first. If it fails, it
-      is run again for only the rows that still matter</td></tr>
+    <tr><td>false for every row</td><td>no rows</td></tr>
+    <tr><td>true for only a few rows</td><td>only those rows. The engine first removes the other rows</td></tr>
+    <tr><td>otherwise</td><td>all rows, because this is faster than a filter. If it fails, it runs again
+      for only the rows that matter</td></tr>
   </table></div>
-  <p>So this query works, and so does <code>x = 0 OR 10 / x &gt; 0</code>. The order matters:
-    <code>10 / x &gt; 0 AND x &lt;&gt; 0</code> fails with "Divide by zero". <code>CASE</code> is clearer:
-    each branch is run only for its own rows.</p>
+  <p>For this reason, this query works, and <code>x = 0 OR 10 / x &gt; 0</code> also works. The order is
+    important: <code>10 / x &gt; 0 AND x &lt;&gt; 0</code> fails with "Divide by zero".
+    <code>CASE</code> is clearer, because each branch computes only its own rows.</p>
 
   <h2>NULL</h2>
-  <p>Each array can have one bit for each row that says whether it has a value. A calculation with NULL gives
-    NULL. Choose an expression to see what the engine returns.</p>
+  <p>Each array can have one bit for each row. The bit says if the row has a value. A calculation with
+    NULL gives NULL. Choose an expression to see the result of the engine.</p>
   <div class="card">
     <div class="row" id="nulls"></div>
     <p><b id="nullOut"></b></p>
     <p id="nullText"></p>
   </div>
   <div class="card"><table class="compact">
-    <tr><th colspan="2">Other results worth knowing</th></tr>
+    <tr><th colspan="2">Other results</th></tr>
     <tr><td><code>5 / 2</code></td><td>2</td></tr>
     <tr><td><code>5 / 2.0</code></td><td>2.5</td></tr>
     <tr><td><code>1 / 0</code></td><td>error</td></tr>
@@ -62,38 +62,40 @@
     <tr><td>largest <code>BIGINT</code> + 1</td><td>smallest <code>BIGINT</code>, with no error</td></tr>
   </table></div>
 
-  <h2>How a function is found</h2>
-  <p>Functions are objects in the session, listed by name. The built-in ones are registered in the same way
-    as your own, and your function replaces a built-in one with the same name.</p>
+  <h2>How the engine finds a function</h2>
+  <p>Functions are objects in the session, and each has a name. The engine registers its built-in
+    functions in the same way as you register yours. If your function has the name of a built-in
+    function, it replaces that function.</p>
   <div class="card"><table>
     <tr><th>Kind</th><th>Input &rarr; output</th><th>Built in</th></tr>
     <tr><td>Scalar</td><td>row &rarr; value</td><td>262 names</td></tr>
     <tr><td>Aggregate</td><td>group &rarr; value</td><td>46</td></tr>
-    <tr><td>Window</td><td>row and its neighbours &rarr; value</td><td>11, and every aggregate</td></tr>
+    <tr><td>Window</td><td>row and its neighbors &rarr; value</td><td>11, and every aggregate</td></tr>
     <tr><td>Table</td><td>arguments &rarr; table</td><td>8 in <code>datafusion-cli</code></td></tr>
   </table>
-    <p class="mute">Counted with <code>information_schema.routines</code> in <code>datafusion-cli</code>
-      56.1.0.</p></div>
-  <p>There is one object for each name, not one for each set of types. Its <b>signature</b> says which types it
-    accepts, and arguments are cast to fit. <code>abs('x')</code> fails here, before the query runs. Inside,
-    the function chooses the loop for the type it is given.</p>
+    <p class="mute">Source of the numbers: <code>information_schema.routines</code> in
+      <code>datafusion-cli</code> 56.1.0.</p></div>
+  <p>One object has one name and accepts one or more sets of types. Its <b>signature</b> names these
+    types, and the planner casts the arguments to them. <code>abs('x')</code> fails here, before the
+    query runs. The function then chooses the loop for the type of its argument.</p>
 
   <h2>What the planner knows about a function</h2>
   <div class="card"><table>
     <tr><th>Volatility</th><th>Example</th><th>Effect</th></tr>
-    <tr><td>Immutable</td><td><code>abs(-1)</code></td><td>computed once during planning if the arguments are
-      constants</td></tr>
-    <tr><td>Stable</td><td><code>now()</code></td><td>one value for the whole query; put in when planning</td></tr>
-    <tr><td>Volatile</td><td><code>random()</code></td><td>run for each row, never combined.
+    <tr><td>Immutable</td><td><code>abs(-1)</code></td><td>the planner computes it once if the arguments
+      are constants</td></tr>
+    <tr><td>Stable</td><td><code>now()</code></td><td>the planner uses one value for the whole query</td></tr>
+    <tr><td>Volatile</td><td><code>random()</code></td><td>the engine computes it for each row, and
+      never uses one result for two calls.
       <code>random() = random()</code> is false</td></tr>
   </table>
-    <p class="mute">Source: <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/expr-common/src/signature.rs">signature.rs</a>. A function
-      can also simplify itself, or say what its result range is, so that files can be skipped.</p></div>
+    <p class="mute">Source:
+      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/expr-common/src/signature.rs">signature.rs</a>. A function can also simplify itself, or give the range of its result, so that the scan can skip files.</p></div>
 
   <h2>Aggregates keep state</h2>
-  <p>To work in parallel, an aggregate must be able to stop halfway. It turns what it knows into columns, its
-    <b>state</b>, and another partition continues from there. Here is <code>avg(amount)</code> for the city
-    Berlin.</p>
+  <p>To work in parallel, an aggregate must be able to stop before it has read all rows. It writes its
+    partial result as columns, its <b>state</b>. Another partition then continues with this state. The
+    example is <code>avg(amount)</code> for the city Berlin.</p>
   <div class="card">
     <div class="stages"><span class="box">partition 1: 30, 50</span><span class="mute">&rarr;</span><span
       class="box">update</span><span class="mute">&rarr;</span><span class="box hi">count 2, sum
@@ -105,16 +107,17 @@
       class="box">merge</span><span class="mute">&rarr;</span><span class="box hi">count 3, sum
       100</span><span class="mute">&rarr;</span><span class="box">evaluate</span><span
       class="mute">&rarr;</span><span class="box">33.3</span></div>
-    <p>The averages 40 and 20 could not be combined; the counts and sums can. The same state is written to
-      disk when memory runs out.</p>
+    <p>It is not possible to combine the averages 40 and 20. It is possible to combine the counts and
+      sums. If there is not enough memory, the engine writes the same state to disk.</p>
   </div>
   <div class="card"><table>
     <tr><th>Interface</th><th>State for</th></tr>
-    <tr><td><b>Accumulator</b></td><td>one group. Simple to write</td></tr>
-    <tr><td><b>GroupsAccumulator</b></td><td>all groups together, as arrays with one place per group. Much
-      faster with many groups</td></tr>
+    <tr><td><b>Accumulator</b></td><td>one group. The code is simple</td></tr>
+    <tr><td><b>GroupsAccumulator</b></td><td>all groups together, as arrays with one position for each
+      group. This is much faster with many groups</td></tr>
   </table>
-    <p class="mute">Source: <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/expr-common/src/accumulator.rs">accumulator.rs</a>,
+    <p class="mute">Source:
+      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/expr-common/src/accumulator.rs">accumulator.rs</a>,
       <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/expr-common/src/groups_accumulator.rs">groups_accumulator.rs</a>,
       <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/functions-aggregate/src/average.rs">average.rs</a>.</p></div>
   <p>To add your own function, see <a href="extensions.html">Extensions</a>.</p>
@@ -126,10 +129,10 @@
 /* one expression, evaluated part by part */
 const amounts = orders.slice(0, 4).map(r => r[2]);
 const parts = [
-  ['amount', amounts, 'A column reference returns the column of the batch. Nothing is copied.'],
+  ['amount', amounts, 'A column reference returns the column of the batch and makes no copy.'],
   ['2', ['2'], 'A constant is one single value that counts for every row.'],
   ['amount * 2', amounts.map(a => a * 2), 'One call multiplies the whole array by the single value and makes a new array.'],
-  ['amount * 2 > 60', amounts.map(a => String(a * 2 > 60)), 'One call compares the array with 60. The result has one bit per row, and FilterExec uses it to pick rows.']
+  ['amount * 2 > 60', amounts.map(a => String(a * 2 > 60)), 'One call compares the array with 60. The result has one bit for each row, and FilterExec uses it to select rows.']
 ];
 choices($('parts'), parts.map(p => p[0]), i => {
   $('partOut').innerHTML = '';
@@ -140,15 +143,15 @@ choices($('parts'), parts.map(p => p[0]), i => {
 
 /* NULL results, all from the real engine */
 const nulls = [
-  ['1 + NULL', 'NULL', 'Any arithmetic with an unknown value is unknown.'],
-  ['NULL = NULL', 'NULL', 'Two unknown values may or may not be equal. A join on = never matches NULLs.'],
+  ['1 + NULL', 'NULL', 'A calculation with an unknown value gives an unknown value.'],
+  ['NULL = NULL', 'NULL', 'It is not known if two unknown values are equal. A join on = never matches NULLs.'],
   ['NULL IS NOT DISTINCT FROM NULL', 'true', 'This comparison treats NULL as an ordinary value.'],
-  ['NULL AND false', 'false', 'Whatever the unknown value is, the result is false.'],
-  ['1 NOT IN (2, NULL)', 'NULL', 'The unknown value could be 1. In WHERE, such a row is dropped.'],
-  ["'a' || NULL", 'NULL', 'The operator follows the rule for arithmetic.'],
+  ['NULL AND false', 'false', 'The result is false for every possible value of NULL.'],
+  ['1 NOT IN (2, NULL)', 'NULL', 'The unknown value can be 1. WHERE removes such a row.'],
+  ["'a' || NULL", 'NULL', 'The operator uses the same rule as a calculation.'],
   ["concat('a', NULL)", 'a', 'The function skips NULLs.'],
   ['count(*), count(x), sum(x) over 1, NULL, 3', '3, 2, 4', 'count(*) counts rows. Other aggregates skip NULLs. sum of no rows is NULL.'],
-  ['ORDER BY x', '1, 3, NULL', 'NULL sorts as the largest value: last in ascending order, first in descending order.']
+  ['ORDER BY x', '1, 3, NULL', 'NULL is the largest value in the sort order. With ASC it is last, and with DESC it is first.']
 ];
 choices($('nulls'), nulls.map(n => n[0]), i => {
   $('nullOut').textContent = nulls[i][1];

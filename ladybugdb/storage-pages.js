@@ -1,18 +1,18 @@
 /* storage levels */
 const levels = [
-  ['Node table', ['group 0', 'group 1', 'group 2'], 'Rows are split into node groups of 2^17 = 131,072 rows by default.'],
-  ['Node group', ['name chunk', 'age chunk'], 'One column chunk per column: storage is columnar.'],
-  ['Column chunk', ['segment 0', 'segment 1'], 'A chunk is made of segments, each with its own compression metadata.'],
-  ['Segment', [], 'A segment holds values from one column chunk. It can have several parts: the values, their NULL flags and, for strings, indexes, offsets and character bytes. Each part gets its own contiguous run of pages (4 KB by default), recorded as a start page and a page count. So a segment is not one page, and rewriting it can cost many pages.']
+  ['Node table', ['group 0', 'group 1', 'group 2'], 'By default a node group has 2^17 = 131,072 rows.'],
+  ['Node group', ['name chunk', 'age chunk'], 'There is one column chunk for each column, because storage is columnar.'],
+  ['Column chunk', ['segment 0', 'segment 1'], 'A chunk consists of segments. Each segment has its own compression metadata.'],
+  ['Segment', [], 'A segment holds values from one column chunk. It can have several parts: the values, their NULL flags and, for strings, indexes, offsets and character bytes. Each part has its own continuous range of pages (4 KB by default). The metadata records its start page and page count. A segment can have many pages, so a new write of the segment can write many pages.']
 ];
 const segmentRuns = [
-  ['Large part: starts at page 40, 4 pages', ['page 40', 'page 41', 'page 42', 'page 43'], 'A segment is split once all its parts together pass 256 KB by default (64 pages). Some complex types have a larger minimum size and can exceed that.'],
-  ['Small part: starts at page 44, 1 page', ['page 44'], 'Little data may need only one page. It need not follow the large part.'],
-  ['Constant part: 0 pages', ['no page'], 'Every value is the same, so it is kept in the metadata.']
+  ['Large part: starts at page 40, 4 pages', ['page 40', 'page 41', 'page 42', 'page 43'], 'The engine splits a segment when all its parts together have more than 256 KB by default (64 pages). Some complex types have a larger minimum size and can be larger than this.'],
+  ['Small part: starts at page 44, 1 page', ['page 44'], 'A small amount of data can need only one page. This page does not have to follow the large part.'],
+  ['Constant part: 0 pages', ['no page'], 'Every value is the same, so the metadata holds the value.']
 ];
 const relLevels = [
-  ['Relationship table', ['FORWARD', 'BACKWARD'], 'Edges are stored once per direction: FORWARD is grouped by source node, BACKWARD by destination node.'],
-  ['CSR node group', ['end chunk', 'length chunk', 'neighbor chunk', 'edge ID chunk', 'property chunk'], 'One group holds the edges of 131,072 nodes (source nodes for FORWARD, destination nodes for BACKWARD): end and length have one entry per node, the other chunks one per edge plus free slots.'],
+  ['Relationship table', ['FORWARD', 'BACKWARD'], 'The engine stores relationships once for each direction. The FORWARD order is by source node, and the BACKWARD order is by destination node.'],
+  ['CSR node group', ['end chunk', 'length chunk', 'neighbor chunk', 'relationship ID chunk', 'property chunk'], 'One group holds the relationships of 131,072 nodes. These are source nodes for FORWARD and destination nodes for BACKWARD. The end and length chunks have one entry for each node. The other chunks have one entry for each relationship, and free slots.'],
   levels[2],
   levels[3]
 ];
@@ -31,12 +31,12 @@ const showLevels = tables => choices($('levels'), tables.map(l => l[0]), i => {
 choices($('kinds'), ['Node table', 'Relationship table'], k => { $('levels').innerHTML = ''; showLevels(k ? relLevels : levels); });
 /* compression methods against data types */
 const methods = [
-  ['Constant', 'Constant', ['7', '7', '7', '7'], ['metadata: CONSTANT', 'value 7', '4 values', '0 pages'], 'All values are identical, so no value is written to any page. The segment\'s metadata, stored with the other metadata in the data file, records the method, the value and the count. A reader checks the method first: for CONSTANT it skips the page read and fills its result with 7.'],
-  ['Integer bit-packing', 'Int', ['1000', '1003', '1001', '1007'], ['base 1000', '0', '3', '1', '7'], 'Stores a base value once, then each difference in as few bits as possible (3 here). Falls back to uncompressed if it would save no bits.'],
+  ['Constant', 'Constant', ['7', '7', '7', '7'], ['metadata: CONSTANT', 'value 7', '4 values', '0 pages'], 'All values are equal, so the engine writes no value to a page. The metadata of the segment records the method, the value and the count. It is in the data file with the other metadata. A reader checks the method first. For CONSTANT it reads no page and fills its result with 7.'],
+  ['Integer bit-packing', 'Int', ['1000', '1003', '1001', '1007'], ['base 1000', '0', '3', '1', '7'], 'Stores a base value once, then each difference in as few bits as possible (3 here). If this saves no bits, the segment stays uncompressed.'],
   ['Boolean bit-packing', 'Bool', ['true', 'false', 'true', 'true'], ['1', '0', '1', '1'], 'One bit per value.'],
-  ['ALP', 'ALP', ['1.5', '2.25', '3.75'], ['×100', '150', '225', '375'], 'Turns decimals into integers, then bit-packs them. Values that do not convert exactly are kept aside as exceptions; with too many, the segment stays uncompressed.'],
-  ['Dictionary', 'Dict', ['NY', 'LA', 'NY', 'NY'], ['dictionary: NY, LA', '0', '1', '0', '0'], 'For strings. When a segment is built, each distinct string is stored once and every row holds an index into the dictionary. Updating strings in place appends each new one without looking for a copy, so duplicates can build up.'],
-  ['Uncompressed', 'None', ['a', 'b', 'c'], ['a', 'b', 'c'], 'Values are written as they are.']
+  ['ALP', 'ALP', ['1.5', '2.25', '3.75'], ['×100', '150', '225', '375'], 'Changes decimals into integers and then uses bit-packing. It stores values that do not convert exactly as exceptions. If there are too many exceptions, the segment stays uncompressed.'],
+  ['Dictionary', 'Dict', ['NY', 'LA', 'NY', 'NY'], ['dictionary: NY, LA', '0', '1', '0', '0'], 'For strings. A new segment stores each different string once, and every row holds an index into the dictionary. An update of a segment on its pages adds each new string without a search for a copy. For this reason, the dictionary can get duplicates.'],
+  ['Uncompressed', 'None', ['a', 'b', 'c'], ['a', 'b', 'c'], 'The engine writes the values without changes.']
 ];
 const typeRows = [ // [type, indexes of the methods it can use]
   ['BOOL', [0, 2]],
@@ -60,7 +60,7 @@ choices($('methods'), methods.map(m => m[0]), i => {
 });
 function pack() {
   const max = 2 ** $('bits').value - 1, width = +$('bits').value;
-  $('bitsText').textContent = `Values 0 to ${max.toLocaleString()} need ${width} bits each instead of 64 for INT64, about ${(64 / width).toFixed(1)}x smaller (ignoring metadata).`;
+  $('bitsText').textContent = `Values 0 to ${max.toLocaleString()} need ${width} bits each. INT64 needs 64 bits, so this is about ${(64 / width).toFixed(1)}x smaller, without the metadata.`;
 }
 $('bits').oninput = pack;
 pack();

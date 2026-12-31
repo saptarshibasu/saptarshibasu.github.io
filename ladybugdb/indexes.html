@@ -9,7 +9,8 @@
 <link rel="stylesheet" href="../assets/style.css">
 </head>
 <body>
-<noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All databases</a></p></noscript>
+<noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All
+  databases</a></p></noscript>
 <nav aria-label="Topics"><div id="tabs"></div></nav>
 <header>
   <h1>Indexes</h1>
@@ -24,46 +25,47 @@
       <tr><td><b>Can index</b></td><td>the primary key</td><td>the primary key or another property</td></tr>
       <tr><td><b>Answers</b></td><td>equality</td><td>equality and ranges</td></tr>
     </table>
-    <p class="mute">An extension can register more index types.</p>
+    <p class="mute">An extension can add more index types.</p>
   </div>
-  <h2>How an index is kept up to date</h2>
+  <h2>How an index follows changes</h2>
   <p>For the primary key index and indexes made with <code>CREATE INDEX</code>:</p>
   <div class="card">
     <table><tr><th>When</th><th>Hash index</th><th>ART index</th></tr>
       <tr><td><b>Insert, before commit</b></td><td colspan="2">the new row and its key stay in the
-        transaction&rsquo;s own memory (<code>COPY</code> differs, see below)</td></tr>
-      <tr><td><b>Commit</b></td><td>keys are added to an in-memory part of the index, checked before
-        the slots</td><td>the first change loads the whole tree into memory, then keys are
-        added</td></tr>
-      <tr><td><b>Rollback</b></td><td colspan="2">the uncommitted rows and their keys are dropped
-        (updates: see the row below)</td></tr>
-      <tr><td><b>Update of an indexed property</b></td><td>none: a primary key cannot be
-        changed</td><td>non-primary index on a committed row: the new key goes in before commit, the
-        old one stays. Rollback does not remove it; lookups check the row and skip it</td></tr>
-      <tr><td><b>Delete</b></td><td colspan="2">the entry is not removed yet; row versions hide the
+        private memory of the transaction (<code>COPY</code> is different, see below)</td></tr>
+      <tr><td><b>Commit</b></td><td>the engine adds the keys to a part of the index in memory. A search
+        checks this part before the slots</td><td>the first change loads the whole tree into memory. The
+        engine then adds the keys</td></tr>
+      <tr><td><b>Rollback</b></td><td colspan="2">the engine removes the uncommitted rows and their keys
+        (for updates, see the next row)</td></tr>
+      <tr><td><b>Update of an indexed property</b></td><td>none. You cannot change a primary
+        key</td><td>on a committed row, the new key goes into the index before commit, and the old key
+        stays. Rollback does not remove the new key. A search checks the row and skips the key</td></tr>
+      <tr><td><b>Delete</b></td><td colspan="2">the entry stays in the index. Row versions hide the
         deleted row</td></tr>
-      <tr><td><b>Checkpoint</b></td><td>entries of deleted rows are removed and new keys merged into
-        slots, through shadow pages</td><td>entries of deleted rows and outdated values are removed,
-        and a changed tree is written whole to new pages; the old pages are freed</td></tr>
+      <tr><td><b>Checkpoint</b></td><td>the engine removes the entries of deleted rows and merges new
+        keys into the slots, through shadow pages</td><td>the engine removes the entries of deleted rows
+        and old values. It writes a changed tree completely to new pages, and the old pages become
+        free</td></tr>
     </table>
-    <p>A checkpoint keeps entries an open reader still needs. <code>COPY</code> adds keys to a hash
-      index while loading, before commit.</p>
-    <p class="mute">Creating an ART index also logs the tree in the write-ahead log, or forces a
-      checkpoint if the tree is large. Source:
+    <p>A checkpoint keeps entries that an open reader still needs. <code>COPY</code> adds keys to a hash
+      index during the load, before commit.</p>
+    <p class="mute">When you create an ART index, the engine also writes the tree to the write-ahead
+      log. For a large tree it runs a checkpoint instead. Source:
       <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/table/node_table.cpp">node_table.cpp</a>.</p>
   </div>
 
-  <h2 id="unique">Indexes behind UNIQUE constraints</h2>
-  <p>Each <code>UNIQUE</code> constraint has its own ART index. It only guards against duplicates;
-    query filters do not use it.</p>
+  <h2 id="unique">Indexes for UNIQUE constraints</h2>
+  <p>Each <code>UNIQUE</code> constraint has its own ART index. This index only prevents duplicates.
+    Query filters do not use it.</p>
   <div class="card">
-    <table><tr><th></th><th>Index behind a UNIQUE constraint</th></tr>
-      <tr><td><b>Covers</b></td><td>one or more properties of a node table or a relationship table;
-        for relationships, also the two end nodes</td></tr>
-      <tr><td><b>Checked</b></td><td>before a single row is inserted; at the end of a
+    <table><tr><th></th><th>Index for a UNIQUE constraint</th></tr>
+      <tr><td><b>Covers</b></td><td>one or more properties of a node table or a relationship table. For
+        relationships, also the two end nodes</td></tr>
+      <tr><td><b>Checked</b></td><td>before the insert of a single row, or at the end of a
         <code>COPY</code></td></tr>
-      <tr><td><b>Kept up to date</b></td><td>new and deleted keys stay with the transaction and
-        reach the index at commit</td></tr>
+      <tr><td><b>Updated</b></td><td>new and deleted keys stay with the transaction. They reach the
+        index at commit</td></tr>
       <tr><td><b>Recorded</b></td><td>the constraint in the catalog, the tree in its own part of the
         <a href="storage-metadata.html">metadata</a></td></tr>
     </table>
@@ -73,34 +75,34 @@
   </div>
 
   <h2>How a query finds an index</h2>
-  <p>Index details are recorded in two places.</p>
+  <p>Two places record the details of an index.</p>
   <div class="card">
     <table><tr><th></th><th>Catalog</th><th>Metadata</th></tr>
-      <tr><td><b>Holds</b></td><td>type, table, name, indexed property</td><td>the same basics, key
-        type, whether it is the primary key, and where its pages are</td></tr>
+      <tr><td><b>Holds</b></td><td>type, table, name, indexed property</td><td>the same information, and
+        the key type, a mark for the primary key, and the positions of its pages</td></tr>
       <tr><td><b>Default hash index (<code>_PK</code>)</b></td><td>no entry</td><td>yes</td></tr>
-      <tr><td><b>Made with <code>CREATE INDEX</code></b></td><td>yes</td><td>yes, when a new index
-        is built</td></tr>
+      <tr><td><b>Made with <code>CREATE INDEX</code></b></td><td>yes</td><td>yes, if the statement
+        builds a new index</td></tr>
     </table>
-    <p><code>CREATE INDEX</code> (hash) on a primary key that already has <code>_PK</code> builds
-      nothing: it only adds a catalog entry, a name for the index that exists.</p>
+    <p>If a primary key already has <code>_PK</code>, <code>CREATE INDEX</code> (hash) on it builds
+      nothing. It only adds a catalog entry, which gives a name to the index that exists.</p>
   </div>
-  <p>Opening the database reads both, and each table keeps its index objects. The optimizer then
-    decides:</p>
+  <p>When the database opens, it reads both places, and each table keeps its index objects. The
+    optimizer then decides:</p>
   <div class="card">
-    <table><tr><th>Query filter</th><th>What happens</th></tr>
-      <tr><td><code>p.ID = 7</code></td><td>if the pattern matches a single node table, asks it for
-        its primary key index and does a primary key scan</td></tr>
-      <tr><td><code>p.ID IN [1, 2]</code></td><td>index lookups or a table scan, whichever is
-        estimated cheaper</td></tr>
-      <tr><td><code>p.ID &gt; 10</code></td><td>only an ART index can do this, and only if estimated
-        cheaper</td></tr>
-      <tr><td>another property <code>=</code> a value</td><td>looks in the catalog for an ART index
-        on it, and uses it if estimated cheaper</td></tr>
-      <tr><td><code>=</code> or <code>IN</code> on a primary key with no stored index</td><td>can
-        use a hash index built in memory when needed (<code>enable_in_memory_hash_index</code>, on
-        by default)</td></tr>
-      <tr><td>no suitable index</td><td>scans the table and filters</td></tr>
+    <table><tr><th>Query filter</th><th>What the engine does</th></tr>
+      <tr><td><code>p.ID = 7</code></td><td>if the pattern has only one node table, the optimizer uses
+        its primary key index for a primary key scan</td></tr>
+      <tr><td><code>p.ID IN [1, 2]</code></td><td>index lookups or a table scan. The optimizer uses the
+        one with the lower estimated cost</td></tr>
+      <tr><td><code>p.ID &gt; 10</code></td><td>only an ART index can do this. The optimizer uses it
+        only if its estimated cost is lower</td></tr>
+      <tr><td>another property <code>=</code> a value</td><td>the optimizer searches the catalog for an
+        ART index on the property. It uses the index if its estimated cost is lower</td></tr>
+      <tr><td><code>=</code> or <code>IN</code> on a primary key with no stored index</td><td>the engine
+        can build a hash index in memory for the query (<code>enable_in_memory_hash_index</code>, on by
+        default)</td></tr>
+      <tr><td>no suitable index</td><td>the engine scans the table and applies the filter</td></tr>
     </table>
     <p class="mute">Source:
       <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/optimizer/filter_push_down_optimizer.cpp">filter_push_down_optimizer.cpp</a>.</p>

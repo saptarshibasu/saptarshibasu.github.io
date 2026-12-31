@@ -9,15 +9,15 @@
 <link rel="stylesheet" href="../assets/style.css">
 </head>
 <body>
-<noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All databases</a></p></noscript>
+<noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All
+  databases</a></p></noscript>
 <nav aria-label="Topics"><div id="tabs"></div></nav>
 <header>
   <h1>Catalog and types</h1>
 </header>
 <main>
   <h2>How a name finds a table</h2>
-  <p>A full table name has three parts. Missing parts are filled in from the settings. Type a
-    name.</p>
+  <p>A full table name has three parts. The settings supply the parts that you do not write. Type a name.</p>
   <div class="card">
     <input type="text" id="name" value="Orders" aria-label="Table name">
     <div class="cells" id="nameParts"></div>
@@ -33,32 +33,31 @@
         <div class="tree"><b>SchemaProvider</b> <span>information_schema: made on request</span></div>
       </div>
     </div>
-    <p class="mute">Each level is an interface, so an application can plug in its own catalog, for
-      example one that asks a remote service. Source:
-      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/catalog/src/memory/catalog.rs">memory/catalog.rs</a>,
-      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/session/src/table.rs">table.rs</a>.</p>
+    <p class="mute">Each level is an interface, so an application can supply its own catalog. An example
+      is a catalog that asks a remote service. Source:
+      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/catalog/src/memory/catalog.rs">memory/catalog.rs</a>, <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/session/src/table.rs">table.rs</a>.</p>
   </div>
-  <p><b>The built-in catalog is only in memory.</b> When the program ends, the definitions are gone; the
-    files stay. The next run must register the tables again. All tables that a statement names are
-    fetched from the catalog before planning starts, because fetching may be slow.</p>
+  <p><b>The built-in catalog is only in memory.</b> When the program ends, the definitions are lost, but
+    the files stay. The program must register the tables again when it next starts. Before the planner
+    starts, the engine gets all tables of the statement from the catalog, because a catalog can be slow.</p>
 
-  <h2>Kinds of table</h2>
+  <h2>Types of table</h2>
   <div class="card"><table>
-    <tr><th>Made with</th><th>What is stored</th><th>Can change?</th></tr>
+    <tr><th>Statement</th><th>Content</th><th>Changes</th></tr>
     <tr><td><code>CREATE EXTERNAL TABLE &hellip; LOCATION 'folder/'</code></td><td>the location, format
-      and columns</td><td>rows can be added as new files</td></tr>
+      and columns</td><td>new rows, as new files</td></tr>
     <tr><td><code>CREATE TABLE</code></td><td>the rows, as batches in memory</td><td>insert, update,
       delete</td></tr>
     <tr><td><code>CREATE VIEW</code></td><td>a logical plan</td><td>no</td></tr>
   </table>
-    <p class="mute">A view keeps the table object it was made from. After
-      <code>DROP TABLE</code> the view still returns the old rows. There are no materialized views.
-      Source: <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/catalog/src/view.rs">view.rs</a>.</p></div>
+    <p class="mute">A view keeps the table object that it had at its creation. After <code>DROP
+      TABLE</code> the view still returns the old rows. There are no materialized views. Source:
+      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/catalog/src/view.rs">view.rs</a>.</p></div>
 
-  <h2>Where columns come from</h2>
-  <p>If <code>CREATE EXTERNAL TABLE</code> lists no columns, the engine reads them from the files: the
-    footer of Parquet files, a sample of CSV and JSON. Files may differ. Here two files under one
-    folder are read as one table.</p>
+  <h2>Where the engine finds the columns</h2>
+  <p><code>CREATE EXTERNAL TABLE</code> can omit the list of columns. The engine then reads them from
+    the footer of Parquet files, or from a sample of CSV and JSON files. The files of one table can have
+    different columns. This example has two files in one folder.</p>
   <div class="two">
     <div class="file"><b>1.parquet</b><div class="parts"><span class="box">id Int64</span><span
       class="box">name</span></div></div>
@@ -70,21 +69,22 @@
     <tr><td>1</td><td>a</td><td>NULL</td></tr>
     <tr><td>2</td><td>b</td><td>3.5</td></tr>
   </table></div>
-  <p>The table has the columns of both files. A column that a file lacks is read as NULL, and a column
-    with another type is cast while reading. There is no <code>ALTER TABLE</code>: to change columns,
-    create the table again.</p>
-  <p class="mute">Source: <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-expr-adapter/src/schema_rewriter.rs">schema_rewriter.rs</a>.</p>
+  <p>The table has the columns of both files. If a file does not have a column, its value is NULL. If
+    the type is different, the scan casts the column. There is no <code>ALTER TABLE</code>. To change
+    columns, create the table again.</p>
+  <p class="mute">Source:
+    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-expr-adapter/src/schema_rewriter.rs">schema_rewriter.rs</a>.</p>
 
   <h2>What the engine does not check</h2>
   <div class="card"><table>
     <tr><th>Declared</th><th>Effect</th></tr>
-    <tr><td><code>NOT NULL</code></td><td>checked by <code>INSERT</code> and <code>UPDATE</code>, for
-      tables in memory and in files. A query that reads a CSV file with such a missing value fails</td></tr>
+    <tr><td><code>NOT NULL</code></td><td><code>INSERT</code> and <code>UPDATE</code> check it, for
+      tables in memory and in files. A query fails if it reads a CSV file with NULL in such a column</td></tr>
     <tr><td><code>DEFAULT</code></td><td>used by <code>INSERT</code></td></tr>
-    <tr><td><code>PRIMARY KEY</code>, <code>UNIQUE</code></td><td><b>not checked</b>. You can insert the
-      same key twice. The optimizer still trusts it: with two equal keys,
-      <code>SELECT DISTINCT</code> on the key returned both rows</td></tr>
-    <tr><td><code>VARCHAR(3)</code></td><td>the length is ignored</td></tr>
+    <tr><td><code>PRIMARY KEY</code>, <code>UNIQUE</code></td><td><b>no check</b>. You can insert the
+      same key two times. The optimizer expects unique keys: with two equal keys, <code>SELECT
+      DISTINCT</code> on that column returned both rows</td></tr>
+    <tr><td><code>VARCHAR(3)</code></td><td>the engine ignores the length</td></tr>
   </table></div>
 
   <h2>Types are Arrow types</h2>
@@ -95,25 +95,25 @@
       <code>Float64</code></td></tr>
     <tr><td><code>DECIMAL(10,2)</code></td><td><code>Decimal128(10, 2)</code></td></tr>
     <tr><td><code>VARCHAR</code>, <code>TEXT</code></td><td><code>Utf8View</code></td></tr>
-    <tr><td><code>DATE</code>, <code>TIMESTAMP</code></td><td><code>Date32</code>, days since 1970;
+    <tr><td><code>DATE</code>, <code>TIMESTAMP</code></td><td><code>Date32</code>, days since 1970.
       <code>Timestamp(ns)</code></td></tr>
     <tr><td><code>INT[]</code></td><td><code>List(Int32)</code></td></tr>
     <tr><td><code>UUID</code></td><td><code>FixedSizeBinary(16)</code></td></tr>
-    <tr><td><code>JSON</code></td><td><code>Utf8</code>, plain text with a note that it is JSON</td></tr>
+    <tr><td><code>JSON</code></td><td><code>Utf8</code>, plain text with a mark for JSON</td></tr>
   </table>
-    <p class="mute">Source: <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/sql/src/planner.rs">sql/planner.rs</a>. A Parquet
-      column of any string type is also read as <code>Utf8View</code> by default.</p></div>
+    <p class="mute">Source:
+      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/sql/src/planner.rs">sql/planner.rs</a>. By default, a scan also reads all string types of Parquet as <code>Utf8View</code>.</p></div>
 
   <h2 id="view">A string column in memory</h2>
-  <p>An Arrow array is a few flat pieces of memory. In a <code>Utf8View</code> array each string has one
-    <b>view</b> of 16 bytes, and one bit says whether it is NULL. Type a string to see its view.</p>
+  <p>An Arrow array is a small number of memory areas without gaps. In a <code>Utf8View</code> array
+    each string has one <b>view</b> of 16 bytes. One bit says if the string is NULL. Type a string to
+    see its view.</p>
   <div class="card">
     <input type="text" id="str" value="Berlin" maxlength="40" aria-label="String to store">
     <div class="cells" id="strCells"></div>
     <p id="strText"></p>
     <p class="mute">Layout: the
-      <a href="https://arrow.apache.org/docs/format/Columnar.html#variable-size-binary-view-layout">Arrow
-      format</a>. Numbers are simpler: the values, one after another.</p>
+      <a href="https://arrow.apache.org/docs/format/Columnar.html#variable-size-binary-view-layout">Arrow format</a>. An array of numbers is simpler. It holds the values one after another.</p>
   </div>
 </main>
 <script src="../assets/databases.js"></script>
@@ -132,7 +132,7 @@ const lookup = () => {
     const c = el('div', {className: 'cell' + (i >= 3 - parts.length ? ' hi' : ''), textContent: full[i]}, $('nameParts'));
     el('small', {textContent: label + (i >= 3 - parts.length ? '' : ', default')}, c);
   });
-  $('nameText').textContent = 'Highlighted: what you typed. Names without double quotes become lower case, so Orders finds orders, and only "Orders" finds a table with a capital O.';
+  $('nameText').textContent = 'The highlight shows the parts that you typed. Names without double quotes become lower case, so Orders finds orders. Only "Orders" finds a table with a capital O.';
 };
 $('name').oninput = lookup;
 lookup();
@@ -153,7 +153,7 @@ function drawView() {
     cell(show(bytes.slice(0, 4)), 'first 4 bytes', true);
     cell(0, 'buffer number, 4 bytes');
     cell(0, 'offset, 4 bytes');
-    $('strText').textContent = `More than 12 bytes: the ${n} bytes are in a separate data buffer. Most comparisons end at the first 4 bytes and never look there.`;
+    $('strText').textContent = `More than 12 bytes: the ${n} bytes are in a separate data buffer. Most comparisons need only the first 4 bytes and do not read that buffer.`;
   }
 }
 $('str').oninput = drawView;

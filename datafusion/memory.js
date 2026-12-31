@@ -23,15 +23,15 @@ const room = i => {
 function grow(i) {
   const [name, can] = users[i];
   if (room(i) >= ask) { held[i] += ask; return draw(`Granted to ${name}.`); }
-  const why = fair && can ? 'more than its equal share' : 'the pool is full';
-  if (!can) { failed = true; return draw(`Refused: ${why}. ${name} cannot spill, so the query fails. Reset to try again.`); }
-  if (!held[i]) { failed = true; return draw(`Refused: ${why}. ${name} holds nothing that it could spill, so the query fails. Reset to try again.`); }
+  const why = fair && can ? 'this is more than its equal share' : 'the pool is full';
+  if (!can) { failed = true; return draw(`Refused: ${why}. ${name} cannot spill, so the query fails. Choose Reset to try again.`); }
+  if (!held[i]) { failed = true; return draw(`Refused: ${why}. ${name} has no data to spill, so the query fails. Choose Reset to try again.`); }
   spilled[i] += held[i];
   held[i] = 0;
   // after the spill it asks again, and even that can be too much
-  if (room(i) < ask) { failed = true; return draw(`Refused: ${why}. ${name} wrote its data to disk and asked again, but its share is now under ${ask} MB, so the query fails. Reset to try again.`); }
+  if (room(i) < ask) { failed = true; return draw(`Refused: ${why}. ${name} wrote its data to disk and asked again. Its share is now less than ${ask} MB, so the query fails. Choose Reset to try again.`); }
   held[i] = ask;
-  draw(`Refused: ${why}. ${name} wrote its data to disk, freed the memory, and asked again.`);
+  draw(`Refused: ${why}. ${name} wrote its data to disk, freed the memory and asked again.`);
 }
 function reset() { held = [0, 0, 0]; spilled = [0, 0, 0]; failed = false; draw(fair ? 'Fair pool.' : 'Greedy pool.'); }
 users.forEach(([name], i) => { el('button', {textContent: `${name} +${ask} MB`}, $('asks')).onclick = () => grow(i); });

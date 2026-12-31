@@ -9,7 +9,8 @@
 <link rel="stylesheet" href="../assets/style.css">
 </head>
 <body>
-<noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All databases</a></p></noscript>
+<noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All
+  databases</a></p></noscript>
 <nav aria-label="Topics"><div id="tabs"></div></nav>
 <header>
   <h1>Source map</h1>
@@ -28,10 +29,10 @@
 /* source map: name, short, detail, keywords, doc */
 const modules = [
   ['main', 'Public API', 'Database, Connection, ClientContext, settings, query results.', 'prepared statement config', 'architecture.md'],
-  ['c_api', 'C API', 'C interface over main, used by bindings.', 'bindings ffi', 'architecture.md'],
+  ['c_api', 'C API', 'C interface to main, which the language packages use.', 'bindings ffi', 'architecture.md'],
   ['antlr4', 'Grammar', 'Cypher grammar (Cypher.g4) and keywords.', 'syntax keyword', 'grammar.md'],
-  ['parser', 'Text to tree', 'Turns the parse tree into Statement objects.', 'transformer statement cypher', 'grammar.md'],
-  ['binder', 'Names and types', 'Resolves names against the catalog and checks types.', 'semantic expression', 'architecture.md'],
+  ['parser', 'Text to tree', 'Makes Statement objects from the parse tree.', 'transformer statement cypher', 'grammar.md'],
+  ['binder', 'Names and types', 'Finds names in the catalog and checks types.', 'semantic expression', 'architecture.md'],
   ['catalog', 'Schema', 'Tables, indexes, sequences, types, macros, functions.', 'ddl metadata', 'architecture.md'],
   ['planner', 'Logical plan', 'Logical operators and join ordering (join_order/).', 'join cardinality cost', 'architecture.md'],
   ['optimizer', 'Plan rewrites', 'Filter and projection push-down, semi masks, top-k and more.', 'join sip limit', 'semi_mask_in_scan.md'],
@@ -41,7 +42,7 @@ const modules = [
   ['graph', 'Graph view', 'Graph interface over tables for recursive queries.', 'recursive traversal gds', 'architecture.md'],
   ['storage', 'Data on disk', 'Tables, indexes, buffer manager, WAL, checkpoint.', 'wal csr index art hash page recovery partition', 'checkpoint_recovery.md'],
   ['transaction', 'Transactions', 'Transaction state and commit ordering.', 'commit rollback mvcc wal', 'checkpoint_recovery.md'],
-  ['extension', 'Plug-ins', 'Loading extensions and the hooks they plug into.', 'load install duckdb json', 'extensions.md'],
+  ['extension', 'Plug-ins', 'Loads extensions, and contains the hooks that they use.', 'load install duckdb json', 'extensions.md'],
   ['common', 'Shared', 'Types, vectors, file system, task scheduler, exceptions.', 'valuevector thread mask', 'architecture.md']
 ];
 function showModule(m, btn) {

@@ -9,21 +9,22 @@
 <link rel="stylesheet" href="../assets/style.css">
 </head>
 <body>
-<noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All databases</a></p></noscript>
+<noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All
+  databases</a></p></noscript>
 <nav aria-label="Topics"><div id="tabs"></div></nav>
 <header>
   <h1>Query journey</h1>
 </header>
 <main>
-  <h2>The life of a query</h2>
-  <p>Step through the stages, or click one. Entry point: <code>ClientContext::queryNoLock</code> in
+  <h2>The stages of a query</h2>
+  <p>Choose a stage, or use Back and Next. Entry point: <code>ClientContext::queryNoLock</code> in
     <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/main/client_context.cpp">src/main/client_context.cpp</a>.</p>
   <pre>MATCH (a:Person)-[:Follows]->(b:Person) WHERE a.name = 'Alice' RETURN b.name;</pre>
   <div class="stages" id="stages"></div>
   <div class="card" id="stage"></div>
   <div class="row"><button id="prev">&larr; Back</button><button id="next">Next
     &rarr;</button></div>
-  <p class="mute">Prepared statements can reuse a cached physical plan and skip mapping. Set
+  <p class="mute">A prepared statement can use its stored physical plan again and skip the mapper. Set
     <code>LBUG_DUMP_LOGICAL</code> to print real logical plans.</p>
 </main>
 <script src="../assets/databases.js"></script>
@@ -31,13 +32,13 @@
 <script>
 /* query journey */
 const stages = [
-  ['Parse', 'src/parser', 'Text becomes a syntax tree of Statement objects, using the ANTLR grammar. No names are checked yet.', "Statement: QUERY\n  MATCH pattern (a:Person)-[:Follows]->(b:Person)\n  WHERE a.name = 'Alice'\n  RETURN b.name"],
-  ['Analyze', 'src/parser/visitor', 'Decides whether the statement only reads, which controls the kind of transaction.', 'read-only: true'],
-  ['Bind', 'src/binder', 'Looks names up in the catalog and checks types.', "a, b  -> node table Person\n[..]  -> rel table Follows\na.name, b.name -> STRING"],
-  ['Plan', 'src/planner', 'Builds a logical plan and chooses a join order. Illustrative plan:', 'PROJECTION b.name\n  HASH_JOIN b\n    EXTEND a->b\n      FILTER a.name = \'Alice\'\n        SCAN a\n    SCAN b'],
-  ['Optimize', 'src/optimizer', 'Rewrites the plan in a fixed order: push filters and projections down, add semi masks, and more. For example, a semi mask lets the scan of b skip people nobody reached.', 'PROJECTION b.name\n  HASH_JOIN b\n    EXTEND a->b\n      FILTER a.name = \'Alice\'\n        SCAN a\n    SCAN b   (only masked nodes)'],
+  ['Parse', 'src/parser', 'The parser makes a syntax tree of Statement objects from the text, with the ANTLR grammar. It does not check names.', "Statement: QUERY\n  MATCH pattern (a:Person)-[:Follows]->(b:Person)\n  WHERE a.name = 'Alice'\n  RETURN b.name"],
+  ['Analyze', 'src/parser/visitor', 'Decides if the statement only reads. This controls the type of transaction.', 'read-only: true'],
+  ['Bind', 'src/binder', 'Finds names in the catalog and checks types.', "a, b  -> node table Person\n[..]  -> rel table Follows\na.name, b.name -> STRING"],
+  ['Plan', 'src/planner', 'Builds a logical plan and chooses a join order. The plan here is an example:', 'PROJECTION b.name\n  HASH_JOIN b\n    EXTEND a->b\n      FILTER a.name = \'Alice\'\n        SCAN a\n    SCAN b'],
+  ['Optimize', 'src/optimizer', 'Rewrites the plan with rules in a fixed order. The rules move filters and projections down, add semi-masks, and make other changes. For example, a semi-mask lets the scan of b skip people that no relationship reaches.', 'PROJECTION b.name\n  HASH_JOIN b\n    EXTEND a->b\n      FILTER a.name = \'Alice\'\n        SCAN a\n    SCAN b   (only masked nodes)'],
   ['Map', 'src/processor/map', 'Each logical operator becomes one or more physical operators.', 'ResultCollector <- HashJoinProbe <- ScanRelTable <- Filter <- ScanNodeTable\nHashJoinBuild   <- ScanNodeTable'],
-  ['Execute', 'src/processor', 'The plan is split into pipelines and run by the task scheduler.', 'b.name\n------\nBob\nCarol\nDan']
+  ['Execute', 'src/processor', 'The scheduler divides the plan into pipelines and runs them.', 'b.name\n------\nBob\nCarol\nDan']
 ];
 let stage = 0;
 stages.forEach((s, i) => {

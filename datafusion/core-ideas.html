@@ -9,42 +9,43 @@
 <link rel="stylesheet" href="../assets/style.css">
 </head>
 <body>
-<noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All databases</a></p></noscript>
+<noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All
+  databases</a></p></noscript>
 <nav aria-label="Topics"><div id="tabs"></div></nav>
 <header>
   <h1>Core ideas</h1>
 </header>
 <main>
-  <p>DataFusion is a query engine that others build databases with. These five ideas set it apart. Each links
-    to the page that shows it working.</p>
+  <p>DataFusion is a query engine that other projects use to build databases. Five ideas make it
+    different from most engines. Each one links to the page that explains it.</p>
   <div class="two">
     <div class="card"><h3>Engine without a database</h3>
-      <p>It parses, plans and runs queries, and nothing more. There is no storage format, transaction, log,
-        user or server. Whoever embeds it adds what they need, or leaves it out.</p>
+      <p>DataFusion parses, plans and runs queries. It has no storage format, transactions, log, users
+        or server. The program that uses it adds these parts if it needs them.</p>
       <a href="clients.html">Clients and sessions</a></div>
     <div class="card"><h3>Arrow as the only format in memory</h3>
       <p>Scans, operators, functions and results all use Arrow record batches. Your program gets the
-        engine&rsquo;s own arrays, with nothing to convert. Files written when memory runs out have the same
-        layout.</p>
+        arrays of the engine, and no conversion is necessary. Temporary files on disk have the same layout.</p>
       <a href="catalog.html#view">A string column in memory</a></div>
     <div class="card"><h3>Extension points at every step</h3>
-      <p>Tables, catalogs, functions, rules and operators are open interfaces, and the built-in parts use the
-        same ones. You can change the engine without copying its code.</p>
+      <p>Tables, catalogs, functions, rules and operators are public interfaces. The built-in parts use
+        the same interfaces. You can change the engine and leave its source code as it is.</p>
       <a href="extensions.html">Extensions</a></div>
-    <div class="card"><h3>Pruning in place of indexes</h3>
-      <p>It reads files that other programs wrote, so it cannot count on an index. It uses statistics, page
-        indexes and bloom filters inside the files to skip what cannot match. The price: this helps little if the
+    <div class="card"><h3>Data skipping without indexes</h3>
+      <p>DataFusion reads files that other programs wrote, so it cannot expect an index. It uses the
+        statistics, page indexes and bloom filters in the files to skip data. This helps little if the
         data is in random order.</p>
       <a href="data-sources-parquet.html">Parquet</a></div>
     <div class="card"><h3>Dynamic filters</h3>
-      <p>A running join or a sort with a limit learns which values still matter. It tells the scan, which then
-        skips even more. In the example this cuts 5.8 MB to 0.4 MB.</p>
+      <p>A join, or a sort with a limit, learns during the query which values can still matter. It sends
+        them to the scan as a filter, and the scan skips more data. In the example, the scan reads 0.4
+        MB and not 5.8 MB.</p>
       <a href="query-execution.html#dynamic">Dynamic filters</a></div>
   </div>
-  <p>The rest is common in analytical engines: <a href="functions.html">work on whole columns</a>,
-    <a href="query-execution.html">operators that pull batches</a> and
-    <a href="partitioning.html">partitions that run in parallel</a>. Planning is simpler than in many of them:
-    there is <a href="query-planning.html">no search for the best join order</a>.</p>
+  <p>Other parts are common in analytical engines: <a href="functions.html">functions that work on whole
+    columns</a>, <a href="query-execution.html">operators that request batches</a> and
+    <a href="partitioning.html">partitions that run in parallel</a>. The planner is simpler than in many
+    of them. It has <a href="query-planning.html">no search for the best join order</a>.</p>
 </main>
 <script src="../assets/databases.js"></script>
 <script src="../assets/site.js"></script>

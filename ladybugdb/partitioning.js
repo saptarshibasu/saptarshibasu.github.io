@@ -18,7 +18,7 @@ function drawParts(text) {
     if (isNew) dayParts.push(part = { day, rows: [] });
     part.rows.push(part.fresh = time);
     e.currentTarget.disabled = true;
-    drawParts(isNew ? `No partition for ${day} yet, so Events_p${dayParts.length - 1} is created.`
+    drawParts(isNew ? `There is no partition for ${day}, so the transaction creates Events_p${dayParts.length - 1}.`
       : `${day} already has a partition. The row goes there.`);
   };
 });
@@ -32,11 +32,11 @@ drawParts('The table is empty and has no partitions.');
 /* reading: which partitions a filter leaves */
 const days = ['p0: 22 Nov', 'p1: 19 Nov', 'p2: 23 Nov'];
 const filters = [
-  ["time >= TIMESTAMP('2026-11-22 09:00:00')", [0, 2], '19 November ends before this time. Inside 22 November, the filter still has to check every row.'],
+  ["time >= TIMESTAMP('2026-11-22 09:00:00')", [0, 2], '19 November ends before this time. In the partition of 22 November, the filter must still check every row.'],
   ["time = TIMESTAMP('2026-11-19 10:00:00')", [1], 'One time belongs to one day.'],
-  ["time < TIMESTAMP('2026-11-01 00:00:00')", [], 'No partition can match, so nothing is read.'],
-  ['date_part(\'hour\', time) = 10', [0, 1, 2], 'The key is inside a function, so the planner cannot tell which days match. Everything is read.'],
-  ['id = 7', [0, 1, 2], 'The filter says nothing about the partition key, so every partition has to be asked.']
+  ["time < TIMESTAMP('2026-11-01 00:00:00')", [], 'No partition can match, so the engine reads nothing.'],
+  ['date_part(\'hour\', time) = 10', [0, 1, 2], 'The partition key is inside a function, so the planner does not know which days match. The engine reads all partitions.'],
+  ['id = 7', [0, 1, 2], 'The filter does not use the partition key, so the engine must read every partition.']
 ];
 choices($('filter'), filters.map(f => f[0]), i => {
   $('read').textContent = '';

@@ -9,76 +9,77 @@
 <link rel="stylesheet" href="../assets/style.css">
 </head>
 <body>
-<noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All databases</a></p></noscript>
+<noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All
+  databases</a></p></noscript>
 <nav aria-label="Topics"><div id="tabs"></div></nav>
 <header>
   <h1>Query execution</h1>
 </header>
 <main>
-  <h2>Operators pull batches</h2>
-  <p>A physical plan is a tree of operators. Each one can give a <b>stream</b> for each of its
-    partitions. Asking a stream for its next value makes the operator ask the one below it. What comes
-    back is a <b>record batch</b>: up to 8,192 rows, stored by column. Step through
-    <code>SELECT city FROM orders WHERE amount &gt; 20 LIMIT 2</code>, with batches of 3 rows to keep it
-    small.</p>
+  <h2>Operators request batches</h2>
+  <p>A physical plan is a tree of operators. An operator can give one <b>stream</b> for each of its
+    partitions. A request to a stream causes a request to the operator below it. The answer is a
+    <b>record batch</b>: up to 8,192 rows, in columns. The example is <code>SELECT city FROM orders
+    WHERE amount &gt; 20 LIMIT 2</code>. Its batches have only 3 rows.</p>
   <div class="card">
     <div class="row"><button id="pull">Next step</button><button id="again">Start again</button></div>
     <div class="cells" id="ops"></div>
     <div id="batch"></div>
     <p id="pullText"></p>
-    <p class="mute">Source: <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/execution_plan.rs">execution_plan.rs</a>,
-      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/filter.rs">filter.rs</a>. In the real plan the limit is
-      built into FilterExec.</p>
+    <p class="mute">Source:
+      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/execution_plan.rs">execution_plan.rs</a>, <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/filter.rs">filter.rs</a>. In the real plan the limit is a part of FilterExec.</p>
   </div>
-  <p>Nothing runs until someone asks, and when the limit is reached nobody asks again. The rest of the file
-    is not read.</p>
+  <p>An operator works only after a request. When the query has enough rows, there are no more requests.
+    The engine does not read the rest of the file.</p>
 
-  <h2>Operators that must wait</h2>
+  <h2>Operators that need all their input</h2>
   <div class="card"><table>
-    <tr><th>Gives rows at once</th><th>Needs all input first</th></tr>
+    <tr><th>Gives rows immediately</th><th>Needs all input first</th></tr>
     <tr><td>scan, filter, projection, limit</td><td>sort, final step of a group by</td></tr>
     <tr><td>hash join, for the probe side</td><td>hash join, for the build side</td></tr>
-    <tr><td>window functions, if the input is sorted and the frame ends at the current row</td>
+    <tr><td>window functions, if the input has the correct order and the frame ends at the current row</td>
       <td>window functions whose frame reaches the end of the partition</td></tr>
   </table>
-    <p class="mute">Waiting operators hold data; see <a href="memory.html">Memory and buffers</a> for what
-      happens when it does not fit. A sort with a limit keeps only the best rows so far.</p></div>
+    <p class="mute">Operators that need all input hold data in memory. <a href="memory.html">Memory and
+      buffers</a> explains what happens if the data does not fit. A sort with a limit keeps only the
+      best rows that it has read.</p></div>
 
   <h2>Group by</h2>
   <p>The table for <code>sum(amount) GROUP BY city</code> has three parts. The hash table holds only
-    group numbers. Keys and sums are plain arrays with one place per group. Add rows to see it grow.</p>
+    group numbers. Keys and sums are simple arrays with one position for each group. Add rows to see the
+    change.</p>
   <div class="card">
     <div class="row"><button id="addRow">Add next row</button><button id="clearRows">Start again</button></div>
     <div id="groups"></div>
     <p id="groupText"></p>
-    <p class="mute">Source: <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/aggregates/group_values/mod.rs">group_values</a>.
-      The real code does each of the three steps for a whole batch before the next.</p>
+    <p class="mute">Source:
+      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/aggregates/group_values/mod.rs">group_values</a>. The real code does one of the three steps for the whole batch, and then the next step.</p>
   </div>
-  <p>With several partitions the work is done twice. Each partition first groups its own rows
-    (<code>Partial</code>). The small results are then exchanged by hash of the key and added up
-    (<code>FinalPartitioned</code>). If the first step does not help, because after 100,000 rows more than
-    80% of them were new groups, it stops grouping and passes rows on.</p>
+  <p>With several partitions the aggregation has two steps. Each partition first groups its own rows
+    (<code>Partial</code>). The engine then sends the small results to partitions by the hash of the
+    group key, and adds them (<code>FinalPartitioned</code>). The first step can be useless. If more
+    than 80% of the first 100,000 rows are new groups, it stops, and sends the rows on without groups.</p>
 
   <h2 id="joins">Join algorithms</h2>
   <div class="card"><table>
     <tr><th>Operator</th><th>How</th></tr>
-    <tr><td>HashJoinExec</td><td>puts one side in a hash table, then looks up each row of the
-      other</td></tr>
-    <tr><td>SortMergeJoinExec</td><td>walks two sorted inputs side by side</td></tr>
+    <tr><td>HashJoinExec</td><td>puts one side in a hash table, then searches it for each row of the
+      other side</td></tr>
+    <tr><td>SortMergeJoinExec</td><td>reads two sorted inputs in parallel</td></tr>
     <tr><td>NestedLoopJoinExec</td><td>tests every pair of rows, in batches</td></tr>
     <tr><td>CrossJoinExec</td><td>returns every pair</td></tr>
-    <tr><td>SymmetricHashJoinExec</td><td>a hash table for both sides, for inputs that never end</td></tr>
-    <tr><td>AsOfJoinExec</td><td>for each left row the nearest right row, such as the last price before a
-      sale; both inputs sorted, the right one held in memory</td></tr>
+    <tr><td>SymmetricHashJoinExec</td><td>a hash table for each side, for inputs that never end</td></tr>
+    <tr><td>AsOfJoinExec</td><td>finds the nearest right row for each left row, such as the last price
+      before a sale. Both inputs are in order. The right input is in memory</td></tr>
     <tr><td>PiecewiseMergeJoinExec</td><td>one comparison such as <code>a.x &lt; b.y</code>, with sorted
-      inputs; off by default</td></tr>
+      inputs. It is off by default</td></tr>
   </table>
-    <p class="mute"><a href="query-planning.html">Planning</a> says when each is chosen. Source:
+    <p class="mute"><a href="query-planning.html">Planning</a> explains the choice between them. Source:
       <a href="https://github.com/apache/datafusion/tree/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/joins">joins</a>.</p></div>
 
   <h2>Inside the hash join</h2>
-  <p>The <b>build side</b> is read completely and joined into one large batch. The table does not store
-    rows, only row numbers. Rows with equal hashes form a chain. Look up a city.</p>
+  <p>The join reads the complete <b>build side</b> and makes one large batch from it. The table does not
+    store rows. It stores only row numbers. Rows with equal hashes form a chain. Choose a city.</p>
   <div class="card">
     <div class="row" id="probes"></div>
     <div class="two">
@@ -86,21 +87,21 @@
       <div><b>Build rows and next</b><div id="jrows"></div></div>
     </div>
     <p id="jText"></p>
-    <p class="mute">Numbers are stored plus 1, so that 0 can mean "end". Source:
-      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/joins/join_hash_map.rs">join_hash_map.rs</a>. For one
-      integer key with a small range, a plain array is used instead of the map.</p>
+    <p class="mute">The table stores each number plus 1, so that 0 can mean "end". Source:
+      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/joins/join_hash_map.rs">join_hash_map.rs</a>. For one integer key with a small range, the join uses a simple array and no map.</p>
   </div>
   <div class="two">
-    <div class="file main"><b>CollectLeft</b><span>one table, shared by all partitions of the probe side.
-      Chosen if a side is under 4 MB, or under 131,072 rows when its size is unknown</span></div>
-    <div class="file"><b>Partitioned</b><span>both sides are split by hash of the key, with one table for
-      each partition</span></div>
+    <div class="file main"><b>CollectLeft</b><span>one table for all partitions of the probe side. The
+      planner chooses this mode if a side is under 4 MB. If it does not know the size, the limit is
+      131,072 rows</span></div>
+    <div class="file"><b>Partitioned</b><span>the hash of the join key divides both sides into
+      partitions. Each partition has its own table</span></div>
   </div>
 
   <h2 id="dynamic">Dynamic filters</h2>
-  <p>When the build side of a join is complete, its keys are known. The join sends them to the scan of the
-    other side as a new filter. The scan can then skip what it has not read yet. This join has two keys on one
-    side and a file of 1 million rows on the other.</p>
+  <p>When the build side of a join is complete, the join knows its keys. It sends them to the scan of
+    the other side as a new filter. The scan can then skip data that it has not read. This join has two
+    keys on one side, and a file of 1 million rows on the other side.</p>
 <pre>DataSourceExec: big.parquet, predicate=DynamicFilter
   [ id &gt;= 250001 AND id &lt;= 250007 AND id IN (250001, 250007) ]</pre>
   <div class="card"><table class="compact">
@@ -109,28 +110,32 @@
     <tr><td>Rows out of the scan</td><td>1,000,000</td><td>20,480</td></tr>
     <tr><td>Bytes read</td><td>5.8 MB</td><td>0.4 MB</td></tr>
   </table>
-    <p class="mute">Measured with <code>EXPLAIN ANALYZE</code>. Source:
+    <p class="mute">Source of the numbers: <code>EXPLAIN ANALYZE</code>. Source:
       <a href="https://github.com/apache/datafusion/tree/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-expr/src/expressions/dynamic_filters">dynamic_filters</a>.</p></div>
-  <p>A join can do this only if the join may drop rows of that side. In <code>big LEFT JOIN two</code> every row of
-    <code>big</code> must stay, so there is no filter and all 1,000,000 rows are read.</p>
-  <p>A sort with a limit also sends a filter. <code>ORDER BY id DESC LIMIT 2</code> on this file starts with the last
-    row group, sets the filter to <code>id &gt; 999999</code>, and skips the other nine.</p>
+  <p>A join sends a filter only if it may remove rows of the other side. In <code>big LEFT JOIN
+    two</code> every row of <code>big</code> must stay. There is no filter, and the scan reads all
+    1,000,000 rows.</p>
+  <p>A sort with a limit also sends a filter. For <code>ORDER BY id DESC LIMIT 2</code> the scan of this
+    file starts with the last row group. The sort then sends the filter <code>id &gt; 999999</code>, and
+    the scan skips the other nine row groups.</p>
 
   <h2 id="recursive">Recursive queries</h2>
 <pre>WITH RECURSIVE r AS (SELECT 1 AS n
   UNION ALL SELECT n + 1 FROM r WHERE n &lt; 5)
 SELECT sum(n) FROM r;   -- 15</pre>
-  <p><b>RecursiveQueryExec</b> runs the first part once. Then it runs the second part again and again, each time
-    on the rows of the round before, until a round gives no rows. With <code>UNION</code> a hash table drops
-    rows seen earlier. There is no limit on the number of rounds. Source:
+  <p><b>RecursiveQueryExec</b> runs the first part one time. Then it repeats the second part. Each round
+    reads the rows of the round before it. The loop ends when a round returns no rows. </p>
+  <p>With <code>UNION</code> a hash table removes rows that an earlier round returned. There is no limit on
+    the number of rounds. Source:
     <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/recursive_query.rs">recursive_query.rs</a>.</p>
 
-  <h2>Reading a profile</h2>
+  <h2>How to read a profile</h2>
   <p><code>EXPLAIN ANALYZE</code> runs the query and prints what each operator did.</p>
 <pre>FilterExec: amount &gt; 20
   output_rows=5  elapsed_compute=168.70&micro;s  selectivity=62.5% (5/8)</pre>
-  <p>Times are added up over all partitions, so they can be larger than the time you waited. Start with the
-    operator with the largest <code>elapsed_compute</code>, then look at <code>spill_count</code>.</p>
+  <p>A time is the sum over all partitions, so it can be larger than the time that you waited. Start
+    with the operator that has the largest <code>elapsed_compute</code>. Then check
+    <code>spill_count</code>.</p>
 </main>
 <script src="../assets/databases.js"></script>
 <script src="../assets/site.js"></script>

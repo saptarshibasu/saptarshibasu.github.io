@@ -2,13 +2,13 @@
 const csrStates = [
   {name: '1. Bulk load', ends: [3, 5, 7, 9], lengths: [3, 1, 2, 1], nbrs: [1, 2, 3, 2, null, 0, 3, 0, null],
     file: [true, true, true, false],
-    note: 'Loaded into an empty group, outside a manual transaction, each region is filled to about 80%: region 0 has 4 edges in 5 slots, region 1 has 3 edges in 4.'},
+    note: 'This is a load into an empty group, outside a manual transaction. Such a load fills each region to about 80%. Region 0 has 4 relationships in 5 slots. Region 1 has 3 relationships in 4 slots.'},
   {name: '2. Add Carol → Bob', ends: [3, 5, 8, 9], lengths: [3, 1, 3, 1], nbrs: [1, 2, 3, 2, null, 0, 3, 1, 0],
     file: [true, false, true, false],
-    note: "It fits in region 1. Carol's list grows into position 7, and Dan's list shifts right into the free slot. Region 0 is untouched."},
+    note: "The new relationship fits in region 1. The list of Carol grows into position 7, and the list of Dan moves right into the free slot. Region 0 does not change."},
   {name: '3. Add Dan → Carol', ends: [3, 5, 8, 12], lengths: [3, 1, 3, 2], nbrs: [1, 2, 3, 2, null, 0, 3, 1, 0, 2, null, null],
     file: [true, true, true, false],
-    note: 'Region 1 is full, and the whole group would be over 80%. So the group is laid out again with fresh free slots, and the array grows from 9 to 12.'}
+    note: 'Region 1 is full, and the whole group would be more than 80% full. The engine writes the group again with new free slots, and the array grows from 9 to 12.'}
 ];
 let csrState = 0, csrNode = 0;
 const owner = (ends, lengths, pos) => lengths.findIndex((len, i) => {

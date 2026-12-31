@@ -9,18 +9,19 @@
 <link rel="stylesheet" href="../assets/style.css">
 </head>
 <body>
-<noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All databases</a></p></noscript>
+<noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All
+  databases</a></p></noscript>
 <nav aria-label="Topics"><div id="tabs"></div></nav>
 <header>
   <h1>Transactions and concurrency</h1>
 </header>
 <main>
   <h2>Who sees which row?</h2>
-  <p>Multi-version concurrency control (MVCC) lets readers and writers work at once. A row can carry
-    an insert and a delete version: the writer&rsquo;s transaction ID, replaced by the commit
-    timestamp at commit. A reader sees a change if it made it, or it was committed before the reader
-    started. A row is visible when its insert is seen and its delete is not. Move the start
-    time.</p>
+  <p>Multi-version concurrency control (MVCC) lets readers and writers work at the same time. A row can
+    have an insert version and a delete version. Each version is the ID of the transaction that writes
+    it. At commit, the commit timestamp replaces the ID. A reader sees its own changes, and the changes
+    that were committed before it started. A row is visible if the reader sees its insert and does not
+    see its delete.</p>
   <div class="card">
     <label>Reader started at time <b id="tsVal"></b>
       <input type="range" id="ts" min="0" max="10" value="5"></label>
@@ -29,34 +30,32 @@
       conflict.</p>
   </div>
 
-  <h2 id="row-versions">Where versions are kept</h2>
-  <p>A version number also shows whether the change is committed: the ID of a running transaction is
-    always far larger than any commit timestamp.</p>
+  <h2 id="row-versions">Where the versions are</h2>
+  <p>A version number also shows if the change is committed. The ID of an open transaction is always
+    much larger than any commit timestamp.</p>
   <div class="card">
     <table><tr><th>Where</th><th>What is there</th></tr>
       <tr><td><b>Row versions</b>, in
         memory</td><td><a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/include/storage/table/version_info.h">VersionInfo</a>:
         the insert and delete version numbers of rows, in blocks of 2,048</td></tr>
       <tr><td><b>Updated values</b>, in
-        memory</td><td><a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/include/storage/table/update_info.h">UpdateInfo</a>:
-        new values kept until a checkpoint writes them into the columns</td></tr>
-      <tr><td><b>Undo buffer</b>, one per
-        transaction</td><td><a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/include/storage/undo_buffer.h">UndoBuffer</a>:
-        what it inserted, deleted or updated, used to commit or roll back</td></tr>
-      <tr><td><b>WAL file</b></td><td>the changes of committed transactions, replayed during
-        recovery. Data loaded by COPY is not logged; COPY forces a checkpoint instead.</td></tr>
+        memory</td><td><a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/include/storage/table/update_info.h">UpdateInfo</a>: new values, until a checkpoint writes them into the columns</td></tr>
+      <tr><td><b>Undo buffer</b>, one for each
+        transaction</td><td><a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/include/storage/undo_buffer.h">UndoBuffer</a>: what the transaction inserted, deleted or updated. Commit and rollback use it</td></tr>
+      <tr><td><b>WAL file</b></td><td>the changes of committed transactions, for recovery. The log does
+        not contain data from COPY. COPY causes a checkpoint instead.</td></tr>
       <tr><td><b>Data file</b></td><td>after a checkpoint,
         <a href="storage-metadata.html#row-versions">insert and delete status in the
         metadata</a></td></tr>
     </table>
   </div>
   <h2 id="commit">Commit: from private changes to durable data</h2>
-  <p>Click through a write transaction.</p>
+  <p>Choose a stage of a write transaction.</p>
   <div class="card">
     <div class="row" id="txSteps"></div>
     <p id="txText"></p>
   </div>
-  <p>What happens if it crashes on the way: <a href="recovery.html">Logging and recovery</a>.</p>
+  <p>What happens after a crash at each stage: <a href="recovery.html">Logging and recovery</a>.</p>
 </main>
 <script src="../assets/databases.js"></script>
 <script src="../assets/site.js"></script>
@@ -67,7 +66,7 @@ function visibility() {
   const start = +$('ts').value;
   $('tsVal').textContent = start;
   $('rows').innerHTML = versions.map(([n, ins, del]) => {
-    const why = ins > start ? 'no: inserted later' : del !== null && del <= start ? 'no: already deleted' : 'yes';
+    const why = ins > start ? 'no: the insert is later' : del !== null && del <= start ? 'no: already deleted' : 'yes';
     return `<tr><td>${n}</td><td>committed at ${ins}</td><td>${del === null ? '-' : 'committed at ' + del}</td><td>${why}</td></tr>`;
   }).join('');
 }
@@ -76,10 +75,10 @@ visibility();
 
 /* commit */
 const tx = [
-  ['1. Write', 'New rows go to LocalStorage, undo information to the UndoBuffer, log records to a LocalWAL. Other transactions see none of it. Several write transactions can run at once by default (<code>enable_multi_writes</code>).'],
-  ['2. Log', 'On commit, the LocalWAL is written to the shared WAL.'],
-  ['3. Publish', 'LocalStorage and UndoBuffer are committed, in WAL order. The changes become visible to later transactions.'],
-  ['4. Checkpoint', 'Later, the Checkpointer applies changes to the data files. COPY FROM into a native database checkpoints at commit unless auto-checkpoint is off, and so do some CREATE INDEX statements. Such a commit first waits for other write transactions to finish; if that takes too long, it is rolled back.']
+  ['1. Write', 'New rows go to LocalStorage, undo records to the UndoBuffer, and log records to a LocalWAL. Other transactions cannot see them. By default several write transactions can run at the same time (<code>enable_multi_writes</code>).'],
+  ['2. Log', 'At commit, the transaction writes the LocalWAL to the shared WAL.'],
+  ['3. Publish', 'The transaction commits LocalStorage and UndoBuffer, in WAL order. Later transactions can see the changes.'],
+  ['4. Checkpoint', 'Later, the Checkpointer applies the changes to the data files. COPY FROM into a native database runs a checkpoint at commit if auto_checkpoint is on. Some CREATE INDEX statements do the same. Such a commit first waits until other write transactions end. If this takes too long, the commit fails and the transaction rolls back.']
 ];
 choices($('txSteps'), tx.map(t => t[0]), i => { $('txText').innerHTML = tx[i][1]; });
 </script>

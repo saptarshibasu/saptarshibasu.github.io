@@ -9,20 +9,21 @@
 <link rel="stylesheet" href="../assets/style.css">
 </head>
 <body>
-<noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All databases</a></p></noscript>
+<noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All
+  databases</a></p></noscript>
 <nav aria-label="Topics"><div id="tabs"></div></nav>
 <header>
   <h1>Overview</h1>
   <p>An embedded property graph database queried with Cypher.</p>
 </header>
 <main>
-  <h2>At a glance</h2>
+  <h2>Key facts</h2>
   <div class="card"><table class="facts">
     <tr><th>Data model</th><td>Property graph</td></tr>
     <tr><th>Query language</th><td>Cypher</td></tr>
-    <tr><th>Runs as</th><td>Library embedded in your program</td></tr>
+    <tr><th>Runs as</th><td>Library in your program</td></tr>
     <tr><th>Written in</th><td>C++</td></tr>
-    <tr><th>Storage</th><td>Columnar node groups; relationships in CSR; 4 KB pages</td></tr>
+    <tr><th>Storage</th><td>Columnar node groups. Relationships in CSR. 4 KB pages</td></tr>
     <tr><th>Transactions</th><td>MVCC</td></tr>
     <tr><th>Durability</th><td>Write-ahead log and shadow files</td></tr>
     <tr><th>Execution</th><td>Vectorized, morsel-driven, factorized</td></tr>
@@ -32,16 +33,15 @@
   <h2>How the parts fit together</h2>
   <div id="map"></div>
   <h2>What is a property graph?</h2>
-  <p>Data is stored as <b>nodes</b> (things) and <b>relationships</b> (connections), both with
-    properties. Click a person to follow their edges.</p>
+  <p>The database stores data as <b>nodes</b> (things) and <b>relationships</b> (connections). Both can
+    have properties. Choose a person to see their relationships.</p>
   <div class="two">
     <div class="card"><svg id="graph" viewBox="0 0 340 220" width="100%" role="group" aria-label="Example graph of four people"></svg></div>
     <div class="card">
       <h3>The same question in Cypher</h3>
       <pre id="graphQuery"></pre>
       <p>Result: <b id="graphResult"></b></p>
-      <p class="mute">The rest of this tour shows how the engine stores this graph and answers this
-        query.</p>
+      <p class="mute">The other pages show how the engine stores this graph and answers this query.</p>
     </div>
   </div>
 </main>

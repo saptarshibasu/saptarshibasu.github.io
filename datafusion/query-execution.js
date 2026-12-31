@@ -2,10 +2,10 @@
 const frames = [
   [0, null, 'The program asks GlobalLimitExec for a batch.'],
   [1, null, 'GlobalLimitExec has no rows, so it asks FilterExec.'],
-  [2, null, 'FilterExec has none either and asks DataSourceExec.'],
+  [2, null, 'FilterExec has no rows, so it asks DataSourceExec.'],
   [2, [0, 1, 2], 'DataSourceExec reads one batch of 3 rows and returns it.'],
-  [1, [0, 2], 'FilterExec tests the whole amount column at once and keeps 2 rows.'],
-  [0, [0, 2], 'GlobalLimitExec has its 2 rows. It returns them and will not ask again. Rows 4 to 8 are never read.']
+  [1, [0, 2], 'FilterExec tests the whole amount column in one call and keeps 2 rows.'],
+  [0, [0, 2], 'GlobalLimitExec has its 2 rows. It returns them and makes no more requests. The scan never reads rows 4 to 8.']
 ];
 const names = ['GlobalLimitExec', 'FilterExec', 'DataSourceExec'];
 let frame = 0;
@@ -35,7 +35,7 @@ function showGroups() {
   });
   $('groups').innerHTML = '';
   if (taken) grid($('groups'), ['group number', 'key', 'sum'], keys.map((k, i) => [i, k, sums[i]]), {hi: i => i === last});
-  $('groupText').textContent = taken ? `Row ${taken}: ${orders[taken - 1][1]}, ${orders[taken - 1][2]}. The hash of ${orders[taken - 1][1]} leads to group ${last}, and the amount is added at place ${last}.` : 'No rows yet.';
+  $('groupText').textContent = taken ? `Row ${taken}: ${orders[taken - 1][1]}, ${orders[taken - 1][2]}. The hash of ${orders[taken - 1][1]} leads to group ${last}. The engine adds the amount at position ${last}.` : 'No rows yet.';
   $('addRow').disabled = taken === orders.length;
 }
 $('addRow').onclick = () => { taken++; showGroups(); };
@@ -51,6 +51,6 @@ choices($('probes'), ['Berlin', 'Rome', 'Oslo'], (i, city = ['Berlin', 'Rome', '
   grid($('jmap'), ['hash of', 'first row + 1'], keys.map(k => [k, heads[k]]), {hi: r => keys[r] === city});
   grid($('jrows'), ['row', 'city', 'next + 1'], build.map((c, r) => [r, c, nexts[r]]), {hi: r => found.includes(r)});
   $('jText').textContent = found.length
-    ? `Start at row ${found[0]} and follow next until it is 0: ${found.length === 1 ? 'one match' : `rows ${found.join(' and ')} match`}. The keys themselves are compared too, because different keys can have the same hash.`
+    ? `Start at row ${found[0]} and follow next until it is 0: ${found.length === 1 ? 'one match' : `rows ${found.join(' and ')} match`}. The join also compares the keys, because different keys can have the same hash.`
     : 'The hash is not in the map, so there is no match.';
 });

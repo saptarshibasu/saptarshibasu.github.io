@@ -9,7 +9,8 @@
 <link rel="stylesheet" href="../assets/style.css">
 </head>
 <body>
-<noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All databases</a></p></noscript>
+<noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All
+  databases</a></p></noscript>
 <nav aria-label="Topics"><div id="tabs"></div></nav>
 <header>
   <h1>Memory and buffers</h1>
@@ -17,23 +18,24 @@
 <main>
   <h2>What is in memory</h2>
   <p>There is no buffer manager, because there are no database pages. Data moves through a query as
-    Arrow batches that are freed when the last user is done. Three kinds of memory matter.</p>
+    Arrow batches. The engine frees a batch when no operator needs it. There are three types of memory.</p>
   <div class="card"><table>
-    <tr><th>Kind</th><th>Examples</th><th>Counted against the limit</th></tr>
-    <tr><td>Batches on the move</td><td>output of a scan or a filter</td><td>no; assumed small</td></tr>
-    <tr><td>State that grows with the input</td><td>hash tables, rows waiting to be sorted</td>
-      <td>yes, if the operator reserves it. Window functions do not</td></tr>
-    <tr><td>File caches</td><td>Parquet footers, file statistics, file lists</td><td>no; each has its own
-      limit</td></tr>
+    <tr><th>Kind</th><th>Examples</th><th>Does the limit count it?</th></tr>
+    <tr><td>Batches between operators</td><td>output of a scan or a filter</td><td>no. The engine
+      expects them to be small</td></tr>
+    <tr><td>State that grows with the input</td><td>hash tables, rows before a sort</td>
+      <td>yes, if the operator reserves it. Window functions do not reserve memory</td></tr>
+    <tr><td>File caches</td><td>Parquet footers, file statistics, file lists</td><td>no. Each cache has
+      its own limit</td></tr>
   </table>
-    <p class="mute">Because part of the memory is not counted, the source advises leaving some room, for
-      example 10%, between the limit and what the machine has.</p></div>
+    <p class="mute">The limit does not count all memory. For this reason, a comment in the source
+      recommends a limit below the memory of the machine, for example 10% below.</p></div>
 
   <h2>Reserve first, then allocate</h2>
-  <p>A <b>MemoryPool</b> gives out permission, not memory. An operator asks for a number of bytes before
-    it grows. If the pool says no, the operator writes its data to disk (a <b>spill</b>) and asks again,
-    or the query fails. There is no limit by default. Give each operator memory and see what
-    happens.</p>
+  <p>A <b>MemoryPool</b> gives permission to use memory. It does not allocate memory. An operator asks
+    for a number of bytes before it grows. If the pool refuses, the operator writes its data to disk (a
+    <b>spill</b>) and asks again, or the query fails. There is no limit by default. Give memory to each
+    operator to see the result.</p>
   <div class="card">
     <div class="row" id="pools"></div>
     <div class="row" id="asks"></div>
@@ -46,44 +48,47 @@
   <div class="card"><table>
     <tr><th>Pool</th><th>Rule</th><th>Used when</th></tr>
     <tr><td>Unbounded</td><td>always yes</td><td>by default</td></tr>
-    <tr><td>Greedy</td><td>first come, first served</td>
+    <tr><td>Greedy</td><td>the first operator that asks gets the memory</td>
       <td><code>SET datafusion.runtime.memory_limit = '2G'</code>, or <code>datafusion-cli -m
       2g</code></td></tr>
-    <tr><td>Fair</td><td>each operator that can spill gets at most an equal share of what the others
-      leave</td><td>chosen in code, or with <code>--mem-pool-type fair</code></td></tr>
+    <tr><td>Fair</td><td>each operator that can spill gets at most an equal share of the memory that the
+      other operators do not use</td><td>chosen in code, or with <code>--mem-pool-type fair</code></td></tr>
   </table></div>
 
   <h2>Who can spill</h2>
   <div class="card"><table>
-    <tr><th>Operator</th><th>When memory runs out</th></tr>
-    <tr><td>Sort</td><td>sorts what it holds, writes it as one file, continues; merges all files at the
-      end</td></tr>
+    <tr><th>Operator</th><th>If there is not enough memory</th></tr>
+    <tr><td>Sort</td><td>sorts its rows, writes them as one file and continues. It merges all files at
+      the end</td></tr>
     <tr><td>Aggregation, final or single step</td><td>sorts its groups by key and writes their partial
-      results; merges at the end</td></tr>
-    <tr><td>Aggregation, partial step</td><td>does not spill: it sends its groups on early</td></tr>
-    <tr><td>Repartition</td><td>writes waiting batches to disk</td></tr>
+      results. It merges them at the end</td></tr>
+    <tr><td>Aggregation, partial step</td><td>does not spill. It sends its groups to the next operator
+      early</td></tr>
+    <tr><td>Repartition</td><td>writes the batches in its queues to disk</td></tr>
     <tr><td>Sort merge join</td><td>writes rows that share one key</td></tr>
-    <tr><td>Nested loop join</td><td>reads one side in parts and goes over the other side again</td></tr>
-    <tr><td><code>WITH</code> result shared by <code>AS MATERIALIZED</code></td><td>writes the rest of it to
+    <tr><td>Nested loop join</td><td>reads one side in parts, and reads the other side again for each
+      part</td></tr>
+    <tr><td><code>WITH</code> result with <code>AS MATERIALIZED</code></td><td>writes the rest of it to
       disk</td></tr>
-    <tr><td>Hash join</td><td><b>fails</b>. The build side must fit</td></tr>
-    <tr><td>Cross join, as-of join, recursive query</td><td><b>fails</b> if the rows it holds do not
-      fit</td></tr>
+    <tr><td>Hash join</td><td><b>fails</b>. The build side must fit in memory</td></tr>
+    <tr><td>Cross join, as-of join, recursive query</td><td><b>fails</b> if its rows do not fit in
+      memory</td></tr>
   </table></div>
-  <p>A join of 2 million rows with a limit of 5 MB fails like this:</p>
+  <p>A join of 2 million rows with a limit of 5 MB fails with this message:</p>
 <pre>Resources exhausted: Additional allocation failed for HashJoinInput ...
   HashJoinInput#3(can spill: false) consumed 4.9 MB, peak 4.9 MB</pre>
-  <p>With <code>SET datafusion.optimizer.prefer_hash_join = false</code> the planner uses a sort merge
-    join instead, and its sorts can spill.</p>
-  <p class="mute">Source: <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/sorts/sort.rs">sort.rs</a>,
+  <p>With <code>SET datafusion.optimizer.prefer_hash_join = false</code>, the planner uses a sort merge
+    join. The sorts of this join can spill.</p>
+  <p class="mute">Source:
+    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/sorts/sort.rs">sort.rs</a>,
     <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/aggregates/hash_stream.rs">hash_stream.rs</a>,
     <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/joins/hash_join/exec.rs">hash_join/exec.rs</a>,
     <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/joins/nested_loop_join.rs">nested_loop_join.rs</a>.</p>
 
-  <h2>Files written by a spill</h2>
+  <h2>Spill files</h2>
   <div class="two">
-    <div class="file main"><b>&lt;temp dir&gt;/</b><span>made at the first spill, removed when no longer
-      used</span>
+    <div class="file main"><b>&lt;temp dir&gt;/</b><span>the first spill creates it. The engine removes
+      it after use</span>
       <div class="tree"><span class="box">run 1, sorted</span></div>
       <div class="tree"><span class="box">run 2, sorted</span></div>
       <div class="tree"><span class="box">run 3, sorted</span></div></div>
@@ -91,29 +96,33 @@
       <div class="parts"><span class="box">schema</span><span class="box">batch</span><span
         class="box">batch</span><span class="box">&hellip;</span><span class="box">end</span></div></div>
   </div>
-  <p>A batch in a file has the same layout as in memory, so reading it back needs little work.
-    Compression is off by default (<code>spill_compression</code>: <code>lz4_frame</code> or
-    <code>zstd</code>). All files together may take 100 GB; then the query fails. If too many files must
-    be merged for the memory at hand, some are merged first into larger ones.</p>
-  <p class="mute">Source: <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/execution/src/disk_manager.rs">disk_manager.rs</a>,
+  <p>A batch in a file has the same layout as in memory, so a read needs little work. The files have no
+    compression by default. To compress them, set <code>spill_compression</code> to
+    <code>lz4_frame</code> or <code>zstd</code>. All files together can use 100 GB. Above this limit the
+    query fails. If the memory is too small to merge all files together, the engine first merges some of
+    them into larger files.</p>
+  <p class="mute">Source:
+    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/execution/src/disk_manager.rs">disk_manager.rs</a>,
     <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/spill/in_progress_spill_file.rs">in_progress_spill_file.rs</a>,
     <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/sorts/multi_level_merge.rs">multi_level_merge.rs</a>.</p>
 
   <h2>Caches</h2>
-  <p>Table data is never cached. What the engine learned about files is, so that a second query need not
-    read it again.</p>
+  <p>DataFusion does not cache table data. It caches what it knows about files, so the next query does
+    not read the same information again.</p>
   <div class="card"><table class="compact">
-    <tr><th>Cache</th><th>Limit</th><th>Stale if</th></tr>
-    <tr><td>File metadata, such as Parquet footers</td><td>50 MB</td><td>size or time changed</td></tr>
-    <tr><td>File statistics</td><td>20 MB</td><td>size or time changed</td></tr>
-    <tr><td>Lists of files in folders</td><td>1 MB</td><td>it does not notice</td></tr>
+    <tr><th>Cache</th><th>Limit</th><th>When an entry becomes old</th></tr>
+    <tr><td>File metadata, such as Parquet footers</td><td>50 MB</td><td>the size or time of the file
+      changes</td></tr>
+    <tr><td>File statistics</td><td>20 MB</td><td>the size or time of the file changes</td></tr>
+    <tr><td>Lists of files in folders</td><td>1 MB</td><td>the engine does not notice a change</td></tr>
   </table>
-    <p class="mute">A full cache drops the entry used least recently. A file that
-      another program adds to a folder can therefore stay unseen. <code>INSERT</code> into the table or
-      <code>DROP TABLE</code> removes the stored list, and <code>list_files_cache_ttl</code> sets a time
-      after which it expires (none by default). In
-      <code>datafusion-cli</code>, <code>SELECT * FROM metadata_cache()</code> shows the first one.
-      Source: <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/execution/src/cache/cache_manager.rs">cache_manager.rs</a>.</p></div>
+    <p class="mute">A full cache removes the entry with the oldest last use. If another program adds a
+      file to a folder, a query can miss that file. <code>INSERT</code> into the table and <code>DROP
+      TABLE</code> remove the stored list. The setting <code>list_files_cache_ttl</code> gives the list
+      a maximum age. By default there is no maximum.</p>
+    <p class="mute">In <code>datafusion-cli</code>, <code>SELECT * FROM
+      metadata_cache()</code> shows the first cache. Source:
+      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/execution/src/cache/cache_manager.rs">cache_manager.rs</a>.</p></div>
 </main>
 <script src="../assets/databases.js"></script>
 <script src="../assets/site.js"></script>

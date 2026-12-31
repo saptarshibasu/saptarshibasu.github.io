@@ -29,6 +29,6 @@ choices($('whoPick'), people.map((p, i) => `${i}: ${p[0]}`), n => {
     });
     el('p', {textContent: `${people[n][0]}'s list: ${nbrs.slice(start, stop).map(i => people[i][0]).join(', ') || 'none'}`}, box);
     const at = nbrs.flatMap((v, i) => v === n ? [i] : []);
-    el('p', {className: 'mute', textContent: `Number ${n} also appears in other lists at position ${at.join(', ') || 'none'}.`}, box);
+    el('p', {className: 'mute', textContent: `Number ${n} is also in other lists, at position ${at.join(', ') || 'none'}.`}, box);
   });
 });

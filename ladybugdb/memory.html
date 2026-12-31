@@ -9,51 +9,50 @@
 <link rel="stylesheet" href="../assets/style.css">
 </head>
 <body>
-<noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All databases</a></p></noscript>
+<noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All
+  databases</a></p></noscript>
 <nav aria-label="Topics"><div id="tabs"></div></nav>
 <header>
   <h1>Memory and buffers</h1>
 </header>
 <main>
-  <h2>One limit for almost everything</h2>
-  <p>The <b>buffer pool</b> is the memory the database may use for cached pages and for most of
-    the work of queries. Small objects, and a few larger ones, are outside it. By default it is
-    80% of the memory of the machine; you can set it when you open the database. Two very
-    different things share it.</p>
+  <h2>One limit for almost all memory</h2>
+  <p>The <b>buffer pool</b> is the memory that the database can use for cached pages and for most of the
+    work of queries. Small objects, and a few larger ones, are outside it. The default size is 80% of
+    the memory of the machine. You can set the size when you open the database. Two different types of
+    memory share the pool.</p>
   <div class="card">
     <div class="two">
-      <div class="box"><b>Cached pages</b><p>4 KB copies of pages of the data file. They can be
-        dropped at any time, because the file has them.</p></div>
-      <div class="box"><b>Query memory</b><p>Vectors, hash tables, sorted rows, results, and
-        changes that are not yet in the file. Nothing else has a copy, so it stays until its owner
-        is done.</p></div>
+      <div class="box"><b>Cached pages</b><p>4 KB copies of pages of the data file. The pool can remove
+        them at any time, because the file has them.</p></div>
+      <div class="box"><b>Query memory</b><p>Vectors, hash tables, sorted rows, results, and changes
+        that are not yet in the file. There is no other copy, so this memory stays until its owner frees
+        it.</p></div>
     </div>
-    <p class="mute">Source: <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/main/database.cpp">database.cpp</a>,
+    <p class="mute">Source:
+      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/main/database.cpp">database.cpp</a>,
       <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/buffer_manager/memory_manager.cpp">memory_manager.cpp</a>.</p>
   </div>
 
   <h2>Buffer manager</h2>
-  <p>The <b>buffer manager</b> keeps recently used pages in memory. A page is <b>EVICTED</b> (only
-    on disk), <b>LOCKED</b> (held by a thread), <b>UNLOCKED</b> (in memory, free) or <b>MARKED</b>
-    (evicted on the next pass unless used again). To <b>pin</b> a page is to lock it in memory.
-    Move one page between states.</p>
+  <p>The <b>buffer manager</b> keeps recently used pages in memory. To <b>pin</b> a page is to lock it
+    in memory. A page has one of four states: <b>EVICTED</b> (only on disk), <b>LOCKED</b> (a thread
+    holds it), <b>UNLOCKED</b> (in memory, free) or <b>MARKED</b> (evicted next, unless a thread uses it). Choose an action to change the state of one page.</p>
   <div class="card">
     <div class="lane"><b>State</b><div class="row" id="pageStates"></div></div>
     <div class="lane"><b>Action</b><div class="row" id="pageActions"></div></div>
     <p id="pageText"></p>
-    <p class="mute">Source: <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/buffer_manager/buffer_manager.cpp">buffer_manager.cpp</a>. A comment in
-      <code>buffer_manager.h</code> says unpin leaves a page MARKED; the code leaves it
-      UNLOCKED.</p>
+    <p class="mute">Source:
+      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/buffer_manager/buffer_manager.cpp">buffer_manager.cpp</a>. A comment in <code>buffer_manager.h</code> says that unpin makes a page MARKED. The code makes it UNLOCKED.</p>
   </div>
-  <p>Most reads are optimistic, so many threads can read one page without waiting for each other.
-    If the page changed during the read, the thread reads it again.</p>
-  <p>Finding a page needs no lookup table. The database reserves a very large range of addresses,
-    8 TB on most machines, and gives each page a fixed place in it. Only pages that are in use
-    take up real memory.</p>
+  <p>Most reads are optimistic: a thread reads a page without a lock, so many threads can read it at the
+    same time. If the page changed during the read, the thread reads it again.</p>
+  <p>The buffer manager needs no table to find a page. The database reserves a large range of addresses,
+    8 TB on most machines. Each page has a fixed position in this range. Only pages in use need real memory.</p>
 
-  <h2>When memory runs out</h2>
-  <p>A thread that needs memory frees it itself. It goes through these steps until there is
-    enough. Choose a step.</p>
+  <h2>If there is not enough memory</h2>
+  <p>A thread that needs memory frees it itself. It does these steps in order until there is enough
+    memory. Choose a step.</p>
   <div class="card">
     <div class="list" id="need"></div>
     <p id="needText"></p>
@@ -61,39 +60,39 @@
       <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/buffer_manager/buffer_manager.cpp">buffer_manager.cpp</a>.</p>
   </div>
 
-  <h2>Query memory and spilling</h2>
-  <p>To <b>spill</b> is to write query memory to a temporary file and read it back later. Only
-    <code>COPY FROM</code> does this, in the two cases below. Both need <code>spill_to_disk</code>
-    to be on, which is the default.</p>
+  <h2>Query memory and spills</h2>
+  <p>To <b>spill</b> is to write query memory to a temporary file and to read it again later. Only
+    <code>COPY FROM</code> does this, in the two cases below. Both need the setting
+    <code>spill_to_disk</code>, which is on by default.</p>
   <div class="card">
-    <table><tr><th>Needs a lot of memory</th><th>What happens</th></tr>
-      <tr><td>Loading relationships</td><td>all of them must be sorted by node first. When
-        the pool is too small, full blocks of rows go to <code>&lt;database&gt;.tmp</code>. The file
-        is emptied after the query</td></tr>
-      <tr><td>Loading nodes into a table without a hash index</td><td>the primary keys are
-        collected and sorted to find duplicates. This list is outside the pool. It goes to a
-        temporary file each time it reaches 8 GB
-        (<code>pk_validator_spill_threshold</code>)</td></tr>
-      <tr><td>Hash join, grouping, sorting, large results</td><td>when the pool is too small, the query fails with &ldquo;The
-        buffer pool is full and no memory could be freed&rdquo;</td></tr>
+    <table><tr><th>Work that needs much memory</th><th>Result</th></tr>
+      <tr><td>Load of relationships</td><td>the engine must first sort all of them by node. If the pool
+        is too small, it writes full blocks of rows to <code>&lt;database&gt;.tmp</code>. It empties
+        this file after the query</td></tr>
+      <tr><td>Load of nodes into a table without a hash index</td><td>the engine collects and sorts the
+        primary keys to find duplicates. This list is outside the pool. The engine writes it to a
+        temporary file each time it reaches 8 GB (<code>pk_validator_spill_threshold</code>)</td></tr>
+      <tr><td>Hash join, group by, sort, large results</td><td>if the pool is too small, the query fails
+        with “The buffer pool is full and no memory could be freed”</td></tr>
     </table>
-    <p class="mute">Source: <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/buffer_manager/spiller.cpp">spiller.cpp</a>,
+    <p class="mute">Source:
+      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/buffer_manager/spiller.cpp">spiller.cpp</a>,
       <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/table/in_mem_chunked_node_group_collection.cpp">in_mem_chunked_node_group_collection.cpp</a>,
       <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/processor/operator/persistent/node_batch_insert.cpp">node_batch_insert.cpp</a>.</p>
   </div>
-  <p>There is no limit per query: one large query can use up the pool for all. An in-memory
-    database cannot spill, and its pages cannot be evicted, so all its data must fit.</p>
+  <p>There is no limit for each query, so one large query can use the whole pool. A database in memory
+    cannot spill, and it cannot evict its pages. All its data must fit in memory.</p>
 
-  <h2>Writing changed pages</h2>
-  <p>Changes made by transactions are kept as rows and versions in query memory, not as changed
-    pages. They become pages at a checkpoint:</p>
+  <h2>How changed pages reach the file</h2>
+  <p>Query memory holds the changes of transactions as rows and versions, not as changed pages. A
+    checkpoint makes pages from them:</p>
   <div class="card">
     <div class="stages"><span class="box">changed rows in memory</span><span
       class="mute">&rarr;</span><span class="box">checkpoint</span><span
       class="mute">&rarr;</span><span class="box">new pages, or copies in the shadow
       file</span><span class="mute">&rarr;</span><span class="box">data file</span></div>
-    <p>So an existing page of the data file is never overwritten before the log says that the
-      checkpoint is complete. See <a href="recovery.html">Logging and recovery</a>.</p>
+    <p>For this reason, the engine does not overwrite a page of the data file before the log says that
+      the checkpoint is complete. See <a href="recovery.html">Logging and recovery</a>.</p>
   </div>
 </main>
 <script src="../assets/databases.js"></script>

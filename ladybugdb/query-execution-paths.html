@@ -9,17 +9,18 @@
 <link rel="stylesheet" href="../assets/style.css">
 </head>
 <body>
-<noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All databases</a></p></noscript>
+<noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All
+  databases</a></p></noscript>
 <nav aria-label="Topics"><div id="tabs"></div></nav>
 <header>
   <h1>Variable-length paths</h1>
 </header>
 <main>
-  <h2>Variable-length paths: frontier by frontier</h2>
+  <h2>Search with a frontier</h2>
   <pre id="recQuery"></pre>
-  <p>The engine expands level by level: nodes reached in one iteration are the next frontier. In
-    this shortest-path search each node is visited once, and <code>B:1</code> means B was reached in
-    1 hop.</p>
+  <p>The search goes from level to level. The nodes that it reaches in one iteration are the next
+    <b>frontier</b>. This shortest-path search visits each node one time. <code>B:1</code> means that
+    the search reached B in 1 hop.</p>
   <div class="card">
     <svg id="bfs" viewBox="0 0 420 200" width="100%" style="max-width:560px" role="img" aria-label="Breadth-first search over a small graph"></svg>
     <div class="row"><button id="bfsStep">Next
@@ -27,14 +28,13 @@
     <p id="bfsText"></p>
   </div>
   <div class="card">
-    <h3>Which paths count?</h3>
+    <h3>Which paths count</h3>
     <div class="row" id="semantics"></div>
     <p id="semText"></p>
   </div>
-  <p>Frontiers start sparse (a hash map) and can switch to dense (an array) as they grow. An
-    unbounded pattern stops at 30 hops by default (the <code>var_length_extend_max_depth</code>
-    setting). Source:
-    <a href="https://github.com/LadybugDB/ladybug/tree/6dacef83c43dff8629d173f2462b7735c863b729/src/function/gds">src/function/gds/</a>.</p>
+  <p>A frontier starts as a hash map (sparse). It can change to an array (dense) when it grows. A
+    pattern without a limit stops at 30 hops by default (the <code>var_length_extend_max_depth</code>
+    setting). Source: <a href="https://github.com/LadybugDB/ladybug/tree/6dacef83c43dff8629d173f2462b7735c863b729/src/function/gds">src/function/gds/</a>.</p>
 </main>
 <script src="../assets/databases.js"></script>
 <script src="../assets/site.js"></script>
@@ -70,16 +70,16 @@ $('bfsStep').onclick = () => {
   links.forEach(([a, b]) => { if (front.includes(a) && !(b in seen)) seen[b] = depth; });
   const next = Object.keys(seen).filter(n => seen[n] === depth);
   $('bfsStep').disabled = !next.length;
-  $('bfsText').textContent = next.length ? `Iteration ${depth}: new frontier {${next.join(', ')}}.` : `Iteration ${depth}: nothing new, so the search stops.`;
+  $('bfsText').textContent = next.length ? `Iteration ${depth}: new frontier {${next.join(', ')}}.` : `Iteration ${depth}: there are no new nodes, so the search stops.`;
   drawBfs();
 };
 $('bfsReset').onclick = resetBfs;
 $('recQuery').textContent = "MATCH (a {name:'A'})-[r* SHORTEST 1..30]->(b) RETURN b.name, length(r);";
 resetBfs();
 const semantics = [
-  ['WALK', 'The default. Nodes and relationships may repeat. A -> B -> D -> A -> B counts.'],
-  ['TRAIL', 'No relationship repeats. A -> B -> D -> A -> C counts; using A -> B twice does not.'],
-  ['ACYCLIC', 'No node repeats. A -> B -> D -> F counts; returning to A does not.']
+  ['WALK', 'The default. Nodes and relationships can repeat. A -> B -> D -> A -> B counts.'],
+  ['TRAIL', 'No relationship repeats. A -> B -> D -> A -> C counts. A path with A -> B two times does not count.'],
+  ['ACYCLIC', 'No node repeats. A -> B -> D -> F counts. A path that returns to A does not count.']
 ];
 choices($('semantics'), semantics.map(x => x[0]), i => { $('semText').textContent = semantics[i][1]; });
 </script>

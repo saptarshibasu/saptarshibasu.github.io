@@ -9,15 +9,16 @@
 <link rel="stylesheet" href="../assets/style.css">
 </head>
 <body>
-<noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All databases</a></p></noscript>
+<noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All
+  databases</a></p></noscript>
 <nav aria-label="Topics"><div id="tabs"></div></nav>
 <header>
   <h1>Query execution</h1>
 </header>
 <main>
-  <h2 id="pipelines">Pipelines: where execution waits</h2>
-  <p>A plan is cut at <b>sinks</b> (operators that must see all their input, such as a hash join
-    build). Press play: the build pipeline finishes before the probe pipeline starts.</p>
+  <h2 id="pipelines">Pipelines</h2>
+  <p>The engine divides a plan at its <b>sinks</b>. A sink is an operator that must read all its input
+    first, such as a hash join build. Choose Play: the build pipeline ends before the probe pipeline starts.</p>
   <div class="card">
     <div class="lane"><b>Build</b><span class="box" data-p="0">Scan
       b</span>&rarr;<span class="box" data-p="1">Filter</span>&rarr;<span class="box" data-p="2">Hash
@@ -29,18 +30,17 @@
       Play</button><span class="mute" id="pipeText"></span></div>
   </div>
 
-  <h2 id="morsel-sharing">Morsels: sharing work between threads</h2>
-  <p>Threads take small pieces of a table from a shared counter. A fast thread simply takes more. By
-    default a node group holds 2<sup>17</sup> rows and a vector 2<sup>11</sup> (2048).</p>
+  <h2 id="morsel-sharing">Morsels: how threads share work</h2>
+  <p>Each thread takes small pieces of a table from a shared counter. A fast thread takes more pieces.
+    By default a node group holds 2<sup>17</sup> rows and a vector 2<sup>11</sup> (2048).</p>
   <div class="card">
     <div class="cells" id="morsels"></div>
     <div id="threads"></div>
     <button id="run">&#9654; Run 3 threads</button>
   </div>
 
-  <h2 id="selection-vectors">Selection vectors: filter without copying</h2>
-  <p>A filter doesn't move values. It writes the positions of the rows that survive. Drag the
-    slider.</p>
+  <h2 id="selection-vectors">Selection vectors: a filter without copies</h2>
+  <p>A filter does not move values. It writes the positions of the rows that pass. Move the slider.</p>
   <div class="card">
     <label>WHERE age &gt; <b id="ageVal"></b>
       <input type="range" id="age" min="10" max="60" value="30"></label>
@@ -48,9 +48,9 @@
     <p class="mute">selection vector</p><div class="cells" id="sel"></div>
   </div>
 
-  <h2 id="factorization">Factorization: don't multiply until you must</h2>
-  <p>A node with 3 followers and 3 followees has 9 (follower, followee) paths through it. Factorized
-    form stores the two lists once.</p>
+  <h2 id="factorization">Factorization: two lists and not all pairs</h2>
+  <p>A node with 3 followers and 3 followees has 9 (follower, followee) paths. The factorized form
+    stores the two lists once.</p>
   <div class="card">
     <div class="row"><button id="flatBtn">Flat</button><button id="factBtn">Factorized</button></div>
     <div id="fact"></div>

@@ -1,10 +1,10 @@
 /* page states */
 const states = ['EVICTED', 'LOCKED', 'UNLOCKED', 'MARKED'];
 const moves = {
-  'pin': {EVICTED: ['LOCKED', 'Read from disk into a frame and locked.'], UNLOCKED: ['LOCKED', 'Already in memory: just lock it.'], MARKED: ['LOCKED', 'Still in memory: just lock it.']},
-  'unpin': {LOCKED: ['UNLOCKED', 'Released. It stays cached.']},
-  'optimistic read': {UNLOCKED: ['UNLOCKED', 'Read without locking, then check the version did not change.'], MARKED: ['UNLOCKED', 'The mark is cleared: the page was used again.']},
-  'eviction pass': {UNLOCKED: ['MARKED', 'Second chance: marked, not yet removed.'], MARKED: ['EVICTED', 'Flushed if dirty, then removed from memory.']}
+  'pin': {EVICTED: ['LOCKED', 'The thread read the page from disk into memory and locked it.'], UNLOCKED: ['LOCKED', 'The page is already in memory. The thread only locks it.'], MARKED: ['LOCKED', 'The page is still in memory. The thread only locks it.']},
+  'unpin': {LOCKED: ['UNLOCKED', 'The thread released the page. It stays in memory.']},
+  'optimistic read': {UNLOCKED: ['UNLOCKED', 'The thread reads without a lock, and then checks that the version did not change.'], MARKED: ['UNLOCKED', 'A thread used the page again, so the mark is removed.']},
+  'eviction pass': {UNLOCKED: ['MARKED', 'The page now has a mark. The next eviction pass can remove it.'], MARKED: ['EVICTED', 'The buffer manager writes the page to the file if it changed. It then removes the page from memory.']}
 };
 let page = 'EVICTED';
 function drawPage(text) {
@@ -19,14 +19,14 @@ Object.keys(moves).forEach(name => {
     drawPage(why);
   };
 });
-drawPage('The page is only on disk. Pin it.');
+drawPage('The page is only on disk. Choose pin.');
 
 /* what a thread does when the pool is full */
 const need = [
-  ['1. Evict cached pages', 'Up to 64 pages at a time. A page is written to the file first if it was changed. A page that was read recently gets a second chance and is only marked.'],
-  ['2. Spill rows that are being loaded', 'This comes first when more than half of the pool is query memory, so that the few cached pages are not thrown out again and again. It only helps while relationships are being loaded.'],
-  ['3. Empty other caches', 'Caches that can be built again are dropped.'],
-  ['4. Wait a moment', 'Another thread may be about to give memory back. The thread waits 5 milliseconds and tries again, twice.'],
-  ['5. Give up', 'The query fails with an error and is rolled back. The database keeps running.']
+  ['1. Evict cached pages', 'The thread evicts up to 64 pages at a time. If a page changed, the thread writes it to the file first. If a query read a page recently, the thread only marks it.'],
+  ['2. Spill rows of a load', 'This step helps only during a load of relationships. It is the first step if more than half of the pool is query memory. Without this order, the engine would evict the few cached pages many times.'],
+  ['3. Empty other caches', 'The engine removes caches that it can build again.'],
+  ['4. Wait', 'Another thread can free memory soon. The thread waits 5 milliseconds and tries again, two times.'],
+  ['5. Fail', 'The query fails with an error and rolls back. The database continues to run.']
 ];
 choices($('need'), need.map(n => n[0]), i => { $('needText').textContent = need[i][1]; });

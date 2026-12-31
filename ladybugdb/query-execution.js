@@ -6,7 +6,7 @@ $('play').onclick = () => {
   let t = 0;
   const tick = () => {
     boxes.forEach((b, i) => { b.className = 'box' + (i < t ? ' done' : i === t ? ' hi' : ''); });
-    $('pipeText').textContent = t < 3 ? 'Building the hash table...' : t < 6 ? 'Probing it...' : 'Done.';
+    $('pipeText').textContent = t < 3 ? 'The engine builds the hash table.' : t < 6 ? 'The engine probes the hash table.' : 'Done.';
     if (t++ >= 6) clearInterval(timer);
   };
   tick();
@@ -66,7 +66,7 @@ function fact(flat) {
   $('factBtn').setAttribute('aria-pressed', !flat);
   $('fact').innerHTML = flat
     ? `<div class="cells">${chips(ins.flatMap(i => outs.map(o => i + ' · ' + o)))}</div><p>9 rows, 18 values.</p>`
-    : `<div class="cells">${chips(ins)} <b>&times;</b> ${chips(outs)}</div><p>6 values describe the same 9 rows. <code>count(*)</code> is just 3 &times; 3.</p>`;
+    : `<div class="cells">${chips(ins)} <b>&times;</b> ${chips(outs)}</div><p>6 values describe the same 9 rows. <code>count(*)</code> is 3 &times; 3.</p>`;
 }
 $('flatBtn').onclick = () => fact(true);
 $('factBtn').onclick = () => fact(false);
