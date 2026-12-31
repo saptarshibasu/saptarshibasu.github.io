@@ -215,7 +215,7 @@ table{border-collapse:collapse;width:100%}
 td,th{border-bottom:1px solid var(--line);padding:10px 16px 10px 0;text-align:left;vertical-align:top}
 th{font-size:14px}
 .related{margin:24px 0 0}
-.next{max-width:360px;margin:64px 0 48px}
+.next{max-width:360px;margin:64px 0 48px auto;text-align:right}
 .next a{display:block;padding:16px 20px;border-radius:6px;background:var(--card);box-shadow:var(--rise);text-decoration:none;transition:box-shadow .15s}
 .next a:hover{box-shadow:var(--lift)}
 .next small{display:block;color:var(--mute)}

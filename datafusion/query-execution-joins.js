@@ -1,5 +1,5 @@
 /* a join of four shops with the orders. Simplified: one order at a time, and row numbers from 0 */
-const shops = ['Berlin', 'Paris', 'Berlin', 'Rome'], firstShop = {Berlin: 0, Paris: 1, Rome: 3}, nextShop = {0: 2};
+const shops = ['Berlin', 'Paris', 'Berlin', 'Rome'], shopRows = {Berlin: 'rows 0 and 2', Paris: 'row 1', Rome: 'row 3'};
 const fig = steps($('figure'), {
   names: ['Next: read the shops', 'Next: the hash table', 'Next: the orders', 'Next: the matches'],
   draw: i => {
@@ -10,11 +10,11 @@ const fig = steps($('figure'), {
     };
     const cell = (box, name, small, mark) => el('div', {className: 'cell' + mark, innerHTML: `<b>${name}</b><small>${small}</small>`}, box);
     const shopRow = row(`<b>shops</b>, ${i ? 'in memory' : 'not read yet'}`);
-    shops.forEach((city, n) => cell(shopRow, city, `row ${n}` + (i > 1 && n in nextShop ? `, next: ${nextShop[n]}` : ''),
-      !i ? ' free' : i === 1 || i === 2 && n in nextShop ? ' changed' : i === 4 && city === 'Berlin' ? ' on' : ''));
-    const table = row('<b>Hash table</b>, the first shop of each city');
-    Object.keys(firstShop).forEach(city => i < 2 ? cell(table, '?', 'empty', ' free')
-      : cell(table, city, `row ${firstShop[city]}`, i === 2 ? ' changed' : i === 4 && city === 'Berlin' ? ' on' : ''));
+    shops.forEach((city, n) => cell(shopRow, city, `row ${n}`,
+      !i ? ' free' : i === 1 ? ' changed' : i === 4 && city === 'Berlin' ? ' on' : ''));
+    const table = row('<b>Hash table</b>, the shops of each city');
+    Object.keys(shopRows).forEach(city => i < 2 ? cell(table, '?', 'empty', ' free')
+      : cell(table, city, shopRows[city], i === 2 ? ' changed' : i === 4 && city === 'Berlin' ? ' on' : ''));
     const orderRow = row(`<b>orders</b>, ${i < 3 ? 'not read yet' : 'the first one arrives'}`);
     orders.slice(0, 4).forEach((order, n) => orderCell(orderRow, order, i > 2 && !n ? ' on' : ' free'));
     const result = row('<b>Result</b>');
@@ -48,14 +48,13 @@ $('clearRows').onclick = () => { taken = 0; showGroups(); };
 showGroups();
 
 /* hash join lookup; build side: 4 rows, two for Berlin */
-const build = ['Berlin', 'Paris', 'Berlin', 'Rome'], heads = {Berlin: 1, Paris: 2, Rome: 4}, nexts = [3, 0, 0, 0];
+const entries = {Berlin: 'group 0', Paris: 'row 1', Rome: 'row 3'}, group = [0, 2];
 choices($('probes'), ['Berlin', 'Rome', 'Oslo'], (i, city = ['Berlin', 'Rome', 'Oslo'][i]) => {
-  const keys = Object.keys(heads), found = [];
-  for (let n = heads[city] || 0; n; n = nexts[n - 1]) found.push(n - 1);
+  const keys = Object.keys(entries), many = entries[city] === 'group 0';
   $('jmap').innerHTML = $('jrows').innerHTML = '';
-  grid($('jmap'), ['hash of', 'first row + 1'], keys.map(k => [k, heads[k]]), {hi: r => keys[r] === city});
-  grid($('jrows'), ['row', 'city', 'next + 1'], build.map((c, r) => [r, c, nexts[r]]), {hi: r => found.includes(r)});
-  $('jText').textContent = found.length
-    ? `Start at row ${found[0]} and follow next until it is 0: ${found.length === 1 ? 'one match' : `rows ${found.join(' and ')} match`}. The join also compares the keys, because different keys can have the same hash.`
-    : 'The hash is not in the map, so there is no match.';
+  grid($('jmap'), ['key', 'entry'], keys.map(k => [k, entries[k]]), {hi: r => keys[r] === city});
+  grid($('jrows'), ['group', 'row number'], group.map(r => [0, r]), {hi: () => many});
+  $('jText').textContent = city in entries
+    ? `${many ? 'The entry leads to group 0, so rows 0 and 2 match' : `The entry holds ${entries[city]}: one match`}. The join also compares the keys, because different keys can have the same hash.`
+    : 'The hash table has no entry for this city, so there is no match.';
 });

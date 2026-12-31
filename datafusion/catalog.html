@@ -70,7 +70,7 @@
     </div>
   </div>
   <p class="mute">Source:
-    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/catalog/src/memory/catalog.rs">memory/catalog.rs</a>, <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/session/src/table.rs">table.rs</a>.</p>
+    <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/catalog/src/memory/catalog.rs">memory/catalog.rs</a>, <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/session/src/table.rs">table.rs</a>.</p>
 
   <h2>Types of table</h2>
   <table>
@@ -84,7 +84,7 @@
   </table>
   <p class="mute">A view keeps the table object that it had at its creation. After <code>DROP TABLE</code> the
     view still returns the old rows. There are no materialized views, which store their rows. Source:
-    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/catalog/src/view.rs">view.rs</a>.</p>
+    <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/catalog/src/view.rs">view.rs</a>.</p>
 
   <h2>Where the engine finds the columns</h2>
   <p><code>CREATE EXTERNAL TABLE</code> can omit the list of columns. The engine then reads them from the
@@ -105,7 +105,7 @@
     is different, the scan casts the column: it changes the values to the other type. There is no <code>ALTER
     TABLE</code>. To change columns, create the table again.</p>
   <p class="mute">Source:
-    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-expr-adapter/src/schema_rewriter.rs">schema_rewriter.rs</a>.</p>
+    <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/physical-expr-adapter/src/schema_rewriter.rs">schema_rewriter.rs</a>.</p>
 
   <h2>What the engine does not check</h2>
   <table>
@@ -136,7 +136,7 @@
     <tr><td><code>JSON</code></td><td><code>Utf8</code>, plain text with a mark for JSON</td></tr>
   </table>
   <p class="mute">Source:
-    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/sql/src/planner.rs">sql/planner.rs</a>. By default, a scan also reads all string types of Parquet as <code>Utf8View</code>.</p>
+    <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/sql/src/planner.rs">sql/planner.rs</a>. By default, a scan also reads all string types of Parquet as <code>Utf8View</code>.</p>
 
   <h2 id="view">A string column in memory</h2>
   <p>An Arrow array is a small number of memory areas without gaps. In a <code>Utf8View</code> array

@@ -12,6 +12,8 @@ work and the next step. Where `python` does not exist, use `python3` in every co
 **Before your first change in a conversation:** `python tools/branch.py start <name>`, then work only in
 the folder that it prints: the main folder, or a separate one if work there is not finished. `guides/branches.md` says
 how.
+**After every change,** the owner must see it in `index.html` of the main folder. If you work in another folder, run
+`python tools/branch.py show`, and begin your answer with the path where the owner sees it.
 
 This file is a router. Find your task, open only the guide it names, and open the next guide when
 you reach that step. Do not read all the guides or a whole database folder up front.
@@ -61,7 +63,7 @@ The scripts in `tools/`. Each prints its full usage when started with `-h`: do n
 
 | Script | Use it to |
 |---|---|
-| `branch.py` | start a branch, bring the main folder up to date, see the work of other sessions, open a pull request with the GitHub CLI |
+| `branch.py` | start a branch, show it to the owner in the main folder, bring this folder up to date, see the work of other sessions, open a pull request with the GitHub CLI |
 | `status.py` | see what is unfinished and what to do next |
 | `new_db.py`, `scout.py` | set up a new database; list the source files likely to answer each topic |
 | `new_topic.py` | start a topic: prints what to answer and where to look |
@@ -74,7 +76,7 @@ The scripts in `tools/`. Each prints its full usage when started with `-h`: do n
 | `changes.py` | list the commits since the recorded one and the pages they affect, and move the pages |
 | `check.py`, `prose.py`, `layout.py`, `links.py`, `public.py` | single checks, which `page.py` and the git hook run |
 
-`tools/hooks/` holds the git hook that checks every commit. Turn it on once per clone:
+`tools/hooks/` holds the git hooks: one checks every commit, and one shows it in the main folder. Turn them on once per clone:
 `git config core.hooksPath tools/hooks`.
 
 ## Rules for every task

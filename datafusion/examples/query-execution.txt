@@ -21,3 +21,14 @@ SET datafusion.execution.batch_size = 3;
 SET datafusion.explain.format = 'indent';
 CREATE EXTERNAL TABLE orders STORED AS PARQUET LOCATION 'orders.parquet';
 EXPLAIN ANALYZE SELECT city FROM orders WHERE amount > 20 LIMIT 2;
+
+# the best rows of each group
+# show: (PartitionedTopKExec[^\n]*|BoundedWindowAggExec|SortExec[^\n]*)
+SET datafusion.execution.target_partitions = 1;
+SET datafusion.explain.format = 'indent';
+EXPLAIN SELECT * FROM (SELECT *, row_number() OVER (PARTITION BY city ORDER BY amount DESC) AS n FROM 'orders.parquet') WHERE n <= 1;
+
+# show: (DynamicFilter \[[^\]]*\]|row_groups_pruned[a-z_]*=[^,\]]*|output_rows=[^,\]]*)
+SET datafusion.execution.target_partitions = 1;
+SET datafusion.explain.format = 'indent';
+EXPLAIN ANALYZE SELECT * FROM 'big.parquet' ORDER BY id DESC LIMIT 2;

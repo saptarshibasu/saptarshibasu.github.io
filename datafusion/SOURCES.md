@@ -1,6 +1,6 @@
 # Apache DataFusion sources
 
-Repository: https://github.com/apache/datafusion, version 56.1.0, commit `f473f56dcbd4247c8c1ce38c42f674e1d58a5496`.
+Repository: https://github.com/apache/datafusion, version 57.0.0-dev, commit `24532746cd97822ddef12b4a693f96fb6b4015b9`.
 
 Read it with `python tools/source.py datafusion`.
 
@@ -70,6 +70,11 @@ The crate folders and the files listed in `source-map.js`, all checked to exist.
 - `datafusion/execution/src/disk_manager.rs`
 - `datafusion/physical-plan/src/spill/in_progress_spill_file.rs`
 - `datafusion/physical-plan/src/sorts/multi_level_merge.rs`
+- `datafusion/physical-plan/src/coalesce_partitions.rs`
+- `datafusion/physical-plan/src/repartition/mod.rs`
+- `datafusion/physical-plan/src/windows/window_agg_exec.rs`
+- `datafusion/physical-plan/src/windows/bounded_window_agg_exec.rs`
+- `datafusion/core/src/execution/context/mod.rs`
 
 ## memory-caches.html
 
@@ -108,20 +113,26 @@ The crate folders and the files listed in `source-map.js`, all checked to exist.
 - `datafusion/core/src/physical_planner.rs`
 - `datafusion/physical-optimizer/src/optimizer.rs`
 - `datafusion/physical-optimizer/src/join_selection.rs`
+- `datafusion/optimizer/src/existence_join_to_aggregate.rs`
+- `datafusion/optimizer/src/replace_filter_top1.rs`
 
 ## query-execution.html
 
 - `datafusion/physical-plan/src/execution_plan.rs`
 - `datafusion/physical-plan/src/filter.rs`
 - `datafusion/physical-plan/src/recursive_query.rs`
+- `datafusion/physical-plan/src/sorts/partitioned_topk.rs`
 
 ## query-execution-joins.html
 
-- `datafusion/physical-plan/src/joins/asof_join.rs`
+- `datafusion/physical-plan/src/joins/asof_join/stream.rs`
 - `datafusion/physical-plan/src/aggregates/group_values/mod.rs`
 - `datafusion/physical-plan/src/joins`
 - `datafusion/physical-plan/src/joins/join_hash_map.rs`
 - `datafusion/physical-expr/src/expressions/dynamic_filters`
+- `datafusion/physical-plan/src/joins/join_index/directory.rs`
+- `datafusion/physical-plan/src/joins/join_index/matches.rs`
+- `datafusion/physical-plan/src/joins/nested_loop_join.rs`
 
 ## functions.html
 
@@ -147,6 +158,7 @@ The crate folders and the files listed in `source-map.js`, all checked to exist.
 - `datafusion/datasource-parquet/src/opener/mod.rs`
 - `datafusion/datasource-parquet/src/row_group_filter.rs`
 - `datafusion/datasource-parquet/src/page_filter.rs`
+- `datafusion/catalog-listing/src/table.rs`
 
 ## extensions.html
 
@@ -157,6 +169,7 @@ The crate folders and the files listed in `source-map.js`, all checked to exist.
 - `datafusion/ffi`
 - `datafusion/proto`
 - `datafusion/substrait`
+- `datafusion/ffi/README.md`
 
 ## partitioning.html
 

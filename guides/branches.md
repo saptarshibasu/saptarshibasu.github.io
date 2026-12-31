@@ -3,10 +3,16 @@
 All work of one conversation goes on one branch, also if the owner asks for several different things. The owner
 says when the pull request is made, and merges it.
 
-The work is in the **main folder**, on its branch, so the owner can open `index.html` there and see each
-change before the merge. If the branch there is finished and waits for the merge, the new branch continues from
+**The owner looks only at the main folder.** They open `index.html` there and must see each change before the merge.
+Work that they cannot see there is not finished.
+
+A session that starts in the main folder works there, on its branch. If the branch there is finished and waits for the merge, the new branch continues from
 it in the main folder, so the owner sees both. Only if work there is not finished, the new branch gets a folder of
-its own. After a merge, the scripts bring the main folder back to the newest main branch.
+its own. Some assistants also give each session a folder of its own from the start.
+
+A session with its own folder keeps its branch there, and the main folder **shows** its newest commit. The hook
+after each commit does this, if nobody works in the main folder. After a merge, the scripts bring the main folder
+back to the newest main branch. If other work waits then, `python tools/branch.py show <branch>` shows it.
 
 ## Start
 
@@ -31,23 +37,32 @@ One database belongs to one session at a time for an update to a new version: it
 Do not touch the folder of another session, also not the main folder if another branch is there. Do not use
 `git stash`: all of them share it. Never change the branch of the main folder by hand.
 
-If your work is in a separate folder, say so in the first line of your answer: the owner does not see it in the main folder.
+## Let the owner see it
 
-When you show the owner a change, give the full path of `index.html`, or of the changed page, in the folder of
-your branch. `python tools/branch.py list` prints it for each branch.
+Do this at the end of each answer to a prompt that changed something, also if the pull request is open:
+
+1. Commit. If you have your own folder, run `python tools/branch.py show`. It puts your branch in the main folder, or
+   says why it cannot, for example because another session works there.
+2. In the first line of your answer, say where the owner sees the change, with the full path of the changed page: in
+   the main folder if the script says so, and if not, in your own folder.
+3. If the script says that the main folder showed another branch before, name that branch and the command that
+   brings it back: `python tools/branch.py show <branch>`.
+
+The main folder only shows your work: change files in your own folder. Never put your branch there by hand, and
+never move the work of another session away.
 
 ## Finish
 
 1. Commit after each step. The hook checks every commit. Never skip it.
-2. When the work is done, say that it is committed and not on GitHub. **Only when the owner asks for the pull
+2. When the work is done, say where the owner sees it, and that it is committed and not on GitHub. **Only when the owner asks for the pull
    request:** `python tools/branch.py pr --title "<what it does>" --body <file>`. The body, in
    a temporary file, says what changed, what was checked and what was not, and names the coding
    assistant. The script adds the newest main branch, runs all checks, pushes the branch and opens the
    pull request with the GitHub CLI. If it prints an address instead, read the reason that it gives, and
    see "The GitHub CLI" below.
-3. Give the owner the link. **Never merge, and never push to the main branch.**
+3. Give the owner the link. The script also shows the branch in the main folder, or says why not: tell the owner. **Never merge, and never push to the main branch.**
 4. For a change after that, commit on the same branch. Run the command again when the owner asks, and say that
-   the request on GitHub does not have the new commits yet. If the main folder is on another branch by then, run
+   the request on GitHub does not have the new commits yet. If you work in the main folder and it is on another branch by then, run
    `start` with a new name and `--new` first.
 5. If a branch continues from one that is not merged, tell the owner that its pull request includes both.
 

@@ -38,3 +38,32 @@ output_rows=2.00 M
 spill_count=4
 output_rows=2.00 M
 output_rows=2.00 M
+
+# a cross join continues on the disk
+> SET datafusion.execution.target_partitions = 1;
+> SET datafusion.explain.format = 'indent';
+> SET datafusion.execution.batch_size = 1000;
+> SET datafusion.runtime.memory_limit = '1M';
+> EXPLAIN ANALYZE SELECT sum(length(a.k) + b.v) FROM (SELECT * FROM 'big.parquet' WHERE id <= 5000) a CROSS JOIN (SELECT * FROM 'big.parquet' WHERE id <= 5000) b;
+NestedLoopJoinExec: join_type=Inner
+spill_count=2
+spilled_bytes=119.0 KB
+
+# a window function reserves its input and cannot spill
+> SET datafusion.execution.target_partitions = 1;
+> SET datafusion.runtime.memory_limit = '5M';
+> SELECT count(s) FROM (SELECT sum(id) OVER () AS s FROM 'big.parquet');
+Resources exhausted: Additional allocation failed for WindowAggStream[0] with top memory consumers (across reservations) as:
+  WindowAggStream[0]#3(can spill: false) consumed 4.9 MB, peak 4.9 MB,
+  AggregateStream[0]#4(can spill: false) consumed 8.0 B, peak 8.0 B,
+  DataFusion-Cli#2(can spill: false) consumed 0.0 B, peak 0.0 B.
+Error: Failed to allocate additional 64.0 KB for WindowAggStream[0] with 4.9 MB already allocated for this reservation - 64.0 KB remain available for the total memory pool: greedy(used: 4.9 MB, pool_size: 5.0 MB)
+
+# the fair pool needs a limit first
+> SET datafusion.runtime.memory_pool = 'fair';
+Error during planning: Cannot set 'datafusion.runtime.memory_pool' without a memory limit. Set 'datafusion.runtime.memory_limit' first
+
+> SET datafusion.runtime.memory_limit = '2G';
+> SET datafusion.runtime.memory_pool = 'fair';
+> SHOW datafusion.runtime.memory_pool;
+memory_pool | fair

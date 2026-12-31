@@ -37,7 +37,7 @@ You can use several assistants at the same time. Each session has its own branch
 
 | Command | Needs |
 |---|---|
-| `git commit`, `branch.py start` and `clean` | to write in `.git` of the main folder |
+| `git commit`, `branch.py start`, `show` and `clean` | to write in `.git` of the main folder |
 | `branch.py`, `source.py`, `scout.py`, `new_db.py`, `changes.py`, `check.py` | the network, for GitHub |
 | `source.py`, `run.py`, a build | to write in the temporary folder of the system, or in the folders in `DATABASE_SOURCES` and `DATABASE_BUILDS` |
 | `layout.py`, `page.py`, the git hook | to start Chrome or Edge without a window |
@@ -46,7 +46,8 @@ If one fails because of a sandbox or a missing permission, ask to run the same c
 skip the hook, copy the source into this repository, or write in the owner's clones to avoid the question.
 
 - **Your tool made a folder for this session already:** run `python tools/branch.py start <name>` there. It makes
-  the branch in that folder.
+  the branch in that folder. The owner does not look there: after each change, `python tools/branch.py show`
+  puts it in the main folder.
 - **You cannot change the folder of the session:** use full paths for files, and start each command with a change
   to the folder of the branch.
 

@@ -48,3 +48,18 @@ output_batches=1
 DataSourceExec
 output_rows=3
 output_batches=1
+
+# the best rows of each group
+> SET datafusion.execution.target_partitions = 1;
+> SET datafusion.explain.format = 'indent';
+> EXPLAIN SELECT * FROM (SELECT *, row_number() OVER (PARTITION BY city ORDER BY amount DESC) AS n FROM 'orders.parquet') WHERE n <= 1;
+PartitionedTopKExec: fn=row_number, fetch=1, partition=[city@1], order=[amount@2 DESC], emit=[row_number() PARTITION BY [orders.parquet.city] ORDER BY [orders.parquet.amount DESC NULLS FIRST] RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW] |
+
+> SET datafusion.execution.target_partitions = 1;
+> SET datafusion.explain.format = 'indent';
+> EXPLAIN ANALYZE SELECT * FROM 'big.parquet' ORDER BY id DESC LIMIT 2;
+output_rows=2
+DynamicFilter [ id@0 IS NULL OR id@0 > 999999 ]
+output_rows=100.0 K
+row_groups_pruned_statistics=10 total → 10 matched
+row_groups_pruned_dynamic_filter=9

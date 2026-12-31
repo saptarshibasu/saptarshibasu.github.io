@@ -70,7 +70,8 @@ WHERE amount &gt; 10 + 10
     <tr><th>Stage</th><th>Works on</th><th>How</th></tr>
     <tr><td>Analyzer</td><td>logical plan</td><td>2 rules that make the plan valid. One adds casts. The other
       processes <code>GROUPING</code>, a function that says if a result row combines all values of a column</td></tr>
-    <tr><td>Logical optimizer</td><td>logical plan</td><td>26 rules in a fixed order. The optimizer
+    <tr><td>Logical optimizer</td><td>logical plan</td><td>28 rules in a fixed order. Two of them do
+      nothing until you enable their settings. The optimizer
       repeats the list until nothing changes, at most 3 times</td></tr>
     <tr><td>Physical planner</td><td>makes the physical plan</td><td>chooses an algorithm for each step,
       such as a hash join</td></tr>
@@ -78,9 +79,9 @@ WHERE amount &gt; 10 + 10
       change join sides, partitions and sort steps, and send filters to the file scans</td></tr>
   </table>
   <p class="mute">Source:
-    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/optimizer/src/optimizer.rs">optimizer.rs</a>,
-    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/core/src/physical_planner.rs">physical_planner.rs</a>,
-    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-optimizer/src/optimizer.rs">physical-optimizer/optimizer.rs</a>.</p>
+    <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/optimizer/src/optimizer.rs">optimizer.rs</a>,
+    <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/core/src/physical_planner.rs">physical_planner.rs</a>,
+    <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/physical-optimizer/src/optimizer.rs">physical-optimizer/optimizer.rs</a>.</p>
 
   <h2 id="join-order">Join order, and which table the join holds in memory</h2>
   <p>DataFusion joins tables in the order that you write. It does not search for a better order. It only
@@ -91,15 +92,15 @@ WHERE amount &gt; 10 + 10
     <pre id="joinPlan"></pre>
     <p id="joinText"></p>
     <p class="mute">big has 100,000 rows, mid 1,000, small 1. Source:
-      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-optimizer/src/join_selection.rs">join_selection.rs</a>.</p>
+      <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/physical-optimizer/src/join_selection.rs">join_selection.rs</a>.</p>
   </div>
 
   <h2>The choice of join algorithm</h2>
   <p><a href="query-execution-joins.html#joins">Group by and joins</a> explains how each one works.</p>
   <table>
     <tr><th>Condition</th><th>Plan</th></tr>
-    <tr><td>no equal keys, no filter</td><td>cross join</td></tr>
-    <tr><td>no equal keys, but a filter such as <code>a.x &gt; b.y</code></td><td>nested loop join</td></tr>
+    <tr><td>no equal keys: a filter such as <code>a.x &gt; b.y</code>, or no condition, as in <code>CROSS
+      JOIN</code></td><td>nested loop join</td></tr>
     <tr><td>equal keys</td><td>hash join</td></tr>
     <tr><td>equal keys, <code>prefer_hash_join = false</code>, more than one partition</td><td>sort merge
       join</td></tr>
@@ -108,7 +109,7 @@ WHERE amount &gt; 10 + 10
     <tr><td><code>ASOF JOIN &hellip; MATCH_CONDITION (a.t &gt;= b.t)</code></td><td>as-of join</td></tr>
   </table>
   <p class="mute">Source:
-    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/core/src/physical_planner.rs">physical_planner.rs</a>.</p>
+    <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/core/src/physical_planner.rs">physical_planner.rs</a>.</p>
 
   <h2>Statistics: how the planner estimates the number of rows</h2>
   <p><a href="writes.html#statistics">Parquet files</a> give exact numbers of rows, minimum and maximum. Each

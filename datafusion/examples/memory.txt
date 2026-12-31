@@ -20,3 +20,24 @@ SET datafusion.execution.target_partitions = 1;
 SET datafusion.explain.format = 'indent';
 SET datafusion.runtime.memory_limit = '30M';
 EXPLAIN ANALYZE SELECT x, x*7919%2000003 AS y FROM generate_series(1,2000000) a(x) ORDER BY y;
+
+# a cross join continues on the disk
+# show: (NestedLoopJoinExec[^,]*|spill_count=[^,\]]*|spilled_bytes=[^,\]]*)
+SET datafusion.execution.target_partitions = 1;
+SET datafusion.explain.format = 'indent';
+SET datafusion.execution.batch_size = 1000;
+SET datafusion.runtime.memory_limit = '1M';
+EXPLAIN ANALYZE SELECT sum(length(a.k) + b.v) FROM (SELECT * FROM 'big.parquet' WHERE id <= 5000) a CROSS JOIN (SELECT * FROM 'big.parquet' WHERE id <= 5000) b;
+
+# a window function reserves its input and cannot spill
+SET datafusion.execution.target_partitions = 1;
+SET datafusion.runtime.memory_limit = '5M';
+SELECT count(s) FROM (SELECT sum(id) OVER () AS s FROM 'big.parquet');
+
+# the fair pool needs a limit first
+SET datafusion.runtime.memory_pool = 'fair';
+
+# show: (memory_pool[^|]*\|[^|]*)
+SET datafusion.runtime.memory_limit = '2G';
+SET datafusion.runtime.memory_pool = 'fair';
+SHOW datafusion.runtime.memory_pool;

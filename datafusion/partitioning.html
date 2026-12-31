@@ -75,7 +75,7 @@ GROUP BY city;</pre>
     <div id="lanes"></div>
     <p id="wayText" aria-live="polite"></p>
     <p class="mute">Here a batch has 2 rows. The stream for each city is an example. In the engine, the
-      hash gives the stream. Source: <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-expr/src/partitioning.rs">partitioning.rs</a>.</p>
+      hash gives the stream. Source: <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/physical-expr/src/partitioning.rs">partitioning.rs</a>.</p>
   </div>
 
   <h2>How the engine decides that rows must move</h2>
@@ -83,7 +83,7 @@ GROUP BY city;</pre>
     <b>EnsureRequirements</b> checks what each operator needs. The final step of a group by needs all rows of a
     key in one stream. If the input does not have this property, the rule adds a <code>RepartitionExec</code>,
     which divides the rows by hash.</p>
-  <p>Source: <a href="https://github.com/apache/datafusion/tree/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-optimizer/src/ensure_requirements">ensure_requirements</a>. The hash uses a constant start value, so
+  <p>Source: <a href="https://github.com/apache/datafusion/tree/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/physical-optimizer/src/ensure_requirements">ensure_requirements</a>. The hash uses a constant start value, so
     equal values go to the same stream on both sides of a join.</p>
 
   <h2 id="repartition">Inside a repartition: tasks, queues and one gate</h2>
@@ -92,8 +92,8 @@ GROUP BY city;</pre>
   <p>All queues share one <b>gate</b>. The gate closes when no queue is empty, and opens when a queue is
     empty. This limits the memory, and a slow output cannot block the other outputs permanently.</p>
   <p>If there is not enough memory, the engine <a href="memory.html">writes batches in the queues to disk</a>. Source:
-    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/repartition/mod.rs">repartition/mod.rs</a>,
-    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/repartition/distributor_channels.rs">distributor_channels.rs</a>.</p>
+    <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/physical-plan/src/repartition/mod.rs">repartition/mod.rs</a>,
+    <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/physical-plan/src/repartition/distributor_channels.rs">distributor_channels.rs</a>.</p>
 
   <h2>One value with many rows</h2>
   <p>If many rows have the same value, one stream gets most of the rows and the other streams wait.
@@ -107,7 +107,7 @@ GROUP BY city;</pre>
     <div class="row" id="filters"></div>
     <div class="file main"><b>y/</b><span>one file in each folder</span><div id="folders"></div></div>
     <p id="folderText" aria-live="polite"></p>
-    <p class="mute">Source: <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/catalog-listing/src/helpers.rs">helpers.rs</a>.</p>
+    <p class="mute">Source: <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/catalog-listing/src/helpers.rs">helpers.rs</a>.</p>
   </div>
 <pre>CREATE EXTERNAL TABLE y (order_id INT, city VARCHAR, amount INT, year INT, month INT)
 STORED AS PARQUET PARTITIONED BY (year, month) LOCATION 'y/';</pre>

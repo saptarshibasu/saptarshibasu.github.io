@@ -47,7 +47,7 @@
     this reason, the engine does not copy a constant 8,192 times. The loops over arrays are in the Arrow
     library, which compiles one version for each type.</p>
   <p class="mute">Source:
-    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-expr/src/expressions/binary.rs">binary.rs</a>.</p>
+    <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/physical-expr/src/expressions/binary.rs">binary.rs</a>.</p>
 
   <h2>AND can skip work and hide errors</h2>
   <p>In <code>x &lt;&gt; 0 AND 10 / x &gt; 0</code> the second part divides by zero for some rows. The
@@ -86,13 +86,13 @@
     built-in function, it replaces that function.</p>
   <table>
     <tr><th>Kind</th><th>Input &rarr; output</th><th>Built in</th></tr>
-    <tr><td>Scalar</td><td>row &rarr; value</td><td>262 names</td></tr>
-    <tr><td>Aggregate</td><td>group &rarr; value</td><td>46</td></tr>
+    <tr><td>Scalar</td><td>row &rarr; value</td><td>263 names</td></tr>
+    <tr><td>Aggregate</td><td>group &rarr; value</td><td>47</td></tr>
     <tr><td>Window</td><td>row and its neighbors &rarr; value</td><td>11, and every aggregate</td></tr>
     <tr><td>Table</td><td>arguments &rarr; table</td><td>8 in <code>datafusion-cli</code></td></tr>
   </table>
   <p class="mute">Source of the numbers: <code>information_schema.routines</code> in
-      <code>datafusion-cli</code> 56.1.0.</p>
+      <code>datafusion-cli</code> 57.0.0-dev.</p>
   <p>The object of a function has one name and accepts one or more sets of types. Its <b>signature</b> names
     these types, and the planner casts the arguments, which means that it changes them to these types.
     <code>abs('x')</code> fails here, before the query runs. The function then chooses the loop for the type of
@@ -110,7 +110,7 @@
       <code>random() = random()</code> is false</td></tr>
   </table>
   <p class="mute">Source:
-      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/expr-common/src/signature.rs">signature.rs</a>. A function can also simplify itself, or give the range of its result, so that the scan can skip files.</p>
+      <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/expr-common/src/signature.rs">signature.rs</a>. A function can also simplify itself, or give the range of its result, so that the scan can skip files.</p>
 
   <h2>How an aggregate such as avg works in parallel</h2>
   <p>Several <a href="partitioning.html">partitions</a>, parts of the rows, can compute one aggregate. To work
@@ -138,9 +138,9 @@
       group. This is much faster with many groups</td></tr>
   </table>
   <p class="mute">Source:
-      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/expr-common/src/accumulator.rs">accumulator.rs</a>,
-      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/expr-common/src/groups_accumulator.rs">groups_accumulator.rs</a>,
-      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/functions-aggregate/src/average.rs">average.rs</a>.</p>
+      <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/expr-common/src/accumulator.rs">accumulator.rs</a>,
+      <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/expr-common/src/groups_accumulator.rs">groups_accumulator.rs</a>,
+      <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/functions-aggregate/src/average.rs">average.rs</a>.</p>
   <p class="related">To add your own function, see <a href="extensions.html">Extensions</a>.</p>
 </main>
 <script src="../assets/databases.js"></script>

@@ -29,7 +29,6 @@ const crates = [
   ['functions-window', 'Functions', 'Window functions such as row_number and lag.', ['src/row_number.rs', 'src/lead_lag.rs'], 'over rank'],
   ['functions-window-common', 'Functions', 'Shared code for window functions.', ['src/partition.rs', 'src/expr.rs'], 'shared'],
   ['functions-table', 'Functions', 'Table functions: generate_series and range.', ['src/generate_series.rs'], 'from'],
-  ['spark', 'Functions', 'Functions with the behavior of Apache Spark. Optional.', ['src/lib.rs'], 'ansi'],
   ['proto', 'Exchange', 'Writes plans as bytes with Protocol Buffers, a binary format, and reads them again.', ['src/bytes/mod.rs', 'src/logical_plan/mod.rs'], 'serialize distributed'],
   ['proto-common', 'Exchange', 'Writes basic types, such as schemas and scalar values, as bytes, and reads them again.', ['src/to_proto', 'src/from_proto'], 'serialize protobuf'],
   ['proto-models', 'Exchange', 'The structs that Protocol Buffers generates for plans.', ['src/generated'], 'serialize protobuf'],
@@ -39,6 +38,7 @@ const crates = [
   ['doc', 'Base', 'The structure that holds the documentation of a function.', ['src/lib.rs'], 'documentation'],
   ['macros', 'Base', 'The user_doc macro, which makes that documentation from the source text.', ['src/user_doc.rs'], 'documentation procedural'],
   ['sqllogictest', 'Tests', 'The SQL tests: files with statements and their correct results.', ['test_files'], 'slt test'],
+  ['fuzz', 'Tests', 'Tests with random data, for example of memory limits, merges and spills.', ['tests/fuzz.rs', 'tests/suites'], 'random'],
   ['wasmtest', 'Tests', 'Tests that the crates compile to WebAssembly.', ['src/lib.rs'], 'browser wasm']
 ];
 const {source: base, version} = DATABASES.find(d => d.id === 'datafusion');
@@ -56,9 +56,9 @@ function showCrate(name) {
   el('p', {textContent: about}, box);
   const list = el('ul', {}, box);
   files.forEach(f => el('a', {href: `${base}/datafusion/${name}/${f}`, textContent: f}, el('li', {}, list)));
-  if (name === 'wasmtest') return; // not published
+  if (name === 'wasmtest' || name === 'fuzz') return; // not published
   const p = el('p', {}, box);
-  el('a', {href: `https://docs.rs/datafusion-${name}/${version}`.replace('datafusion-core/', 'datafusion/'), textContent: 'API documentation'}, p);
+  el('a', {href: `https://docs.rs/datafusion-${name}/${version.includes('-') ? 'latest' : version}`.replace('datafusion-core/', 'datafusion/'), textContent: 'API documentation'}, p);
 }
 function search() {
   const words = $('search').value.toLowerCase().split(/\s+/).filter(Boolean);

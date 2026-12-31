@@ -25,12 +25,6 @@ output_rows_skew=0%
 > SET datafusion.explain.format = 'indent';
 > EXPLAIN ANALYZE SELECT * FROM 'big.parquet' WHERE v = 5000;
 output_rows=0
-output_rows=0
-row_groups_pruned_statistics=0 total → 0 matched
-page_index_pages_pruned=0 total → 0 matched
-bytes_scanned=0.0 B
-row_groups_pruned_dynamic_filter=0
-output_rows_skew=0%
 
 > SELECT count(*), max(row_group_id) FROM parquet_metadata('big.parquet');
 +---+---+

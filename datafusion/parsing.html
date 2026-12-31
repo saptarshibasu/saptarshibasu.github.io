@@ -75,8 +75,8 @@
       <a href="functions.html">Functions</a></td></tr>
   </table>
   <p class="mute">Source:
-    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/sql/src/planner.rs">planner.rs</a>,
-    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/sql/src/utils.rs">utils.rs</a>.</p>
+    <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/sql/src/planner.rs">planner.rs</a>,
+    <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/sql/src/utils.rs">utils.rs</a>.</p>
 
   <h2 id="dialects">Two parsers, and the SQL dialects</h2>
   <p><b>sqlparser</b>, a separate Rust library, parses standard SQL. Its authors wrote it without a grammar
@@ -90,7 +90,7 @@
     more than DataFusion can run. For example, it accepts <code>BEGIN</code> and <code>ALTER TABLE</code>, but
     the next step refuses them. The message is, for example, <code>Unsupported SQL statement: BEGIN</code>. To
     change the dialect, set <code>datafusion.sql_parser.dialect</code>. The default is <code>generic</code>.</p>
-  <p class="mute">Source: <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/sql/src/parser.rs">parser.rs</a>. The syntax tree in the figure is a
+  <p class="mute">Source: <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/sql/src/parser.rs">parser.rs</a>. The syntax tree in the figure is a
     short version.</p>
 
   <h2>Types come after names</h2>
@@ -104,7 +104,7 @@ later    amount &gt; Int32(20)</pre>
     for each row. The engine can also use this filter to <a href="data-sources-parquet.html">skip parts of a
     file</a>.</p>
   <p class="mute">Source:
-    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/optimizer/src/analyzer/type_coercion.rs">type_coercion.rs</a>.</p>
+    <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/optimizer/src/analyzer/type_coercion.rs">type_coercion.rs</a>.</p>
 </main>
 <script src="../assets/databases.js"></script>
 <script src="../assets/site.js"></script>
