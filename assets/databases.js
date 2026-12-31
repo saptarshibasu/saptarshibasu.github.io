@@ -11,7 +11,7 @@ const GROUPS = [
 ];
 
 // The standard topics: [file, title, group, what it answers]. Every database uses these file
-// names, so readers can compare databases and the switcher can stay on the same topic.
+// names, so the switcher can stay on the same topic.
 const TOPICS = [
   ['index.html', 'Overview', 'Start', 'Key facts, the data model and a map of the parts'],
   ['core-ideas.html', 'Core ideas', 'Start', 'The ideas that make it different'],
