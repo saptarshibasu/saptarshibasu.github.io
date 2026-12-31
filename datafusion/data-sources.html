@@ -59,7 +59,7 @@
   </div>
 
   <h2>Splitting files between partitions</h2>
-  <p>A scan has <code>target_partitions</code> partitions, and each reads a list of file pieces. When the
+  <p>A scan has at most <code>target_partitions</code> partitions here, and each reads a list of file pieces. When the
     files are 1 MB or more in total, they are cut by <b>byte range</b>, wherever that falls. Move the
     slider for one file of 8 MB.</p>
   <div class="card">
