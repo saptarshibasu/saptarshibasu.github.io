@@ -20,10 +20,8 @@
   <p>The search goes from level to level. It starts at one node and follows all its relationships. The nodes
     that it reaches are the next <b>frontier</b>, and the search continues from them.</p>
   <p>This query asks which people Bob can reach. The star means many relationships in one path.</p>
-  <pre>MATCH p = (a:Person {name: 'Bob'})
-  -[:Follows* SHORTEST 1..5]-&gt;(b:Person)
-RETURN b.name, length(p)
-ORDER BY b.name;</pre>
+  <pre>MATCH p = (a:Person {name: 'Bob'})-[:Follows* SHORTEST 1..5]-&gt;(b:Person)
+RETURN b.name, length(p) ORDER BY b.name;</pre>
 
   <section class="figure" id="figure" aria-label="Interactive figure: a search from Bob, one hop at a time">
     <ol class="steps">

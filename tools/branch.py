@@ -75,6 +75,9 @@ def open_request(main, branch, title, body):
     if code == 0 and not url:
         code, out, error = gh('pr', 'create', '--base', main, '--head', branch, '--title', title, '--body-file', '-', text=body)
         url = ''.join(re.findall(r'https://\S+/pull/\d+', out)[:1])
+    elif code == 0 and '--body' in sys.argv:
+        # after more commits: the new title and text
+        code, _, error = gh('pr', 'edit', url, '--title', title, '--body-file', '-', text=body)
     if code or not url:
         return print('gh could not open the pull request: ' + error[:300]) or ''
     return url
