@@ -2,7 +2,7 @@
    One meaning for each mark: --acc = you can press it or you are here, --hi = you selected it, or the text is
    about it, a dark outline = it changed, a dashed edge = free or not there yet.
    A cell or a label has square corners. A button has round corners.
-   Text sizes: 13, 14, 15, 17, 18, 21, 32. Spaces: 4, 8, 12, 16, 24, 32, 48, 64.
+   Text sizes: 13, 14, 15, 17, 18, 21, 32, and a large title on the front page. Spaces: 4, 8, 12, 16, 24, 32, 48, 64.
    Surfaces: --bg is the page, --side the menu, --card a raised panel, --panel a drawing area or code on it.
    Color themes: every theme sets the same names. assets/theme.js has the list and sets data-theme.
    Text has a contrast of 4.5 or more in all of them, also white text on --main.
@@ -355,10 +355,14 @@ svg text{fill:var(--ink);font-size:15px}
 .deep a:hover{border-color:var(--acc);background:var(--accSoft)}
 /* front page: one row for each database */
 .front :is(header,main,footer){max-width:904px}
-.front header{margin-top:48px;padding:28px 32px;border-radius:6px;background:var(--main);box-shadow:var(--lift)}
-.front header :is(h1,p){color:#fff}
+/* the title is on the page itself: large, thin letters, and the last words bold */
+.front header{margin-top:72px;padding:0}
+.front h1{margin:0 0 20px;font-size:clamp(42px,8.4vw,84px);font-weight:300;line-height:1.02;letter-spacing:-.04em;color:var(--acc)}
+.front h1 b{display:block;color:inherit;font-weight:700}
+.front header p{max-width:46ch;font-size:clamp(17px,2vw,20px);line-height:1.55;color:var(--text)}
 .front :is(main,footer){padding-left:0;padding-right:0}
-.dbs{display:grid;gap:16px;list-style:none;margin:24px 0 0;padding:0!important;max-width:none!important}
+.front main{padding-top:24px}
+.dbs{display:grid;gap:16px;list-style:none;margin:0;padding:0!important;max-width:none!important}
 .dbs li{position:relative;display:flex;gap:4px 24px;justify-content:space-between;margin:0;padding:18px 32px;border-radius:6px;background:var(--card);box-shadow:var(--rise);font-size:15px;line-height:1.5;transition:box-shadow .15s}
 .dbs li:hover{box-shadow:var(--lift)}
 .dbs h3{margin:0}
@@ -412,7 +416,7 @@ svg text{fill:var(--ink);font-size:15px}
   .bar:not(.end) .again,.bar i{display:none}
   .bar span{white-space:nowrap}
   .card{padding:14px}
-  .front header{margin-top:16px;padding:20px 16px}
+  .front header{margin-top:36px;padding:0}
   .front :is(header,main,footer){width:auto;margin-left:12px;margin-right:12px}
   .dbs li{display:block;padding:16px}
   .dbs li>.mute{white-space:normal}
@@ -427,8 +431,8 @@ svg text{fill:var(--ink);font-size:15px}
 @media (max-width:359px){.compact{display:block;overflow-x:auto}}
 /* paper is white, and the strip of a figure needs no ink */
 @media print{
-  body,.figure>.say,.front header{background:#fff;box-shadow:none}
-  .figure>.say,.front header :is(h1,p){color:var(--ink)}
+  body,.figure>.say{background:#fff;box-shadow:none}
+  .figure>.say{color:var(--ink)}
   .sitebar,.skip,nav,.toc,.view,.next,.bar{display:none!important}
   .shell body{display:block}
 }
