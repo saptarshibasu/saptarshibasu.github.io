@@ -44,6 +44,7 @@ folder, building it there with the project's own build tool, and running it on t
 | `tools/new_topic.py` | Starts a topic and prints what to answer and where to look |
 | `tools/scout.py` | Lists the source files most likely to answer each topic |
 | `tools/check.py` | Checks links, source paths, structure and sizes: `python tools/check.py <id>` |
+| `tools/links.py` | Fills in short `src:` links and lists them in `SOURCES.md` |
 | `tools/layout.py` | Opens pages in a hidden browser at four widths and uses every control |
 | `tools/source.py` | Fetches, searches and prints a database's source code at the recorded commit |
 | `tools/status.py` | Says what is unfinished and what to do next |

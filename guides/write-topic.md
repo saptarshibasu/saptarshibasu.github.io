@@ -46,7 +46,8 @@ and limits its output.
   diagram when they fit there.
 - Write in your own words and draw your own diagrams. Never copy documentation text, figures,
   screenshots or logos. Keep code quotes short.
-- Link claims to the source at the recorded commit.
+- Link claims to the source. Write `href="src:path/in/the/repository"`: `tools/links.py` puts in the
+  address at the recorded commit.
 
 **Size.** Keep a page and a script under about 10,000 characters and HTML lines near 100. Move a
 script over 50 lines to `<page>.js`. Split a page with two subjects into parts named after the
@@ -68,7 +69,7 @@ values `class="compact"` to stop that. Example data goes in `<id>/data.js`.
 
 ## 4. Record and check
 
-1. In `SOURCES.md`, list in the page's section the files its claims came from, and remove the
-   `CHANGE-ME` line there. Every file the page links to must be listed.
+1. Run `python tools/links.py <id> <topic.html>`. It fills in the `src:` links and lists the linked
+   files in the page's section of `SOURCES.md`. Add by hand the files you used without a link.
 2. Follow `review-and-test.md`.
 3. Report what was written, what was checked and what was not. Then take the next topic, or stop.

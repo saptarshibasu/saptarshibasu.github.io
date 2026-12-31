@@ -25,6 +25,8 @@ def files_in(entry, key):
 def check_page(page):
     text, name = read(page), page.relative_to(ROOT).as_posix()
     ids = re.findall(r'\sid="([^"$]+)"', text)
+    if 'src:' in re.sub(r'<pre.*?</pre>', '', text, flags=re.S):
+        errors.append(f'{name}: short source links left; run python tools/links.py')
     if re.search(r'<\w[^>$]*\sid=[^"\'\s]', text):
         errors.append(f'{name}: put quotes around ids')
     for dup in {i for i in ids if ids.count(i) > 1}:

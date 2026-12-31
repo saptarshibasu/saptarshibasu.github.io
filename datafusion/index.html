@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en" data-db="datafusion">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Overview - Apache DataFusion internals</title>
+<meta name="description" content="Overview in Apache DataFusion: Key facts, the data model and a map of the parts.">
+<link rel="icon" href="../assets/icon.svg">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All databases</a></p></noscript>
+<nav aria-label="Topics"><div id="tabs"></div></nav>
+<header>
+  <h1>Overview</h1>
+  <p>An extensible query engine that runs SQL over Apache Arrow data inside your own program.</p>
+</header>
+<main>
+  <h2>At a glance</h2>
+  <div class="card"><table class="facts">
+    <tr><th>What it is</th><td>A query engine to build other systems with. It has no server and no
+      storage of its own</td></tr>
+    <tr><th>Data model</th><td>Tables of typed columns, held in memory as Apache Arrow</td></tr>
+    <tr><th>Query language</th><td>SQL, or the DataFrame API from Rust code</td></tr>
+    <tr><th>Runs as</th><td>A library inside your program; also a command-line tool,
+      <code>datafusion-cli</code></td></tr>
+    <tr><th>Written in</th><td>Rust</td></tr>
+    <tr><th>Reads and writes</th><td>Parquet, CSV, JSON and Arrow files, and Avro files if you turn that
+      feature on</td></tr>
+    <tr><th>Execution</th><td>Columnar, streaming and parallel: one stream of batches per
+      partition</td></tr>
+    <tr><th>Transactions, recovery</th><td>None. They are the work of the system built around it</td></tr>
+    <tr><th>Indexes</th><td>None of its own. It uses the statistics and Bloom filters inside
+      Parquet files</td></tr>
+    <tr><th>License</th><td>Apache License 2.0</td></tr>
+  </table>
+    <p class="mute">Source: <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/README.md">README.md</a>,
+      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/core/Cargo.toml">Cargo.toml</a>,
+      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/core/src/lib.rs">lib.rs</a>.</p></div>
+  <h2>How the parts fit together</h2>
+  <div id="map"></div>
+  <h2>One table, one query, one batch at a time</h2>
+  <p>These pages use one small table, <code>orders</code>. In memory its rows are not kept one after
+    another. Each column is one Arrow array, and a <b>record batch</b> is a group of such arrays with
+    the same number of rows. Choose a step to see which values the query touches.</p>
+  <pre id="sql"></pre>
+  <div class="card">
+    <div class="row" id="steps"></div>
+    <div id="batch"></div>
+    <p id="stepText"></p>
+  </div>
+  <p>Real batches hold up to 8,192 rows by default.</p>
+  <h2>What the application must bring</h2>
+  <p>DataFusion plans and runs queries. A complete database needs more, and that part is up to the
+    program that embeds it.</p>
+  <div class="card"><table>
+    <tr><th>Need</th><th>Who does it</th></tr>
+    <tr><td>Parse, plan, optimize and run a query</td><td>DataFusion</td></tr>
+    <tr><td>Read files on disk or in an object store</td><td>DataFusion, through the
+      <code>object_store</code> library</td></tr>
+    <tr><td>Remember tables after the program ends</td><td>The application. The built-in catalog is
+      only in memory</td></tr>
+    <tr><td>Network protocol, users and permissions</td><td>The application</td></tr>
+    <tr><td>Transactions, logging and recovery</td><td>The application or its table format</td></tr>
+    <tr><td>Running one query on several machines</td><td>Separate projects, such as Ballista. It can
+      send plans because they can be turned into bytes</td></tr>
+  </table></div>
+</main>
+<script src="../assets/databases.js"></script>
+<script src="../assets/site.js"></script>
+<script src="data.js"></script>
+<script>
+/* the example query, step by step */
+$('sql').textContent = query;
+const kept = orders.map(r => r[2] > 20);
+const totals = {};
+orders.forEach(([, city, n], i) => { if (kept[i]) totals[city] = (totals[city] || 0) + n; });
+const groups = Object.entries(totals);
+const steps = [
+  ['Read', () => grid($('batch'), columns, orders, {hi: (i, j) => j > 0, dim: (i, j) => j === 0}),
+    'Only city and amount are needed, so order_id is not read.'],
+  ['Filter', () => grid($('batch'), columns.slice(1), orders.map(r => r.slice(1)), {hi: i => kept[i], dim: i => !kept[i]}),
+    'amount > 20 is worked out for the whole column at once. The rows that pass go to a new batch.'],
+  ['Group', () => grid($('batch'), ['city', 'sum(amount)'], groups, {hi: () => true}),
+    'A hash table maps each city to a group number. A second array holds one running sum per group.'],
+  ['Sort', () => grid($('batch'), ['city', 'total'], [...groups].sort((a, b) => b[1] - a[1]), {hi: () => true}),
+    'The groups are sorted by total, largest first, and returned as a batch.']
+];
+choices($('steps'), steps.map(s => s[0]), i => { steps[i][1](); $('stepText').textContent = steps[i][2]; });
+</script>
+</body>
+</html>
