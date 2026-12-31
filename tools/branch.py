@@ -7,9 +7,11 @@ Usage: python tools/branch.py start <name>     make a branch and its own folder,
        python tools/branch.py clean            remove the folders and branches that are merged
 
 Folders are in .claude/worktrees/, which git ignores. "pr" can be repeated after more commits: it
-updates the same pull request. It never merges: the owner does. It opens the request with GitHub's own
-program "gh" if that is installed, and prints an address to open if not. Needs only Python and git.
+updates the same pull request. It never merges: the owner does. It opens the request with the GitHub CLI
+"gh". If gh is not installed or not signed in, it says so and prints an address to open. Needs only
+Python and git.
 """
+import os
 import re
 import shutil
 import subprocess
@@ -45,6 +47,34 @@ def worktrees():
 def fetch():
     if subprocess.run(['git', '-C', str(ROOT), 'fetch', '-q', '--prune', 'origin']).returncode:
         print('Cannot reach GitHub: this uses what was fetched last.')
+
+
+def find_gh():
+    """The GitHub CLI. A program that started before the installation does not have it on its PATH."""
+    usual = [Path(os.environ.get('ProgramFiles', 'C:/Program Files')) / 'GitHub CLI/gh.exe',
+             Path('/opt/homebrew/bin/gh'), Path('/usr/local/bin/gh')]
+    return shutil.which('gh') or next((str(p) for p in usual if p.exists()), None)
+
+
+def open_request(main, branch, title, body):
+    """The address of the open pull request of this branch, made now if there is none. '' if gh cannot do it."""
+    program = find_gh()
+    if not program:
+        return print('The GitHub CLI is not installed. guides/branches.md says how.') or ''
+
+    def gh(*args, text=None):
+        done = subprocess.run([program, *args], cwd=ROOT, capture_output=True, input=text and text.encode())
+        return done.returncode, done.stdout.decode('utf-8', 'replace').strip(), done.stderr.decode('utf-8', 'replace').strip()
+
+    if gh('auth', 'status')[0]:
+        return print('The GitHub CLI is not signed in. The owner must run: gh auth login') or ''
+    code, url, error = gh('pr', 'list', '--head', branch, '--state', 'open', '--json', 'url', '--jq', '.[0].url')
+    if code == 0 and not url:
+        code, out, error = gh('pr', 'create', '--base', main, '--head', branch, '--title', title, '--body-file', '-', text=body)
+        url = ''.join(re.findall(r'https://\S+/pull/\d+', out)[:1])
+    if code or not url:
+        return print('gh could not open the pull request: ' + error[:300]) or ''
+    return url
 
 
 def files(branch, base):
@@ -144,14 +174,9 @@ def pr(args):
     git('push', '-q', '-u', 'origin', branch)
     print(f'Pushed {branch}.')
     body = body or '\n'.join('- ' + x for x in git('log', '--no-merges', '--reverse', '--format=%s', f'{base}..HEAD').splitlines())
-    if shutil.which('gh'):
-        def gh(*a, text=None):
-            return subprocess.run(['gh', *a], cwd=ROOT, capture_output=True, input=text and text.encode())
-        made = gh('pr', 'create', '--base', main, '--head', branch, '--title', title, '--body-file', '-', text=body)
-        old = made if made.returncode == 0 else gh('pr', 'view', branch, '--json', 'url', '--jq', '.url')
-        if old.returncode == 0:
-            return print('Pull request: ' + old.stdout.decode().strip().splitlines()[-1])
-        print('gh could not open it: ' + made.stderr.decode('utf-8', 'replace').strip()[:300])
+    url = open_request(main, branch, title, body)
+    if url:
+        return print('Pull request: ' + url)
     repo = re.sub(r'^(https://[^/]*/|git@[^:]*:)|\.git$', '', git('remote', 'get-url', 'origin'))
     print('Open this address and choose "Create pull request" (if one is open already, it is updated):\n'
           f'https://github.com/{repo}/compare/{main}...{branch}?' + urlencode({'quick_pull': 1, 'title': title, 'body': body[:4000]}))

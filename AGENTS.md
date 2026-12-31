@@ -53,7 +53,7 @@ The scripts in `tools/`. Each prints its full usage when started with `-h`: do n
 
 | Script | Use it to |
 |---|---|
-| `branch.py` | start a branch with its own folder, see the work of other sessions, open a pull request |
+| `branch.py` | start a branch with its own folder, see the work of other sessions, open a pull request with the GitHub CLI |
 | `status.py` | see what is unfinished and what to do next |
 | `new_db.py`, `scout.py` | set up a new database; list the source files likely to answer each topic |
 | `new_topic.py` | start a topic: prints what to answer and where to look |
