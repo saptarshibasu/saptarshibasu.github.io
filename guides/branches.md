@@ -3,12 +3,16 @@
 Each piece of work has its own branch, and the owner merges it through a pull request.
 
 The work is in the **main folder**, on its branch, so the owner can open `index.html` there and see each
-change before the merge. Only if another branch is already at work there, the new one gets a folder of its
-own. After a merge, the scripts bring the main folder back to the newest main branch.
+change before the merge. If the branch there is finished and waits for the merge, the new branch continues from
+it in the main folder, so the owner sees both. Only if work there is not finished, the new branch gets a folder of
+its own. After a merge, the scripts bring the main folder back to the newest main branch.
 
 ## Start
 
 Do this before you change the first file. Reading and answering questions need no branch.
+
+If the owner asks for one more change in the same conversation, and your branch is not merged yet, do not start
+another branch: commit on the same one and run `pr` again.
 
 1. `python tools/branch.py start <name>`, with a name for the work, for example `fix-tabs`. If the
    session already has its own folder, the script says so, and makes the branch there if it has none:
@@ -24,6 +28,8 @@ One database belongs to one session at a time for an update to a new version: it
 Do not touch the folder of another session, also not the main folder if another branch is there. Do not use
 `git stash`: all of them share it. Never change the branch of the main folder by hand.
 
+If your work is in a separate folder, say so in the first line of your answer: the owner does not see it in the main folder.
+
 When you show the owner a change, give the full path of `index.html`, or of the changed page, in the folder of
 your branch. `python tools/branch.py list` prints it for each branch.
 
@@ -36,7 +42,9 @@ your branch. `python tools/branch.py list` prints it for each branch.
    pull request with the GitHub CLI. If it prints an address instead, read the reason that it gives, and
    see "The GitHub CLI" below.
 3. Give the owner the link. **Never merge, and never push to the main branch.**
-4. For a correction after that, commit on the same branch and run the same command.
+4. For a correction after that, commit on the same branch and run the same command. If the main folder is on
+   another branch by then, run `start` with a new name first.
+5. If a branch continues from one that is not merged, tell the owner that its pull request includes both.
 
 After the owner merged it, `python tools/branch.py clean` removes the branch and its folder, and brings the
 main folder to the newest main branch.

@@ -9,7 +9,7 @@ GitHub Pages and opened from disk.
 work and the next step. Where `python` does not exist, use `python3` in every command.
 
 **Before you change a file, start a branch:** `python tools/branch.py start <name>`, then work only in
-the folder that it prints: the main folder, or a separate one if another session is at work there. `guides/branches.md` says
+the folder that it prints: the main folder, or a separate one if work there is not finished. `guides/branches.md` says
 how, and how to end with a pull request.
 
 This file is a router. Find your task, open only the guide it names, and open the next guide when

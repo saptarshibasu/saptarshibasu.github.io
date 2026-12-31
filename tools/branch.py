@@ -8,8 +8,9 @@ Usage: python tools/branch.py start <name>     make a branch, and print the fold
        python tools/branch.py clean            remove the folders and branches that are merged
 
 The first piece of work is in the main folder, which switches to its branch: the owner sees it there before
-the merge. If another branch is at work there, "start" makes a separate folder in .claude/worktrees/, which
-git ignores. After the merge the main folder goes back to the newest main branch: "start", "clean", "update"
+the merge. If the branch there is finished and only waits for the owner, the new branch continues from it in the
+main folder, so the owner sees both. Only if work there is not finished, "start" makes a separate folder in
+.claude/worktrees/, which git ignores. After the merge the main folder goes back to the newest main branch: "start", "clean", "update"
 and status.py do this. "pr" can be repeated after more commits: it updates the same pull request. It never merges: the owner does. It opens the request with the GitHub CLI
 "gh". If gh is not installed or not signed in, it says so and prints an address to open. Needs only
 Python and git.
@@ -111,6 +112,15 @@ def work():
     return found
 
 
+def waiting(folder):
+    """The branch of the main folder if it is finished: all of it is committed and pushed. '' if somebody still works on it."""
+    here = git('branch', '--show-current', cwd=folder)
+    if not here or here == main_name() or git('status', '--short', cwd=folder):
+        return ''
+    pushed = git('rev-parse', '--verify', '-q', f'refs/remotes/origin/{here}', need=False)
+    return here if pushed and pushed == git('rev-parse', here) else ''
+
+
 def update(quiet=False):
     """The main folder on the newest main branch, if its own branch is merged and it has no changes. False if it is in use."""
     main, folder = main_name(), main_folder()
@@ -161,10 +171,16 @@ def start(name):
         git('switch', '-q', '--no-track', '-c', name, base, cwd=main_folder())
         print(f'Branch {name}, in the main folder:\n{main_folder().as_posix()}\nWork there. The owner sees it in index.html of that folder.')
         return show(overlap=False, but=name)
+    before = waiting(main_folder())
+    if before:
+        git('switch', '-q', '--no-track', '-c', name, cwd=main_folder())
+        print(f'Branch {name}, in the main folder:\n{main_folder().as_posix()}\nWork there. The owner sees it in index.html of that folder.\n'
+              f'It continues from {before}, which is not merged yet, so its pull request includes that work. Say so in the body.')
+        return show(overlap=False, but=name)
     folder = main_folder() / '.claude/worktrees' / name.replace('/', '-')
     git('worktree', 'add', '-q', '--no-track', '-b', name, str(folder), base)
-    print(f'The main folder is in use, so {name} has its own folder:\n{folder.as_posix()}\nChange files only there. '
-          'The owner sees it in index.html of that folder.')
+    print(f'The main folder has work that is not finished, so {name} has its own folder:\n{folder.as_posix()}\nChange files only there. '
+          'The owner does not see it in the main folder: tell them so, with the full path of the changed page.')
     show(overlap=False, but=name)
 
 
@@ -185,6 +201,8 @@ def show(overlap=True, but=''):
         return
     for i, one in enumerate(all_work):
         for two in all_work[i + 1:]:
+            if git('merge-base', one[0], two[0], need=False) in (git('rev-parse', one[0]), git('rev-parse', two[0])):
+                continue    # one continues from the other
             both = (one[3] | set(one[4])) & (two[3] | set(two[4]))
             if both and not merged(one[0], base) and not merged(two[0], base):
                 print(f'Both {one[0]} and {two[0]} change: {", ".join(sorted(both)[:8])}' + (' ...' if len(both) > 8 else ''))
