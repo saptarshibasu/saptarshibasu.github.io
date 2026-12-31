@@ -6,15 +6,7 @@ const lines = [
 ];
 const fig = steps($('figure'), {
   names: ['Next: the first operation', 'Show me', 'Next: the second operation', 'Next: use it in a filter'],
-  guess: {
-    at: 1,
-    answers: [
-      ['0', '<b>No.</b> NULL is not the number 0. It means that no value is known.'],
-      ['NULL', '<b>✓ Yes.</b> An unknown number times 2 is also unknown.'],
-      ['The query stops with an error', '<b>No.</b> NULL is a permitted input. The engine computes the other rows as usual.']
-    ],
-    shown: 'The result is NULL, because an unknown number times 2 is also unknown.'
-  },
+  notes: {2: 'The result is NULL, because an unknown number times 2 is also unknown.'},
   draw: i => {
     lines.forEach(([, from, list], n) => {
       rows[n].innerHTML = '';
@@ -38,16 +30,6 @@ const rows = lines.map(([name]) => {
 const note = el('p', {className: 'label'}, fig.picture);
 fig.show(0);
 
-ask($('check1'), [
-  ['One time', 'One vector has up to 2,048 rows, so one start is not sufficient for 10,000 rows.'],
-  ['At least five times', 'One vector has up to 2,048 rows, and 10,000 rows need at least five vectors.', true],
-  ['10,000 times', 'One start computes a full vector. It does not compute one row alone.']
-]);
-ask($('check2'), [
-  ['Yes', 'The engine does not know that the age is more than 60. The result is NULL, and a filter keeps only true.'],
-  ['No', 'The result of the comparison is NULL. A filter keeps only the rows with true.', true],
-  ['The query fails', 'NULL is a permitted input. The result of the comparison is NULL.']
-]);
 
 /* AND / OR with NULL */
 const nullState = { op: 0, lhs: 0, rhs: 0 };

@@ -15,8 +15,6 @@
 <nav aria-label="Topics"><div id="tabs"></div></nav>
 <header>
   <h1>How does a partitioned table skip data?</h1>
-  <p class="meta"><span>About 4 minutes</span> <span>You need: <a href="storage.html">Where is the data on disk?</a></span>
-    <a href="#details">Go to the details</a></p>
 </header>
 <main>
   <p>A partitioned table is one name for several tables, the <b>partitions</b>. For example, each partition
@@ -46,87 +44,74 @@
   <p><b>The filter must use the partition key.</b> This is the column that decides the partition of a row.
     Here it is <code>time</code>. Compare it directly with a value, not inside a function.</p>
 
-  <h2>Check yourself</h2>
-  <div class="check" id="check1"><p>You insert a row for 5 December. The table has no partition for this day.
-    What happens?</p></div>
-  <div class="check" id="check2"><p>You do not need the rows of 19 November any more. Can you drop only this
-    partition?</p></div>
-
-  <h2 id="details">In depth</h2>
-  <p>All other facts, with links to the source code. <button id="openAll">Open all</button></p>
-  <details>
-    <summary>Where the partitions are, and three ways to divide a table</summary>
-    <p>A <b>partitioned</b> node table is one name for several tables. Each <b>partition</b> is a complete
-      node table with its own data file. It holds the rows with certain values of the <b>partition
-      key</b>. All files are on one machine.</p>
-    <div class="card">
-      <div class="tree"><b>Orders</b>: the columns and the list of partitions, but no rows
-        <div class="tree"><code>Orders_p0</code> in <code>shop.Orders_p0.db</code></div>
-        <div class="tree"><code>Orders_p1</code> in <code>shop.Orders_p1.db</code></div>
-        <div class="tree"><code>Orders_p2</code> in <code>shop.Orders_p2.db</code></div></div>
-      <p class="mute">Next to the main file, <code>shop.db</code>. Source:
-        <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/partition_storage_registry.cpp">partition_storage_registry.cpp</a>, <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/catalog/catalog.cpp">catalog.cpp</a>.</p>
-    </div>
-    <p>There are three ways to choose the partition of a row. You cannot partition relationship tables.</p>
-    <div class="card">
-      <table><tr><th>Method</th><th>Rule</th><th>When partitions start to exist</th><th>Key is NULL</th></tr>
-        <tr><td><code>PARTITION BY HASH (region) PARTITIONS 4</code></td><td>the remainder of the hash
-          value of the key, divided by 4</td><td>all at the start</td><td>allowed</td></tr>
-        <tr><td><code>PARTITION BY LIST (region)</code></td><td>one partition for each different
-          value</td><td>when the first row with a value arrives. An empty <code>_p0</code> exists from the
-            start and stays empty, so the first value goes to <code>_p1</code></td><td>error</td></tr>
-        <tr><td><code>PARTITION BY RANGE (time) INTERVAL '1 day'</code></td><td>one partition for
-          each day</td><td>when the first row of a day arrives</td><td>error</td></tr>
-      </table>
-      <p class="mute">Source:
-        <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/processor/partition_routing.cpp">partition_routing.cpp</a>,
-        <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/binder/bind/bind_ddl.cpp">bind_ddl.cpp</a>.</p>
-    </div>
-    <p>One day is the only possible interval. For a timestamp with a time zone, it is the day in UTC.</p>
-  </details>
-  <details>
-    <summary>How a write finds the partition</summary>
-    <p>Add rows to a table with one partition for each day. The partition numbers follow the order in
-      which the days arrive, not the calendar.</p>
-    <div class="card">
-      <div class="row" id="add"></div>
-      <div id="dayParts"></div>
-      <p id="addText"></p>
-    </div>
-    <p>The transaction that needs a new partition creates it. If that transaction rolls back, the
-      partition no longer exists. You can also write to a partition with its own name. The partition
-      refuses a row with a key of another partition.</p>
-  </details>
-  <details>
-    <summary>Partition pruning: when the engine can skip partitions</summary>
-    <p>A query on the whole table reads all partitions. <b>Partition pruning</b> skips the partitions that
-      cannot hold a match.</p>
+  <h2>Where the partitions are, and three ways to divide a table</h2>
+  <p>A <b>partitioned</b> node table is one name for several tables. Each <b>partition</b> is a complete
+    node table with its own data file. It holds the rows with certain values of the <b>partition
+    key</b>. All files are on one machine.</p>
+  <div class="card">
+    <div class="tree"><b>Orders</b>: the columns and the list of partitions, but no rows
+      <div class="tree"><code>Orders_p0</code> in <code>shop.Orders_p0.db</code></div>
+      <div class="tree"><code>Orders_p1</code> in <code>shop.Orders_p1.db</code></div>
+      <div class="tree"><code>Orders_p2</code> in <code>shop.Orders_p2.db</code></div></div>
+    <p class="mute">Next to the main file, <code>shop.db</code>. Source:
+      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/partition_storage_registry.cpp">partition_storage_registry.cpp</a>, <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/catalog/catalog.cpp">catalog.cpp</a>.</p>
+  </div>
+  <p>There are three ways to choose the partition of a row. You cannot partition relationship tables.</p>
+  <div class="card">
+    <table><tr><th>Method</th><th>Rule</th><th>When partitions start to exist</th><th>Key is NULL</th></tr>
+      <tr><td><code>PARTITION BY HASH (region) PARTITIONS 4</code></td><td>the remainder of the hash
+        value of the key, divided by 4</td><td>all at the start</td><td>allowed</td></tr>
+      <tr><td><code>PARTITION BY LIST (region)</code></td><td>one partition for each different
+        value</td><td>when the first row with a value arrives. An empty <code>_p0</code> exists from the
+          start and stays empty, so the first value goes to <code>_p1</code></td><td>error</td></tr>
+      <tr><td><code>PARTITION BY RANGE (time) INTERVAL '1 day'</code></td><td>one partition for
+        each day</td><td>when the first row of a day arrives</td><td>error</td></tr>
+    </table>
     <p class="mute">Source:
-        <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/optimizer/partition_pruning.cpp">partition_pruning.cpp</a>.</p>
-    <p>For HASH and LIST tables, pruning works only with <code>=</code>. The value must be a constant or a
-      parameter, with exactly the type of the partition key. Check the result with <code>EXPLAIN</code>:
-      the scan lists the partitions that it reads.</p>
-  </details>
-  <details>
-    <summary>What you can change in a partitioned table</summary>
-    <p>Rows never move from one partition to another. The engine does not balance the partitions.</p>
-    <div class="card">
-      <table><tr><th>Action</th><th>Allowed?</th></tr>
-        <tr><td>Change the partition key of a row</td><td>no. Delete the row and insert it
-          again</td></tr>
-        <tr><td>Change the number of HASH partitions</td><td>no. Copy the rows into a new
-          table</td></tr>
-        <tr><td>Drop one partition, for example an old day</td><td>no. You can drop only the whole table</td></tr>
-        <tr><td>Add, remove or rename a property</td><td>no. You can change only the name of the table and
-          its comment</td></tr>
-        <tr><td><code>CREATE INDEX</code> or <code>UNIQUE</code></td><td>no. Each partition has its own
-          primary key index, so a key is unique only in its partition</td></tr>
-        <tr><td>Relationships</td><td>with HASH and LIST, they connect to each partition that exists at
-          that time. With days, you name one partition</td></tr>
-      </table>
-    </div>
-    <p><a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/docs/partitioning.md">The partitioning guide</a> has all rules, and plans for later versions. One part of it is not current. It says that the engine does not yet support separate files for partitions, but the code supports them.</p>
-  </details>
+      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/processor/partition_routing.cpp">partition_routing.cpp</a>,
+      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/binder/bind/bind_ddl.cpp">bind_ddl.cpp</a>.</p>
+  </div>
+  <p>One day is the only possible interval. For a timestamp with a time zone, it is the day in UTC.</p>
+
+  <h2>How a write finds the partition</h2>
+  <p>Add rows to a table with one partition for each day. The partition numbers follow the order in
+    which the days arrive, not the calendar.</p>
+  <div class="card">
+    <div class="row" id="add"></div>
+    <div id="dayParts"></div>
+    <p id="addText"></p>
+  </div>
+  <p>The transaction that needs a new partition creates it. If that transaction rolls back, the
+    partition no longer exists. You can also write to a partition with its own name. The partition
+    refuses a row with a key of another partition.</p>
+
+  <h2>Partition pruning: when the engine can skip partitions</h2>
+  <p>A query on the whole table reads all partitions. <b>Partition pruning</b> skips the partitions that
+    cannot hold a match.</p>
+  <p class="mute">Source:
+      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/optimizer/partition_pruning.cpp">partition_pruning.cpp</a>.</p>
+  <p>For HASH and LIST tables, pruning works only with <code>=</code>. The value must be a constant or a
+    parameter, with exactly the type of the partition key. Check the result with <code>EXPLAIN</code>:
+    the scan lists the partitions that it reads.</p>
+
+  <h2>What you can change in a partitioned table</h2>
+  <p>Rows never move from one partition to another. The engine does not balance the partitions.</p>
+  <div class="card">
+    <table><tr><th>Action</th><th>Allowed?</th></tr>
+      <tr><td>Change the partition key of a row</td><td>no. Delete the row and insert it
+        again</td></tr>
+      <tr><td>Change the number of HASH partitions</td><td>no. Copy the rows into a new
+        table</td></tr>
+      <tr><td>Drop one partition, for example an old day</td><td>no. You can drop only the whole table</td></tr>
+      <tr><td>Add, remove or rename a property</td><td>no. You can change only the name of the table and
+        its comment</td></tr>
+      <tr><td><code>CREATE INDEX</code> or <code>UNIQUE</code></td><td>no. Each partition has its own
+        primary key index, so a key is unique only in its partition</td></tr>
+      <tr><td>Relationships</td><td>with HASH and LIST, they connect to each partition that exists at
+        that time. With days, you name one partition</td></tr>
+    </table>
+  </div>
+  <p><a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/docs/partitioning.md">The partitioning guide</a> has all rules, and plans for later versions. One part of it is not current. It says that the engine does not yet support separate files for partitions, but the code supports them.</p>
 </main>
 <script src="../assets/databases.js"></script>
 <script src="../assets/site.js"></script>

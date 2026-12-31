@@ -73,15 +73,6 @@ const DATABASES = [
     version: '0.25.0',
     source: 'https://github.com/LadybugDB/ladybug/tree/6dacef83c43dff8629d173f2462b7735c863b729',
     date: '2026-12-25', // of that commit
-    // the lessons for a new reader, in order: [file, the question that it answers]
-    start: [
-      ['index.html', 'What is LadybugDB?'],
-      ['query-journey.html', 'What happens to one query?'],
-      ['storage.html', 'Where is the data on disk?'],
-      ['storage-csr.html', 'How does the database find who Alice follows?'],
-      ['transactions.html', 'Who sees a change, and when?'],
-      ['memory.html', 'What happens if the memory is full?']
-    ],
     // for readers with experience: [page or page#id, technical name], shown on the Overview
     deep: [
       ['query-planning.html#intersect', 'Worst-case optimal joins'],
@@ -122,14 +113,6 @@ const DATABASES = [
     version: '56.1.0',
     source: 'https://github.com/apache/datafusion/tree/f473f56dcbd4247c8c1ce38c42f674e1d58a5496',
     date: '2026-12-24', // of that commit
-    start: [
-      ['index.html', 'What is Apache DataFusion?'],
-      ['query-journey.html', 'What happens to one query?'],
-      ['query-execution.html', 'How do rows move through a plan?'],
-      ['partitioning.html', 'How do threads share one query?'],
-      ['data-sources-parquet.html', 'How does a query skip data without an index?'],
-      ['memory.html', 'What happens if a query reaches its memory limit?']
-    ],
     deep: [
       ['query-execution-joins.html#dynamic', 'Dynamic filters'],
       ['query-execution-joins.html#joins', 'Seven join algorithms'],

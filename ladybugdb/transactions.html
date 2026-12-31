@@ -15,8 +15,6 @@
 <nav aria-label="Topics"><div id="tabs"></div></nav>
 <header>
   <h1>Who sees a change, and when?</h1>
-  <p class="meta"><span>About 5 minutes</span> <span>You need: <a href="storage.html">Where is
-    the data on disk?</a></span> <a href="#details">Go to the details</a></p>
 </header>
 <main>
   <p>Each <b>transaction</b> sees the database as it was at one moment: the moment when the transaction
@@ -56,59 +54,46 @@
   </section>
   <p>What happens after a crash at each step: <a href="recovery.html">Logging and recovery</a>.</p>
 
-  <h2>Check yourself</h2>
-  <div class="check" id="check1"><p>A reader started at time 5. At time 6, Bob is deleted. At time 9, the same
-    reader reads again. Does it see Bob?</p></div>
-  <div class="check" id="check2"><p>Two open transactions change the age of Carol. What does the second one
-    get?</p></div>
+  <h2>The exact rule for one row</h2>
+  <p>A row can have an insert version and a delete version. Each version is the ID of the transaction that
+    writes it. At commit, the commit timestamp replaces the ID.</p>
+  <p>A reader sees its own changes, and the changes that were committed before it started. A row is visible
+    if the reader sees its insert and does not see its delete.</p>
+  <p>A version number also shows if the change is committed. The ID of an open transaction is always much
+    larger than any commit timestamp.</p>
 
-  <h2 id="details">In depth</h2>
-  <p>All other facts, with links to the source code. <button id="openAll">Open all</button></p>
-  <details>
-    <summary>The exact rule for one row</summary>
-    <p>A row can have an insert version and a delete version. Each version is the ID of the transaction that
-      writes it. At commit, the commit timestamp replaces the ID.</p>
-    <p>A reader sees its own changes, and the changes that were committed before it started. A row is visible
-      if the reader sees its insert and does not see its delete.</p>
-    <p>A version number also shows if the change is committed. The ID of an open transaction is always much
-      larger than any commit timestamp.</p>
-  </details>
-  <details id="row-versions">
-    <summary>Where the versions are</summary>
-    <table>
-      <thead><tr><th>Where</th><th>What is there</th></tr></thead>
-      <tbody>
-        <tr><td><b>Row versions</b>, in memory</td><td><a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/include/storage/table/version_info.h">VersionInfo</a>:
-          the insert and delete version numbers of rows, in blocks of 2,048</td></tr>
-        <tr><td><b>Updated values</b>, in memory</td><td><a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/include/storage/table/update_info.h">UpdateInfo</a>:
-          new values, until a checkpoint writes them into the columns</td></tr>
-        <tr><td><b>Undo buffer</b>, one for each transaction</td><td><a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/include/storage/undo_buffer.h">UndoBuffer</a>:
-          what the transaction inserted, deleted or updated. Commit and rollback use it</td></tr>
-        <tr><td><b>WAL file</b></td><td>the changes of committed transactions, for recovery. The log does not
-          contain data from COPY. COPY causes a checkpoint instead</td></tr>
-        <tr><td><b>Data file</b></td><td>after a checkpoint, <a href="storage-metadata.html#row-versions">insert
-          and delete status in the metadata</a></td></tr>
-      </tbody>
-    </table>
-  </details>
-  <details>
-    <summary>The four steps of a commit, with the names in the source</summary>
-    <ol>
-      <li><b>Write.</b> New rows go to LocalStorage, undo records to the UndoBuffer, and log records to a
-        LocalWAL. By default several write transactions can run at the same time
-        (<code>enable_multi_writes</code>).</li>
-      <li><b>Log.</b> At commit, the transaction writes the LocalWAL to the shared WAL.</li>
-      <li><b>Publish.</b> The transaction commits LocalStorage and UndoBuffer, in WAL order.</li>
-      <li><b>Checkpoint.</b> The Checkpointer applies the changes to the data files.</li>
-    </ol>
-  </details>
-  <details>
-    <summary>Commits that run a checkpoint immediately</summary>
-    <p>COPY FROM into a native database runs a checkpoint at commit if <code>auto_checkpoint</code> is on. Some
-      CREATE INDEX statements do the same.</p>
-    <p>Such a commit first waits until other write transactions end. If this takes too long, the commit fails
-      and the transaction rolls back.</p>
-  </details>
+  <h2 id="row-versions">Where the versions are</h2>
+  <table>
+    <thead><tr><th>Where</th><th>What is there</th></tr></thead>
+    <tbody>
+      <tr><td><b>Row versions</b>, in memory</td><td><a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/include/storage/table/version_info.h">VersionInfo</a>:
+        the insert and delete version numbers of rows, in blocks of 2,048</td></tr>
+      <tr><td><b>Updated values</b>, in memory</td><td><a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/include/storage/table/update_info.h">UpdateInfo</a>:
+        new values, until a checkpoint writes them into the columns</td></tr>
+      <tr><td><b>Undo buffer</b>, one for each transaction</td><td><a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/include/storage/undo_buffer.h">UndoBuffer</a>:
+        what the transaction inserted, deleted or updated. Commit and rollback use it</td></tr>
+      <tr><td><b>WAL file</b></td><td>the changes of committed transactions, for recovery. The log does not
+        contain data from COPY. COPY causes a checkpoint instead</td></tr>
+      <tr><td><b>Data file</b></td><td>after a checkpoint, <a href="storage-metadata.html#row-versions">insert
+        and delete status in the metadata</a></td></tr>
+    </tbody>
+  </table>
+
+  <h2>The four steps of a commit, with the names in the source</h2>
+  <ol>
+    <li><b>Write.</b> New rows go to LocalStorage, undo records to the UndoBuffer, and log records to a
+      LocalWAL. By default several write transactions can run at the same time
+      (<code>enable_multi_writes</code>).</li>
+    <li><b>Log.</b> At commit, the transaction writes the LocalWAL to the shared WAL.</li>
+    <li><b>Publish.</b> The transaction commits LocalStorage and UndoBuffer, in WAL order.</li>
+    <li><b>Checkpoint.</b> The Checkpointer applies the changes to the data files.</li>
+  </ol>
+
+  <h2>Commits that run a checkpoint immediately</h2>
+  <p>COPY FROM into a native database runs a checkpoint at commit if <code>auto_checkpoint</code> is on. Some
+    CREATE INDEX statements do the same.</p>
+  <p>Such a commit first waits until other write transactions end. If this takes too long, the commit fails
+    and the transaction rolls back.</p>
   <p class="related">Related: <a href="writes.html">Writes and maintenance</a>,
     <a href="storage-metadata.html#row-versions">row versions on disk</a>.</p>
 </main>

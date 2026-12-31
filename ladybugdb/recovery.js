@@ -3,15 +3,7 @@ const first = ['BEGIN', 'insert Eve', 'COMMIT'], second = ['BEGIN', 'insert Fran
 const memory = [['Eve', 'on changed'], ['lost', 'free changed'], ['?', 'free'], ['Eve', 'on changed'], ['Eve', 'on']];
 const fig = steps($('figure'), {
   names: ['Next: power failure', 'Next: open again', 'Show me', 'Next: clean the log'],
-  guess: {
-    at: 2,
-    answers: [
-      ['Both rows', '<b>No.</b> The log has no <code>COMMIT</code> record for Frank, so recovery does not use his records.'],
-      ['Only Eve', '<b>✓ Yes.</b> The log has the <code>COMMIT</code> record of transaction 1. It has none for transaction 2.'],
-      ['None of them', '<b>No.</b> The data file does not have Eve, but the log does. Recovery reads the log.']
-    ],
-    shown: 'Only Eve. The log has the <code>COMMIT</code> record of transaction 1. It has none for transaction 2.'
-  },
+  notes: {3: 'Only Eve. The log has the <code>COMMIT</code> record of transaction 1. It has none for transaction 2.'},
   draw: i => {
     log.innerHTML = '';
     const line = (names, cls) => names.forEach(textContent => el('div', {className: 'cell' + cls, textContent}, log));
@@ -30,15 +22,6 @@ el('div', {className: 'cell free', textContent: 'no Eve, no Frank'}, part('Data 
 el('p', {className: 'label', textContent: 'Simplified: the start of the log file is not in the picture.'}, fig.picture);
 fig.show(0);
 
-ask($('check1'), [
-  ['Yes', 'The answer comes only after the records are on the disk. Recovery applies them from the log.'],
-  ['No', 'The records are in the log on the disk, and recovery applies them.', true]
-]);
-ask($('check2'), [
-  ['It uses the old data file', 'Some old pages have new contents already. Recovery must complete the copy.'],
-  ['It copies the pages again', 'The new pages are still in a separate file. Recovery can copy a page two times without damage.', true],
-  ['It refuses to open', 'This crash is a normal case. The new pages are still in a separate file.']
-]);
 
 /* commit crash */
 const commitCrash = [

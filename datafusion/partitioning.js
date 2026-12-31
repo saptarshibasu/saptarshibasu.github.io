@@ -11,15 +11,7 @@ const partial = inTurn.map(sums);
 const moved = [0, 1].map(s => partial.flatMap((list, from) => list.filter(([city]) => hashed[city] === s).map(([city, sum]) => [from, city, sum])));
 const fig = steps($('figure'), {
   names: ['Next: round robin', 'Next: add', 'Show me', 'Next: final totals'],
-  guess: {
-    at: 2,
-    answers: [
-      ['One thread adds all orders again', '<b>No.</b> The first sums are correct for a part of the orders. The engine adds these sums and does not start again.'],
-      ['It moves both sums to one stream', '<b>✓ Yes.</b> The hash of the city gives the stream. That stream can then add the two sums.'],
-      ['Your program adds them', '<b>No.</b> The query must return one row for each city, so the engine adds them.']
-    ],
-    shown: 'It moves both sums to one stream. The hash of the city gives the stream.'
-  },
+  notes: {3: 'It moves both sums to one stream. The hash of the city gives the stream.'},
   draw: i => {
     streams.innerHTML = '';
     if (!i) return lane('The file', orders.map((r, n) => [r[1], r[2], n % 2 ? '' : `batch ${n / 2 + 1}`]), '', 'one stream');
@@ -42,15 +34,6 @@ function lane(name, values, mark, note, changed = () => false) {
 }
 fig.show(0);
 
-ask($('check1'), [
-  ['Yes', 'The hash of Paris is always the same number. All sums for Paris go to one stream.'],
-  ['No', 'The hash of Paris is always the same number. All sums for Paris go to one stream.', true]
-]);
-ask($('check2'), [
-  ['All four streams get the same number of rows', 'The hash of Berlin is always the same, so its orders cannot go to four streams.'],
-  ['One stream does most of the work', 'All orders from Berlin go to one stream, and the other streams wait. DataFusion does not divide the rows of one value.', true],
-  ['The query fails', 'The result is correct. The query is only slower, because one stream has most of the work.']
-]);
 
 /* rows to streams */
 const place = {Berlin: 1, Paris: 3, Rome: 0};

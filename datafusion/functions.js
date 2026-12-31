@@ -2,15 +2,7 @@
 const batch = orders.slice(0, 4), twice = batch.map(order => order[2] * 2);
 const fig = steps($('figure'), {
   names: ['Next: the parts', 'Next: multiply', 'Show me', 'Next: compare'],
-  guess: {
-    at: 2,
-    answers: [
-      ['Four times, once for each row', '<b>No.</b> The multiplication gets the whole column in one call. The loop over the rows is inside the call.'],
-      ['Once', '<b>✓ Yes.</b> The multiplication gets the whole column. The loop over the rows is inside the call.'],
-      ['Never, it compiles the query first', '<b>No.</b> DataFusion does not compile an expression to machine code. It calls the multiplication, but only once for the batch.']
-    ],
-    shown: 'Once. The multiplication gets the whole column. The loop over the rows is inside the call.'
-  },
+  notes: {3: 'Once. The multiplication gets the whole column. The loop over the rows is inside the call.'},
   draw: i => {
     picture.innerHTML = '';
     const row = (name, values, mark = () => '') => {
@@ -29,15 +21,6 @@ const picture = el('div', {}, fig.picture);
 fig.picture.style.minHeight = '280px';
 fig.show(0);
 
-ask($('check1'), [
-  ['8,192', 'A constant is one single value that counts for every row. The engine does not copy it.'],
-  ['None', 'The constant stays one single value, and it counts for every row.', true]
-]);
-ask($('check2'), [
-  ['Two calls', 'One call multiplies the column, and one call compares the result with 60.', true],
-  ['One call for each row', 'A call works on the whole batch. The expression has two operations, so it needs two calls.'],
-  ['One call', 'Each operation is a part of the tree and has its own call: one multiplies, and one compares.']
-]);
 
 /* NULL results, all from the real engine */
 const nulls = [

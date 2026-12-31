@@ -15,8 +15,6 @@
 <nav aria-label="Topics"><div id="tabs"></div></nav>
 <header>
   <h1>What happens when you insert rows?</h1>
-  <p class="meta"><span>About 4 minutes</span> <span>You need: <a href="query-journey.html">What happens to one query?</a></span>
-    <a href="#details">Go to the details</a></p>
 </header>
 <main>
   <p>The table decides. If the table is a folder of files, an insert adds new files to the folder. It never
@@ -42,108 +40,91 @@
   <p><b>There is no transaction.</b> Files from a failed statement can stay in the folder, and a table on that
     folder reads them. Write to a new folder, and use the folder only after the statement succeeds.</p>
 
-  <h2>Check yourself</h2>
-  <div class="check" id="check1"><p>The table is a folder of files. You run <code>DELETE FROM orders WHERE city =
-    'Rome'</code>. What happens?</p></div>
-  <div class="check" id="check2"><p><code>COPY</code> writes a million rows to a folder and fails near the end.
-    What can be in the folder?</p></div>
+  <h2>Which tables can change</h2>
+  <p>Each type of table decides which changes it supports. The engine plans the statement and calls a
+    method of the table. If the table does not have the method, the statement fails with a "not
+    supported" error.</p>
+  <table class="matrix">
+    <tr><th>Statement</th><th>Table in memory</th><th>Folder of files</th><th>Single file</th></tr>
+    <tr><td>INSERT INTO</td><td>yes</td><td>yes</td><td>no</td></tr>
+    <tr><td>INSERT OVERWRITE</td><td>yes</td><td>no</td><td>no</td></tr>
+    <tr><td>UPDATE, DELETE</td><td>yes</td><td>no</td><td>no</td></tr>
+    <tr><td>TRUNCATE, MERGE</td><td>no</td><td>no</td><td>no</td></tr>
+  </table>
+  <p class="mute">Your own table can support all of them. Source:
+    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/session/src/table.rs">session/table.rs</a>, <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/catalog-listing/src/table.rs">catalog-listing/table.rs</a>.</p>
+  <p>Table formats such as Delta Lake and Iceberg are separate projects that supply such tables.</p>
 
-  <h2 id="details">In depth</h2>
-  <p>All other facts, with links to the source code. <button id="openAll">Open all</button></p>
-  <details>
-    <summary>Which tables can change</summary>
-    <p>Each type of table decides which changes it supports. The engine plans the statement and calls a
-      method of the table. If the table does not have the method, the statement fails with a "not
-      supported" error.</p>
-    <table class="matrix">
-      <tr><th>Statement</th><th>Table in memory</th><th>Folder of files</th><th>Single file</th></tr>
-      <tr><td>INSERT INTO</td><td>yes</td><td>yes</td><td>no</td></tr>
-      <tr><td>INSERT OVERWRITE</td><td>yes</td><td>no</td><td>no</td></tr>
-      <tr><td>UPDATE, DELETE</td><td>yes</td><td>no</td><td>no</td></tr>
-      <tr><td>TRUNCATE, MERGE</td><td>no</td><td>no</td><td>no</td></tr>
-    </table>
-    <p class="mute">Your own table can support all of them. Source:
-      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/session/src/table.rs">session/table.rs</a>, <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/catalog-listing/src/table.rs">catalog-listing/table.rs</a>.</p>
-    <p>Table formats such as Delta Lake and Iceberg are separate projects that supply such tables.</p>
-  </details>
-  <details>
-    <summary>Which files a statement makes, with their real names</summary>
-    <p><code>INSERT INTO</code> a folder and <code>COPY &hellip; TO</code> use the same code. An insert
-      never changes a file. It adds new files. Choose a place for 8 rows.</p>
-    <div class="card">
-      <div class="list" id="copies"></div>
-      <pre id="copyFiles"></pre>
-      <p id="copyText"></p>
-    </div>
-  </details>
-  <details>
-    <summary>How the engine divides the rows between files</summary>
-    <div class="stages"><span class="box">query</span><span class="mute">&rarr;</span><span
-      class="box">one stream</span><span class="mute">&rarr;</span><span
-      class="box hi">demuxer</span><span class="mute">&rarr;</span><span class="box">one writer per
-      file</span><span class="mute">&rarr;</span><span class="box">object store</span></div>
-    <p>The <b>demuxer</b> chooses the file for each batch during the query. Without partitions it opens
-      up to 4 files and gives a batch to each file, one after another. It starts a new file when a file
-      has 50 million rows or about 4 GB. A query that returns one batch makes one file.</p>
-    <p class="mute">Source:
-      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/datasource/src/write/demux.rs">demux.rs</a>.</p>
-  </details>
-  <details>
-    <summary>Defaults for one Parquet file</summary>
-    <table>
-      <tr><th>Default</th><th>Value</th></tr>
-      <tr><td>Rows in a row group</td><td>1,048,576</td></tr>
-      <tr><td>Compression</td><td>zstd, level 3, for tables and <code>COPY</code></td></tr>
-      <tr><td>Statistics</td><td>minimum, maximum and number of NULLs for each page</td></tr>
-      <tr><td>Bloom filters</td><td>off</td></tr>
-      <tr><td>Parallel work</td><td>the engine compresses the columns of a row group in parallel, and
-        writes them in order</td></tr>
-    </table>
-    <p class="mute">See <a href="data-sources-parquet.html">Parquet</a> for the layout. Source:
-      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/common/src/config.rs">config.rs</a>,
-      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/datasource-parquet/src/sink.rs">sink.rs</a>.</p>
-  </details>
-  <details>
-    <summary>A test with a failed statement</summary>
-    <p>There is no transaction, and <b>files from a failed statement can stay</b>. In a test,
-      <code>COPY</code> of a million rows failed near the end because of a division by zero. The statement
-      returned the error, but four files with a part of the rows stayed in the folder. A table on that
-      folder reads these files. A second <code>COPY</code> adds the same rows again.</p>
-    <p class="mute">Source:
-      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/datasource/src/write/orchestration.rs">orchestration.rs</a>.</p>
-  </details>
-  <details>
-    <summary>Changes to a table in memory</summary>
-    <p>Batches never change. <code>DELETE</code> and <code>UPDATE</code> make new batches that replace the
-      old ones. This is the result of <code>DELETE FROM orders WHERE city = 'Rome'</code>.</p>
-    <div class="two">
-      <div><b>Before</b><div id="before"></div></div>
-      <div><b>After</b><div id="after"></div></div>
-    </div>
-    <p>The engine locks one partition, makes its new batches, and continues with the next partition. A
-      query that already holds the old batches still reads them. Another query can read one partition
-      after the change and the next partition before it. <code>INSERT</code> adds batches at the end.
-      <code>EXPLAIN DELETE</code> changes nothing.</p>
-    <p class="mute">Source:
-      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/catalog/src/memory/table.rs">memory/table.rs</a>.</p>
-  </details>
-  <details>
-    <summary>Maintenance: how to join small files</summary>
-    <p>No command joins small files or removes old ones. To join files, use <code>COPY</code> to write the
-      table to a new folder, and then use that folder.</p>
-  </details>
-  <details>
-    <summary>Statistics come from the files</summary>
-    <p>There is no <code>ANALYZE</code> command that stores statistics. The engine reads them from the
-      files.</p>
-    <table>
-      <tr><th>Statistic</th><th>From</th><th>Used by</th></tr>
-      <tr><td>Rows, size</td><td>Parquet footer. For CSV and JSON the engine does not know
-        them</td><td>the choice of the build side of a join</td></tr>
-      <tr><td>Minimum, maximum, NULLs</td><td>Parquet footer</td><td>data skipping, and
-        <code>max(amount)</code> and <code>count(*)</code> without a read of the rows</td></tr>
-    </table>
-  </details>
+  <h2>Which files a statement makes, with their real names</h2>
+  <p><code>INSERT INTO</code> a folder and <code>COPY &hellip; TO</code> use the same code. An insert
+    never changes a file. It adds new files. Choose a place for 8 rows.</p>
+  <div class="card">
+    <div class="list" id="copies"></div>
+    <pre id="copyFiles"></pre>
+    <p id="copyText"></p>
+  </div>
+
+  <h2>How the engine divides the rows between files</h2>
+  <div class="stages"><span class="box">query</span><span class="mute">&rarr;</span><span
+    class="box">one stream</span><span class="mute">&rarr;</span><span
+    class="box hi">demuxer</span><span class="mute">&rarr;</span><span class="box">one writer per
+    file</span><span class="mute">&rarr;</span><span class="box">object store</span></div>
+  <p>The <b>demuxer</b> chooses the file for each batch during the query. Without partitions it opens
+    up to 4 files and gives a batch to each file, one after another. It starts a new file when a file
+    has 50 million rows or about 4 GB. A query that returns one batch makes one file.</p>
+  <p class="mute">Source:
+    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/datasource/src/write/demux.rs">demux.rs</a>.</p>
+
+  <h2>Defaults for one Parquet file</h2>
+  <table>
+    <tr><th>Default</th><th>Value</th></tr>
+    <tr><td>Rows in a row group</td><td>1,048,576</td></tr>
+    <tr><td>Compression</td><td>zstd, level 3, for tables and <code>COPY</code></td></tr>
+    <tr><td>Statistics</td><td>minimum, maximum and number of NULLs for each page</td></tr>
+    <tr><td>Bloom filters</td><td>off</td></tr>
+    <tr><td>Parallel work</td><td>the engine compresses the columns of a row group in parallel, and
+      writes them in order</td></tr>
+  </table>
+  <p class="mute">See <a href="data-sources-parquet.html">Parquet</a> for the layout. Source:
+    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/common/src/config.rs">config.rs</a>,
+    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/datasource-parquet/src/sink.rs">sink.rs</a>.</p>
+
+  <h2>A test with a failed statement</h2>
+  <p>There is no transaction, and <b>files from a failed statement can stay</b>. In a test,
+    <code>COPY</code> of a million rows failed near the end because of a division by zero. The statement
+    returned the error, but four files with a part of the rows stayed in the folder. A table on that
+    folder reads these files. A second <code>COPY</code> adds the same rows again.</p>
+  <p class="mute">Source:
+    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/datasource/src/write/orchestration.rs">orchestration.rs</a>.</p>
+
+  <h2>Changes to a table in memory</h2>
+  <p>Batches never change. <code>DELETE</code> and <code>UPDATE</code> make new batches that replace the
+    old ones. This is the result of <code>DELETE FROM orders WHERE city = 'Rome'</code>.</p>
+  <div class="two">
+    <div><b>Before</b><div id="before"></div></div>
+    <div><b>After</b><div id="after"></div></div>
+  </div>
+  <p>The engine locks one partition, makes its new batches, and continues with the next partition. A
+    query that already holds the old batches still reads them. Another query can read one partition
+    after the change and the next partition before it. <code>INSERT</code> adds batches at the end.
+    <code>EXPLAIN DELETE</code> changes nothing.</p>
+  <p class="mute">Source:
+    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/catalog/src/memory/table.rs">memory/table.rs</a>.</p>
+
+  <h2>Maintenance: how to join small files</h2>
+  <p>No command joins small files or removes old ones. To join files, use <code>COPY</code> to write the
+    table to a new folder, and then use that folder.</p>
+
+  <h2>Statistics come from the files</h2>
+  <p>There is no <code>ANALYZE</code> command that stores statistics. The engine reads them from the
+    files.</p>
+  <table>
+    <tr><th>Statistic</th><th>From</th><th>Used by</th></tr>
+    <tr><td>Rows, size</td><td>Parquet footer. For CSV and JSON the engine does not know
+      them</td><td>the choice of the build side of a join</td></tr>
+    <tr><td>Minimum, maximum, NULLs</td><td>Parquet footer</td><td>data skipping, and
+      <code>max(amount)</code> and <code>count(*)</code> without a read of the rows</td></tr>
+  </table>
 </main>
 <script src="../assets/databases.js"></script>
 <script src="../assets/site.js"></script>

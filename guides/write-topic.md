@@ -42,8 +42,8 @@ first on a file that you do not know. Use `show <file> 80-160` when both are not
 
 ## 3. Write
 
-- Give the page the form of a lesson, as `lessons.md` says: a question as the title, one figure, then all
-  other facts in closed boxes. Keep the standard file name.
+- Give the page the form that `lessons.md` describes: a question as the title, one figure, then one section
+  for each mechanism. Keep the standard file name.
 - Show it before telling it: a diagram or table first, then at most a short paragraph.
 - Draw what has a shape: file and page layouts, trees, before and after. Label every part and
   explain its notation next to it. Use one running example across the database's pages.

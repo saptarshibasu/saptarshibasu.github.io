@@ -46,6 +46,11 @@ function drawMap(pages, box, groups = $('mapTopics') || box) {
   if (pages.some(page => page[4])) el('p', {className: 'mute', textContent: 'Dashed line: not written yet.'}, box);
 }
 
+// Each group of topics has a quiet color of its own, see data-tone in style.css.
+const toneOf = group => GROUPS.findIndex(([name]) => name === group);
+
+const dateOf = (db, month = 'long') => new Date(db.date + 'T00:00:00Z').toLocaleDateString('en-GB', {day: 'numeric', month, year: 'numeric', timeZone: 'UTC'});
+
 // The address of a section inside its page.
 const slug = text => 's-' + text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
@@ -217,11 +222,11 @@ async function openSearch(root, id) {
 
   // the exact commit is on the Overview only: every source link on the other pages leads to it
   if (current === 'index.html') {
-    const basis = $('basis') || el('p', {className: 'basis'}, document.querySelector('header h1').parentElement);
+    const basis = el('p', {className: 'basis'}, document.querySelector('header h1').parentElement);
     basis.append(`Version ${db.version}, commit `);
-    const commit = (repo, hash) => el('a', {href: `https://github.com/${repo}/commit/${hash}`, textContent: hash}, basis);
+    const commit = (repo, hash) => el('a', {href: `https://github.com/${repo}/commit/${hash}`, textContent: hash.slice(0, 7), title: hash}, basis);
     commit(db.repo, db.source.split('/').pop());
-    basis.append(` of ${new Date(db.date + 'T00:00:00Z').toLocaleDateString('en-GB', {day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC'})}`);
+    basis.append(` of ${dateOf(db)}`);
     (db.also || []).forEach(([repo, hash]) => {
       basis.append(`, ${repo} commit `);
       commit(repo, hash);
@@ -233,23 +238,16 @@ async function openSearch(root, id) {
   about.append(' · ');
   el('a', {href: 'NOTICE.txt', textContent: `${db.name} licence notice`}, about);
 
-  // the side menu: the lessons in order, then every topic with its parts
-  const start = db.start || [], at = start.findIndex(([file]) => file === current);
+  // the side menu: every topic with its parts
   const box = $('tabs'), nav = box.parentElement;
   box.className = 'menu';
   const link = (list, file, text) => {
     const a = el('a', {href: file, textContent: text}, list);
     if (file === current) a.setAttribute('aria-current', 'page');
   };
-  if (start.length) {
-    const lessons = el('details', {open: at >= 0}, box);
-    el('summary', {innerHTML: `<b>Start here</b> <small>${at < 0 ? `${start.length} lessons` : `${at + 1} of ${start.length}`}</small>`}, lessons);
-    const list = el('ol', {}, lessons);
-    start.forEach(([file, question]) => link(el('li', {}, list), file, question));
-  }
   const files = [];
   [...new Set(db.pages.map(p => p[2]))].forEach(group => {
-    el('b', {textContent: group}, box);
+    el('b', {textContent: group}, box).dataset.tone = toneOf(group);
     const list = el('ul', {}, box);
     db.pages.filter(p => p[2] === group).forEach(([file, title, , , planned]) => {
       const item = el('li', {}, list);
@@ -282,13 +280,12 @@ async function openSearch(root, id) {
   open.onclick = e => { e.stopPropagation(); showMenu(!nav.classList.contains('open')); };
   document.addEventListener('click', e => { if (nav.classList.contains('open') && !nav.contains(e.target)) showMenu(false); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && nav.classList.contains('open')) showMenu(false); });
-  const here = box.querySelector('[aria-current]:not(ol *)') || box.querySelector('[aria-current]');
+  const here = box.querySelector('[aria-current]');
   if (here && here.offsetTop + here.offsetHeight > nav.clientHeight) nav.scrollTop = here.offsetTop - nav.clientHeight / 2;
 
-  // below the title: the name of the topic, or the other parts of it. A lesson has its own line, with the time
-  // to read. A page without this line gets the question of the topic
+  // above the title: the name of the topic, or the other parts of it
   const header = document.querySelector('header'), main = document.querySelector('main');
-  const own = header.querySelector('.meta'), meta = own || el('p', {className: 'meta'}, header);
+  if (entry) page.dataset.tone = toneOf(entry[2]);
   if (entry && current !== 'index.html') {
     const row = el('p', {className: 'crumb'});
     header.prepend(row);
@@ -296,24 +293,17 @@ async function openSearch(root, id) {
     const names = parts[topic] || [[topic, entry[1]]];
     names.forEach(([file, title]) => file === current ? el('b', {textContent: names.length > 1 && file === topic ? `${entry[1]}: ${title}` : title}, row)
       : el('a', {href: file, textContent: title}, row));
-    if (!own) el('span', {textContent: entry[3]}, meta);
   }
 
-  // every section and every box gets an address, for the list of the page and for the search
-  const boxes = [...main.querySelectorAll(':scope>details')];
-  const heads = [...main.querySelectorAll(':scope>h2, :scope>details')];
-  const nameOf = e => (e.tagName === 'H2' ? e : e.querySelector('summary')).textContent.trim();
+  // every section gets an address, for the list of the page and for the search
+  const heads = [...main.querySelectorAll(':scope>h2')];
+  const nameOf = e => e.textContent.trim();
   heads.forEach(e => { if (!e.id) e.id = slug(nameOf(e)); });
 
-  // how much is on this page, and the reading mode: guided, or everything open and no questions
-  const links = new Set([...main.querySelectorAll('a[href*="/blob/"], a[href*="/tree/"]')].map(a => a.href.split('#')[0])).size;
-  const deep = meta.querySelector('a[href="#details"]');
-  if (deep && boxes.length) deep.textContent = `In depth: ${boxes.length} ${boxes.length > 1 ? 'sections' : 'section'}${links ? `, ${links} source ${links > 1 ? 'files' : 'file'}` : ''}`;
   // where the window is too narrow for the list beside the text, it opens from a button below the title
   const line = el('div', {className: 'view'}, header);
   const toc = el('aside', {className: 'toc'}, document.body), short = el('details', {className: 'toc short'}, line);
   toc.setAttribute('aria-label', 'On this page');
-  const full = () => page.dataset.depth === 'full';
   let chosen = null;
   function drawToc() {
     toc.innerHTML = short.innerHTML = '';
@@ -324,33 +314,15 @@ async function openSearch(root, id) {
       const list = el('ul', {}, box);
       heads.forEach(e => {
         if (!e.getClientRects().length) return;
-        el('a', {href: '#' + e.id, textContent: nameOf(e)}, el('li', {className: e.tagName === 'H2' ? '' : 'sub'}, list));
+        el('a', {href: '#' + e.id, textContent: nameOf(e)}, el('li', {}, list));
       });
     });
     mark();
   }
-  if (boxes.length) {
-    const mode = el('div', {className: 'mode'});
-    line.prepend(mode);
-    mode.setAttribute('role', 'group');
-    mode.setAttribute('aria-label', 'Reading mode');
-    const set = on => {
-      page.dataset.depth = on ? 'full' : '';
-      save('depth', on ? 'full' : '');
-      boxes.forEach(d => { d.open = on; });
-      show();
-    };
-    const modes = [['Guided', 'The idea first. The details are closed.', false], ['In depth', 'All details open, without the questions.', true]]
-      .map(([text, title, on]) => [button(mode, {textContent: text, title, onclick: () => set(on)}), on]);
-    const show = () => { modes.forEach(([b, on]) => b.setAttribute('aria-pressed', full() === on)); drawToc(); };
-    if (full()) boxes.forEach(d => { d.open = true; });
-    show();
-  } else drawToc();
-  // a link to a box opens it, also a second time
+  drawToc();
   [toc, short].forEach(box => box.addEventListener('click', e => {
     const target = e.target.hash && $(e.target.hash.slice(1));
     if (!target) return;
-    if (target.tagName === 'DETAILS') target.open = true;
     short.open = false;
     chosen = target;
     mark();
@@ -373,14 +345,14 @@ async function openSearch(root, id) {
   }, {passive: true});
   ['wheel', 'touchmove', 'keydown', 'pointerdown'].forEach(type => addEventListener(type, () => { chosen = null; }, {passive: true}));
 
-  // the end of the page: the next lesson, or the next topic, and the same topic in the other databases
-  const lesson = at >= 0 && start[at + 1], next = lesson || files[files.findIndex(([file]) => file === current) + 1];
+  // the end of the page: the next topic, and the same topic in the other databases
+  const next = files[files.findIndex(([file]) => file === current) + 1];
   const ends = el('div', {className: 'next'}, main);
   const card = (label, href, text) => {
     const a = el('a', {href}, ends);
     el('small', {textContent: label}, a);
     el('b', {textContent: text}, a);
   };
-  if (next) card(lesson ? 'Next lesson' : at >= 0 ? 'You finished the lessons. Next topic' : 'Next topic', next[0], next[1]);
+  if (next) card('Next topic', next[0], next[1]);
   if (entry) DATABASES.filter(d => d !== db && same(d)).slice(0, 2).forEach(d => card('Compare', `../${d.id}/${same(d)}`, `${entry[1]} in ${d.name}`));
 })();

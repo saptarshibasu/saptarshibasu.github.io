@@ -1,26 +1,8 @@
-/* For pages with a figure in steps, questions or closed details. Load it after site.js.
-   ask: one question with a reason for each answer. steps: a figure with Back and Next.
-   The rest shows the meaning of terms, and opens the details. */
+/* For pages with a figure in steps. Load it after site.js. steps: a figure with Back and Next.
+   The rest shows the meaning of terms, and opens the text of the steps for print. */
 
-// One question. answers: [text, reason, is it right?]. done runs after a choice, for a figure that continues.
-function ask(box, answers, done) {
-  const list = el('div', {className: 'answers'}, box);
-  const reply = done ? null : el('p', {className: 'reply'}, box);
-  if (reply) reply.setAttribute('aria-live', 'polite');
-  answers.forEach(([text, reason, right]) => {
-    const b = el('button', {textContent: text}, list);
-    b.onclick = () => {
-      if (done) return done(reason);
-      [...list.children].forEach(c => { c.className = ''; c.removeAttribute('aria-pressed'); });
-      b.className = right ? 'right' : 'wrong';
-      b.setAttribute('aria-pressed', 'true');
-      reply.innerHTML = (right ? '<b>✓ Yes.</b> ' : '<b>✗ No.</b> ') + reason;
-    };
-  });
-}
-
-// names: the label of the Next button in each step. guess: {at: step, answers, shown: reason for "Show me"}.
-function steps(box, {names, guess, draw}) {
+// names: the label of the Next button in each step. notes: {step: the reason, below the text of the step}.
+function steps(box, {names, notes = {}, draw}) {
   const list = box.querySelector('.steps');
   const texts = [...list.children].map(li => li.innerHTML);
   const progress = el('div', {className: 'progress'});
@@ -46,9 +28,9 @@ function steps(box, {names, guess, draw}) {
 
   let at = -1;
   const last = texts.length - 1;
-  function show(i, reason) {
+  function show(i) {
     // a button that is about to be disabled must not lose the keyboard focus
-    const focused = document.activeElement, first = at < 0, asks = guess && i === guess.at;
+    const focused = document.activeElement, first = at < 0;
     at = i;
     say.innerHTML = texts[i];
     [...progress.children].forEach((p, n) => p.classList.toggle('on', n <= i));
@@ -56,22 +38,15 @@ function steps(box, {names, guess, draw}) {
     back.disabled = again.disabled = i === 0;
     next.disabled = i === last;
     next.textContent = i === last ? 'Done' : names[i];
-    // the answers are the main thing to press while the figure asks
-    next.className = asks ? '' : 'main';
     bar.classList.toggle('end', i === last);
-    box.classList.toggle('asks', !!asks);
     below.innerHTML = '';
-    if (asks) {
-      el('p', {className: 'label', innerHTML: '<b>What do you think?</b> Choose an answer.'}, below);
-      ask(below, guess.answers, why => { show(i + 1, why); back.focus({preventScroll: true}); });
-    }
-    else if (reason) el('p', {className: 'reply', innerHTML: reason}, below);
+    if (notes[i]) el('p', {className: 'reply', innerHTML: notes[i]}, below);
     draw(i);
     if (focused && focused.disabled) (i === 0 ? next : back).focus({preventScroll: true});
     // the new text can be above the visible part, or the picture behind the buttons
     if (!first && (say.getBoundingClientRect().top < 56 || picture.getBoundingClientRect().bottom > bar.getBoundingClientRect().top + 1)) box.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth'});
   }
-  next.onclick = () => show(at + 1, guess && at === guess.at ? guess.shown : '');
+  next.onclick = () => show(at + 1);
   back.onclick = () => show(at - 1);
   again.onclick = () => show(0);
   return {picture, show};
@@ -86,28 +61,12 @@ document.querySelectorAll('.term').forEach(b => {
   b.onclick = () => { note.hidden = !note.hidden; b.setAttribute('aria-expanded', String(!note.hidden)); };
 });
 
-// details: open all, open for print, and open the one that a link points into
+// on paper: also the text of every step. After that, as it was
 {
-  const boxes = [...document.querySelectorAll('main>details')], button = $('openAll');
-  if (button) {
-    const name = () => { button.textContent = boxes.some(d => !d.open) ? 'Open all' : 'Close all'; };
-    boxes.forEach(d => d.addEventListener('toggle', name));
-    button.onclick = () => {
-      const open = boxes.some(d => !d.open);
-      boxes.forEach(d => { d.open = open; });
-    };
-  }
-  // on paper: every box, and the text of every step. After that, as it was
   let closed = [];
   addEventListener('beforeprint', () => {
     closed = [...document.querySelectorAll('main details:not([open])')];
     closed.forEach(d => { d.open = true; });
   });
   addEventListener('afterprint', () => closed.forEach(d => { d.open = false; }));
-  const reveal = () => {
-    const target = location.hash && $(location.hash.slice(1)), box = target && target.closest('details');
-    if (box) { box.open = true; target.scrollIntoView(); }
-  };
-  addEventListener('hashchange', reveal);
-  reveal();
 }

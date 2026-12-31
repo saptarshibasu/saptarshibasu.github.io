@@ -37,15 +37,7 @@ step(0);
 const moments = [[0, []], [2, [1]], [3, [1, 2]], [4, [3, 4]], [4, []], [5, [1, 3, 6]]];
 const fig = steps($('figure'), {
   names: ['Next: the constant', 'Next: the subquery', 'Next: the filter', 'Next: the columns', 'Show me'],
-  guess: {
-    at: 4,
-    answers: [
-      ['All three, because of SELECT *', '<b>No.</b> The outer query uses only some of the columns. No operator needs <code>order_id</code>.'],
-      ['city and amount', '<b>✓ Yes.</b> The result and the join need <code>city</code>, and the filter needs <code>amount</code>.'],
-      ['Only city', '<b>No.</b> The result has only <code>city</code>, but the filter must test <code>amount</code>.']
-    ],
-    shown: '<code>city</code> and <code>amount</code>. The result and the join need <code>city</code>, and the filter needs <code>amount</code>.'
-  },
+  notes: {5: '<code>city</code> and <code>amount</code>. The result and the join need <code>city</code>, and the filter needs <code>amount</code>.'},
   draw: i => {
     const [n, changed] = moments[i];
     planLabel.innerHTML = '<b>The logical plan</b>' + (changed.length ? '. Bold lines are new, changed or moved.' : '');
@@ -60,15 +52,6 @@ const planLabel = el('p', {className: 'label'}, pane), planText = el('pre', {}, 
 fig.picture.style.minHeight = '236px';
 fig.show(0);
 
-ask($('check1'), [
-  ['It computes the cost of both plans', 'A plan has no cost number, and the optimizer does not compare two plans.'],
-  ['A rule always moves it, if the result stays the same', 'The optimizer does not compare the old plan with the new one. It applies the rule.', true],
-  ['It runs both plans on a few rows', 'The optimizer does not run a plan. The rules change the plan before the query reads the table.']
-]);
-ask($('check2'), [
-  ['big with mid', 'The engine keeps the order of the query. It decides only which side of each join it holds in memory.', true],
-  ['mid with small, because they are smaller', 'The engine does not search for a better order. It joins <code>big</code> with <code>mid</code> first, as you wrote.']
-]);
 
 /* join order follows the text */
 const joins = [

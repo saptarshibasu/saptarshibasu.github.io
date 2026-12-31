@@ -135,10 +135,10 @@ def check_database(entry, topics):
                     errors.append(f'{name}: does not load {script}')
             if re.findall(r'<link rel="stylesheet" href="(.*?)"', text) != ['../assets/style.css'] or '<style' in text:
                 errors.append(f'{name}: every page has the same design: load assets/style.css and no other style')
-            if re.search('class="steps"|id="openAll"|class="check"', text) and 'src="../assets/lesson.js"' not in text:
-                errors.append(f'{name}: steps, questions and details need assets/lesson.js')
-            if '<p class="meta">' not in text:
-                errors.append(f'{name}: no <p class="meta"> below the title, see guides/lessons.md')
+            if re.search('class="steps"', text) and 'src="../assets/lesson.js"' not in text:
+                errors.append(f'{name}: a figure in steps needs assets/lesson.js')
+            if re.search(r'^  <details', text, re.M):
+                errors.append(f'{name}: a closed box hides facts: make it a section with <h2>, see guides/lessons.md')
             if 'src="../assets/theme.js"' not in text:
                 errors.append(f'{name}: no assets/theme.js in <head>, for the theme that the reader chose')
             if 'id="tabs"' not in text:

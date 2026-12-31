@@ -15,8 +15,6 @@
 <nav aria-label="Topics"><div id="tabs"></div></nav>
 <header>
   <h1>How do you add a feature without a change to the core?</h1>
-  <p class="meta"><span>About 4 minutes</span> <span>You need: <a href="clients.html">How does a program talk to the database?</a></span>
-    <a href="#details">Go to the details</a></p>
 </header>
 <main>
 <p>You use an <b>extension</b>: a compiled library that adds parts to an open database, for example
@@ -44,103 +42,88 @@
   <p><b>High risk.</b> Install only extensions that you trust. An extension is compiled code inside your
     process, and it can do everything that your program can do.</p>
 
-  <h2>Check yourself</h2>
-  <div class="check" id="check1"><p>You installed <code>json</code> yesterday. Today the database says that a
-    function of <code>json</code> is not defined. What do you do?</p></div>
-  <div class="check" id="check2"><p>You load a file that you got from a person that you do not know. What does the
-    database check?</p></div>
+  <h2>What an extension can add, with examples</h2>
+  <p>An extension is a compiled library that the open database can load. It adds parts to the
+    database at these points:</p>
+  <div class="card">
+    <table><tr><th>It can add</th><th>Example</th></tr>
+      <tr><td>Functions and types</td><td><code>json</code>: <code>to_json</code>,
+        <code>json_extract</code></td></tr>
+      <tr><td>Types of index</td><td><code>fts</code>: full text search. <code>vector</code>:
+        nearest neighbors</td></tr>
+      <tr><td>File systems</td><td><code>httpfs</code>: <code>https://</code> and
+        <code>s3://</code> paths</td></tr>
+      <tr><td>Types of database for <code>ATTACH</code></td><td><code>duckdb</code>,
+        <code>postgres</code>, <code>sqlite</code></td></tr>
+      <tr><td>Settings</td><td>keys for object storage</td></tr>
+      <tr><td>Statements</td><td>an extension can add code to every step, from the syntax tree to the
+        operators</td></tr>
+    </table>
+    <p class="mute">Source:
+      <a href="https://github.com/LadybugDB/ladybug/tree/6dacef83c43dff8629d173f2462b7735c863b729/src/include/extension">extension</a>,
+      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/include/main/database.h">database.h</a>. The code of the extensions is in a separate
+      repository.</p>
+  </div>
 
-  <h2 id="details">In depth</h2>
-  <p>All other facts, with links to the source code. <button id="openAll">Open all</button></p>
-  <details>
-    <summary>What an extension can add, with examples</summary>
-    <p>An extension is a compiled library that the open database can load. It adds parts to the
-      database at these points:</p>
-    <div class="card">
-      <table><tr><th>It can add</th><th>Example</th></tr>
-        <tr><td>Functions and types</td><td><code>json</code>: <code>to_json</code>,
-          <code>json_extract</code></td></tr>
-        <tr><td>Types of index</td><td><code>fts</code>: full text search. <code>vector</code>:
-          nearest neighbors</td></tr>
-        <tr><td>File systems</td><td><code>httpfs</code>: <code>https://</code> and
-          <code>s3://</code> paths</td></tr>
-        <tr><td>Types of database for <code>ATTACH</code></td><td><code>duckdb</code>,
-          <code>postgres</code>, <code>sqlite</code></td></tr>
-        <tr><td>Settings</td><td>keys for object storage</td></tr>
-        <tr><td>Statements</td><td>an extension can add code to every step, from the syntax tree to the
-          operators</td></tr>
-      </table>
-      <p class="mute">Source:
-        <a href="https://github.com/LadybugDB/ladybug/tree/6dacef83c43dff8629d173f2462b7735c863b729/src/include/extension">extension</a>,
-        <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/include/main/database.h">database.h</a>. The code of the extensions is in a separate
-        repository.</p>
-    </div>
-  </details>
-  <details>
-    <summary>The four hooks for a new statement</summary>
-    <p>A new statement needs four hooks, one for each step of the <a
-      href="query-journey.html">query journey</a>:</p>
-    <div class="card">
-      <div class="stages"><span class="box">transformer</span><span class="mute">&rarr;</span><span
-        class="box">binder</span><span class="mute">&rarr;</span><span
-        class="box">planner</span><span class="mute">&rarr;</span><span
-        class="box">mapper</span></div>
-      <p>The core asks each loaded extension, one after another, if it knows the statement. The grammar of
-        the core must already contain the words.</p>
-    </div>
-  </details>
-  <details>
-    <summary>Each step of INSTALL and LOAD, and where the file is</summary>
-    <p>These are two separate steps. <code>INSTALL</code> puts the file on your disk. You do this once.
-      <code>LOAD</code> loads the file into the database. You must do this each time you open a database.
-      Choose a step.</p>
-    <div class="card">
-      <div class="list" id="ext"></div>
-      <p id="extText"></p>
-      <p class="mute">Source:
-        <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/extension/extension_installer.cpp">extension_installer.cpp</a>,
-        <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/extension/extension_manager.cpp">extension_manager.cpp</a>.</p>
-    </div>
-    <p>There is one folder for each extension version and platform:</p>
-    <pre>{home_directory}/.lbdb/extension/{version}/{platform}/{name}/lib{name}.lbug_extension</pre>
-    <p>The <b>extension version</b> is a separate number. For LadybugDB 0.25.0 it is 0.24.0. It changes
-      only when old extensions no longer work. If you call a function of a known extension that is not
-      loaded, the error message names the extension.</p>
-  </details>
-  <details>
-    <summary>What the database checks before it runs an extension</summary>
-    <p>An extension can do everything that your program can do. This table shows what the database
-      checks:</p>
-    <div class="card">
-      <table><tr><th>Question</th><th>Answer</th></tr>
-        <tr><td>Where does <code>INSTALL</code> download
-          from?</td><td><code>https://extension.ladybugdb.com</code>, or the address or folder that you
-            give with <code>FROM</code></td></tr>
-        <tr><td>Does the database check a signature or a checksum of the file?</td><td>no. The encrypted
-          connection is the only protection</td></tr>
-        <tr><td>Does <code>INSTALL</code> run code?</td><td>yes, if the extension has an installer, for
-          example to get libraries that it needs</td></tr>
-        <tr><td>What does <code>LOAD EXTENSION '/path/file'</code> check?</td><td>nothing. The file must
-          be a build for the same version</td></tr>
-        <tr><td>Does the database load an extension without a request?</td><td>only extensions that are
-          part of the program. There is one more case: after a crash, recovery repeats a <code>LOAD</code>
-          from the <a href="recovery.html">log</a>, because later changes in the log can need it</td></tr>
-      </table>
-    </div>
-  </details>
-  <details>
-    <summary>A complete storage engine as an extension</summary>
-    <p>An extension can also supply its own database, with its own catalog, transactions and tables. The
-      core still runs the queries. One transaction can read from many databases, but it can change only
-      one of them. The reason is that two databases cannot commit in one step.</p>
-    <p>How to write one: <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/docs/writable_storage_extensions.md">writable storage
-      extensions</a>.</p>
-  </details>
-  <details>
-    <summary>How to build extensions, and how to use them offline</summary>
-    <p>How to build extensions and use them through a proxy or offline: <a
-      href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/docs/extensions.md">working with extensions</a>.</p>
-  </details>
+  <h2>The four hooks for a new statement</h2>
+  <p>A new statement needs four hooks, one for each step of the <a
+    href="query-journey.html">query journey</a>:</p>
+  <div class="card">
+    <div class="stages"><span class="box">transformer</span><span class="mute">&rarr;</span><span
+      class="box">binder</span><span class="mute">&rarr;</span><span
+      class="box">planner</span><span class="mute">&rarr;</span><span
+      class="box">mapper</span></div>
+    <p>The core asks each loaded extension, one after another, if it knows the statement. The grammar of
+      the core must already contain the words.</p>
+  </div>
+
+  <h2>Each step of INSTALL and LOAD, and where the file is</h2>
+  <p>These are two separate steps. <code>INSTALL</code> puts the file on your disk. You do this once.
+    <code>LOAD</code> loads the file into the database. You must do this each time you open a database.
+    Choose a step.</p>
+  <div class="card">
+    <div class="list" id="ext"></div>
+    <p id="extText"></p>
+    <p class="mute">Source:
+      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/extension/extension_installer.cpp">extension_installer.cpp</a>,
+      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/extension/extension_manager.cpp">extension_manager.cpp</a>.</p>
+  </div>
+  <p>There is one folder for each extension version and platform:</p>
+  <pre>{home_directory}/.lbdb/extension/{version}/{platform}/{name}/lib{name}.lbug_extension</pre>
+  <p>The <b>extension version</b> is a separate number. For LadybugDB 0.25.0 it is 0.24.0. It changes
+    only when old extensions no longer work. If you call a function of a known extension that is not
+    loaded, the error message names the extension.</p>
+
+  <h2>What the database checks before it runs an extension</h2>
+  <p>An extension can do everything that your program can do. This table shows what the database
+    checks:</p>
+  <div class="card">
+    <table><tr><th>Question</th><th>Answer</th></tr>
+      <tr><td>Where does <code>INSTALL</code> download
+        from?</td><td><code>https://extension.ladybugdb.com</code>, or the address or folder that you
+          give with <code>FROM</code></td></tr>
+      <tr><td>Does the database check a signature or a checksum of the file?</td><td>no. The encrypted
+        connection is the only protection</td></tr>
+      <tr><td>Does <code>INSTALL</code> run code?</td><td>yes, if the extension has an installer, for
+        example to get libraries that it needs</td></tr>
+      <tr><td>What does <code>LOAD EXTENSION '/path/file'</code> check?</td><td>nothing. The file must
+        be a build for the same version</td></tr>
+      <tr><td>Does the database load an extension without a request?</td><td>only extensions that are
+        part of the program. There is one more case: after a crash, recovery repeats a <code>LOAD</code>
+        from the <a href="recovery.html">log</a>, because later changes in the log can need it</td></tr>
+    </table>
+  </div>
+
+  <h2>A complete storage engine as an extension</h2>
+  <p>An extension can also supply its own database, with its own catalog, transactions and tables. The
+    core still runs the queries. One transaction can read from many databases, but it can change only
+    one of them. The reason is that two databases cannot commit in one step.</p>
+  <p>How to write one: <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/docs/writable_storage_extensions.md">writable storage
+    extensions</a>.</p>
+
+  <h2>How to build extensions, and how to use them offline</h2>
+  <p>How to build extensions and use them through a proxy or offline: <a
+    href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/docs/extensions.md">working with extensions</a>.</p>
 </main>
 <script src="../assets/databases.js"></script>
 <script src="../assets/site.js"></script>

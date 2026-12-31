@@ -3,15 +3,7 @@ const levels = [[[1], []], [[2], [1]], [[0, 3], [2]], [[0, 3], [0, 3]], [[], []]
 const hopsOf = [2, 0, 1, 2], reachedAt = [2, 0, 1, 2]; // for each person: the hops, and the step that finds them
 const fig = steps($('figure'), {
   names: ['Next: one hop', 'Next: two hops', 'Next: three hops', 'Show me'],
-  guess: {
-    at: 3,
-    answers: [
-      ['It goes around the circle again', '<b>No.</b> With <code>SHORTEST</code>, the search visits each node one time.'],
-      ['It stops', '<b>✓ Yes.</b> Every arrow leads to a person that the search already reached.'],
-      ['It gives these people a larger number of hops', '<b>No.</b> The query asks for the shortest path. The first number is the smallest.']
-    ],
-    shown: 'Every arrow leads to a person that the search already reached.'
-  },
+  notes: {4: 'Every arrow leads to a person that the search already reached.'},
   draw: i => {
     const [front, from] = levels[i];
     graph(-1);
@@ -45,16 +37,6 @@ const hops = el('div', {className: 'cells'}, about);
 const note = el('p', {className: 'label'}, about);
 fig.show(0);
 
-ask($('check1'), [
-  ['Two', 'The search visits each node one time, and the first visit has the fewest hops.', true],
-  ['Three', 'The path over Alice has three hops. The search already found a shorter path.'],
-  ['Two and three, in two rows', 'With <code>SHORTEST</code>, the result has one row for Dan.']
-]);
-ask($('check2'), [
-  ['When it reached every node', 'This is correct for <code>SHORTEST</code>. By default, a path can visit a node again.'],
-  ['After 30 hops', 'This is the default limit for a pattern without a limit. The setting <code>var_length_extend_max_depth</code> changes it.', true],
-  ['Never', 'The engine has a limit for patterns without one.']
-]);
 
 /* the search with six nodes */
 const at = {A: [40, 100], B: [140, 45], C: [140, 155], D: [260, 45], E: [260, 155], F: [370, 100]};

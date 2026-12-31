@@ -15,8 +15,6 @@
 <nav aria-label="Topics"><div id="tabs"></div></nav>
 <header>
   <h1>What does the engine remember between queries?</h1>
-  <p class="meta"><span>About 3 minutes</span> <span>You need: <a href="data-sources.html">How does DataFusion read a file?</a></span>
-    <a href="#details">Go to the details</a></p>
 </header>
 <main>
   <p>DataFusion does not cache table data. It caches what it knows about files, so the next query does
@@ -43,34 +41,26 @@
     request to that store.</p>
   <p><b>You can choose the balance.</b> The setting <code>list_files_cache_ttl</code> gives the list a maximum
     age. By default there is no maximum.</p>
+  <p><b>The engine does not keep table data.</b> It keeps only facts about the files. If you run a query again, it
+    reads the rows again.</p>
 
-  <h2>Check yourself</h2>
-  <div class="check" id="check1"><p>You run the same query two times. Does the second one read rows from the
-    files?</p></div>
-  <div class="check" id="check2"><p>Other programs add files to your folder every hour. How do your queries
-    find them?</p></div>
-
-  <h2 id="details">In depth</h2>
-  <p>All other facts, with links to the source code. <button id="openAll">Open all</button></p>
-  <details>
-    <summary>The three caches and their limits</summary>
-    <table class="compact">
-      <tr><th>Cache</th><th>Limit</th><th>When an entry becomes old</th></tr>
-      <tr><td>File metadata, such as Parquet footers</td><td>50 MB</td><td>the size or time of the file
-        changes</td></tr>
-      <tr><td>File statistics</td><td>20 MB</td><td>the size or time of the file changes</td></tr>
-      <tr><td>Lists of files in folders</td><td>1 MB</td><td>the engine does not notice a change</td></tr>
-    </table>
-    <p>A full cache removes the entry with the oldest last use. <code>INSERT</code> into the table and
-      <code>DROP TABLE</code> remove the stored list.</p>
-    <p>For a table that is a folder, the size and the time of each file come from the stored list. Thus, if
-      another program replaces a file, the engine also uses the old footer until it lists the folder again.</p>
-    <p class="mute">In <code>datafusion-cli</code>, <code>SELECT * FROM
-      metadata_cache()</code> shows the first cache. Source:
-      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/execution/src/cache/cache_manager.rs">cache_manager.rs</a>,
-      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/datasource/src/url.rs">url.rs</a>,
-      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/catalog-listing/src/table.rs">catalog-listing/table.rs</a>.</p>
-  </details>
+  <h2>The three caches and their limits</h2>
+  <table class="compact">
+    <tr><th>Cache</th><th>Limit</th><th>When an entry becomes old</th></tr>
+    <tr><td>File metadata, such as Parquet footers</td><td>50 MB</td><td>the size or time of the file
+      changes</td></tr>
+    <tr><td>File statistics</td><td>20 MB</td><td>the size or time of the file changes</td></tr>
+    <tr><td>Lists of files in folders</td><td>1 MB</td><td>the engine does not notice a change</td></tr>
+  </table>
+  <p>A full cache removes the entry with the oldest last use. <code>INSERT</code> into the table and
+    <code>DROP TABLE</code> remove the stored list.</p>
+  <p>For a table that is a folder, the size and the time of each file come from the stored list. Thus, if
+    another program replaces a file, the engine also uses the old footer until it lists the folder again.</p>
+  <p class="mute">In <code>datafusion-cli</code>, <code>SELECT * FROM
+    metadata_cache()</code> shows the first cache. Source:
+    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/execution/src/cache/cache_manager.rs">cache_manager.rs</a>,
+    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/datasource/src/url.rs">url.rs</a>,
+    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/catalog-listing/src/table.rs">catalog-listing/table.rs</a>.</p>
 </main>
 <script src="../assets/databases.js"></script>
 <script src="../assets/site.js"></script>

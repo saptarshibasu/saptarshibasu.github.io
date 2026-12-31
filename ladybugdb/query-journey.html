@@ -15,8 +15,6 @@
 <nav aria-label="Topics"><div id="tabs"></div></nav>
 <header>
   <h1>What happens to one query?</h1>
-  <p class="meta"><span>About 4 minutes</span> <span>You need: <a href="index.html">What is
-    LadybugDB?</a></span> <a href="#details">Go to the details</a></p>
 </header>
 <main>
   <p>The engine changes the text of the query into a <b>plan</b>, one step at a time. A plan is a list of
@@ -44,6 +42,8 @@
     Which code does the work?</p>
   <p>You write only <b>what</b> you want. The engine chooses <b>how</b> to get it, so the same query can have a
     different plan when the tables grow.</p>
+  <p><b>The Bind step finds a wrong name.</b> The parser accepts <code>Persn</code>. The binder does not find it in
+    the catalog, and the query stops before a plan exists.</p>
 
   <h2>How do you read the plan?</h2>
   <p>Rows go from the bottom to the top. Each line gets rows from the line below it.</p>
@@ -59,64 +59,49 @@
     </tbody>
   </table>
 
-  <h2>Check yourself</h2>
-  <div class="check" id="check1"><p>You write <code>Persn</code>, not <code>Person</code>. Which step
-    finds the error?</p></div>
-  <div class="check" id="check2"><p>A program runs a prepared statement for the second time. The tables
-    still have the same columns. Which steps run?</p></div>
+  <h2>Where each step is in the source</h2>
+  <p>Entry point: <code>ClientContext::queryNoLock</code> in
+    <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/main/client_context.cpp">src/main/client_context.cpp</a>.</p>
+  <table>
+    <thead><tr><th>Step</th><th>Folder</th></tr></thead>
+    <tbody>
+      <tr><td>Parse</td><td><a href="https://github.com/LadybugDB/ladybug/tree/6dacef83c43dff8629d173f2462b7735c863b729/src/parser">src/parser</a></td></tr>
+      <tr><td>Analyze</td><td><a href="https://github.com/LadybugDB/ladybug/tree/6dacef83c43dff8629d173f2462b7735c863b729/src/parser/visitor">src/parser/visitor</a></td></tr>
+      <tr><td>Bind</td><td><a href="https://github.com/LadybugDB/ladybug/tree/6dacef83c43dff8629d173f2462b7735c863b729/src/binder">src/binder</a></td></tr>
+      <tr><td>Plan</td><td><a href="https://github.com/LadybugDB/ladybug/tree/6dacef83c43dff8629d173f2462b7735c863b729/src/planner">src/planner</a></td></tr>
+      <tr><td>Optimize</td><td><a href="https://github.com/LadybugDB/ladybug/tree/6dacef83c43dff8629d173f2462b7735c863b729/src/optimizer">src/optimizer</a></td></tr>
+      <tr><td>Map</td><td><a href="https://github.com/LadybugDB/ladybug/tree/6dacef83c43dff8629d173f2462b7735c863b729/src/processor/map">src/processor/map</a></td></tr>
+      <tr><td>Execute</td><td><a href="https://github.com/LadybugDB/ladybug/tree/6dacef83c43dff8629d173f2462b7735c863b729/src/processor">src/processor</a></td></tr>
+    </tbody>
+  </table>
 
-  <h2 id="details">In depth</h2>
-  <p>All other facts, with links to the source code. <button id="openAll">Open all</button></p>
-  <details>
-    <summary>Where each step is in the source</summary>
-    <p>Entry point: <code>ClientContext::queryNoLock</code> in
-      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/main/client_context.cpp">src/main/client_context.cpp</a>.</p>
-    <table>
-      <thead><tr><th>Step</th><th>Folder</th></tr></thead>
-      <tbody>
-        <tr><td>Parse</td><td><a href="https://github.com/LadybugDB/ladybug/tree/6dacef83c43dff8629d173f2462b7735c863b729/src/parser">src/parser</a></td></tr>
-        <tr><td>Analyze</td><td><a href="https://github.com/LadybugDB/ladybug/tree/6dacef83c43dff8629d173f2462b7735c863b729/src/parser/visitor">src/parser/visitor</a></td></tr>
-        <tr><td>Bind</td><td><a href="https://github.com/LadybugDB/ladybug/tree/6dacef83c43dff8629d173f2462b7735c863b729/src/binder">src/binder</a></td></tr>
-        <tr><td>Plan</td><td><a href="https://github.com/LadybugDB/ladybug/tree/6dacef83c43dff8629d173f2462b7735c863b729/src/planner">src/planner</a></td></tr>
-        <tr><td>Optimize</td><td><a href="https://github.com/LadybugDB/ladybug/tree/6dacef83c43dff8629d173f2462b7735c863b729/src/optimizer">src/optimizer</a></td></tr>
-        <tr><td>Map</td><td><a href="https://github.com/LadybugDB/ladybug/tree/6dacef83c43dff8629d173f2462b7735c863b729/src/processor/map">src/processor/map</a></td></tr>
-        <tr><td>Execute</td><td><a href="https://github.com/LadybugDB/ladybug/tree/6dacef83c43dff8629d173f2462b7735c863b729/src/processor">src/processor</a></td></tr>
-      </tbody>
-    </table>
-  </details>
-  <details>
-    <summary>What the parser makes</summary>
-    <p>The parser uses the ANTLR grammar. It makes a syntax tree of Statement objects. See
-      <a href="parsing.html">Parsing and binding</a>.</p>
-  </details>
-  <details>
-    <summary>When the plan is different</summary>
-    <p>The table in this example is small, so the planner reads each person <code>b</code> directly by
-      internal ID. For many rows it uses a hash join with a scan of <code>b</code>. The planner also chooses
-      the order of the joins.</p>
-  </details>
-  <details>
-    <summary>What the optimizer can change</summary>
-    <p>It rewrites the plan with rules in a fixed order. The rules move filters and projections down, add
-      semi-masks, and make other changes. See <a href="query-planning.html">Planning and
-      optimization</a>.</p>
-  </details>
-  <details>
-    <summary>How the plan runs</summary>
-    <p>The scheduler divides the plan into pipelines and runs them. See
-      <a href="query-execution.html">Query execution</a>.</p>
-  </details>
-  <details>
-    <summary>Prepared statements, and how to see a real plan</summary>
-    <p>The engine does the steps from Parse to Optimize once, when the program prepares the statement. The first
-      run makes the physical plan. Later runs use it again and only execute it.</p>
-    <p>The engine binds and plans the statement again if a table changed or if a parameter has a different
-      type. It also does this each time if the plan contains the value of a parameter, for example in
-      <code>LIMIT</code>. The setting <code>enable_cached_prepared_statement</code> controls which statements use a
-      physical plan again.</p>
-    <p>Write <code>EXPLAIN</code> before a query to see its physical plan. Set
-      <code>LBUG_DUMP_LOGICAL</code> to print the logical plans.</p>
-  </details>
+  <h2>What the parser makes</h2>
+  <p>The parser uses the ANTLR grammar. It makes a syntax tree of Statement objects. See
+    <a href="parsing.html">Parsing and binding</a>.</p>
+
+  <h2>When the plan is different</h2>
+  <p>The table in this example is small, so the planner reads each person <code>b</code> directly by
+    internal ID. For many rows it uses a hash join with a scan of <code>b</code>. The planner also chooses
+    the order of the joins.</p>
+
+  <h2>What the optimizer can change</h2>
+  <p>It rewrites the plan with rules in a fixed order. The rules move filters and projections down, add
+    semi-masks, and make other changes. See <a href="query-planning.html">Planning and
+    optimization</a>.</p>
+
+  <h2>How the plan runs</h2>
+  <p>The scheduler divides the plan into pipelines and runs them. See
+    <a href="query-execution.html">Query execution</a>.</p>
+
+  <h2>Prepared statements, and how to see a real plan</h2>
+  <p>The engine does the steps from Parse to Optimize once, when the program prepares the statement. The first
+    run makes the physical plan. Later runs use it again and only execute it.</p>
+  <p>The engine binds and plans the statement again if a table changed or if a parameter has a different
+    type. It also does this each time if the plan contains the value of a parameter, for example in
+    <code>LIMIT</code>. The setting <code>enable_cached_prepared_statement</code> controls which statements use a
+    physical plan again.</p>
+  <p>Write <code>EXPLAIN</code> before a query to see its physical plan. Set
+    <code>LBUG_DUMP_LOGICAL</code> to print the logical plans.</p>
 </main>
 <script src="../assets/databases.js"></script>
 <script src="../assets/site.js"></script>

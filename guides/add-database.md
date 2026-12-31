@@ -68,5 +68,5 @@ Write `index.html` first, then `source-map.html` and `query-journey.html`, which
 code. Continue in the order of `TOPICS`, and write `core-ideas.html` last, because it links to the
 others. Use `write-topic.md` for each.
 
-When the topics exist, add two lists to the entry: `start`, the pages that a new reader needs first, and
-`deep`, the mechanisms that a reader with experience looks for first. `lessons.md` describes both.
+When the topics exist, add the list `deep` to the entry: the mechanisms that a reader with experience looks for
+first. `lessons.md` describes it.

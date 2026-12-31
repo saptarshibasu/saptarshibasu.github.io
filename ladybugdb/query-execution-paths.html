@@ -15,8 +15,6 @@
 <nav aria-label="Topics"><div id="tabs"></div></nav>
 <header>
   <h1>How does a search follow many relationships?</h1>
-  <p class="meta"><span>About 4 minutes</span> <span>You need: <a href="query-journey.html">What
-    happens to one query?</a></span> <a href="#details">Go to the details</a></p>
 </header>
 <main>
   <p>The search goes from level to level. It starts at one node and follows all its relationships. The nodes
@@ -46,40 +44,28 @@ ORDER BY b.name;</pre>
   <p><b>Without <code>SHORTEST</code>, a path can go around a circle.</b> By default, nodes and relationships
     can repeat. Such a search needs a limit. If the pattern has none, the engine stops at 30 hops.</p>
 
-  <h2>Check yourself</h2>
-  <div class="check" id="check1"><p>The search reached Dan after two hops. Then it finds an arrow from Alice to
-    Dan. How many hops does the result show for Dan?</p></div>
-  <div class="check" id="check2"><p>A pattern has a star, but not <code>SHORTEST</code> and no limit. The graph
-    has a circle. When does the search end?</p></div>
+  <h2>Another search, with six nodes</h2>
+  <pre id="recQuery"></pre>
+  <p>The nodes that the search reaches in one iteration are the next frontier. This shortest-path search
+    visits each node one time. <code>B:1</code> means that the search reached B in 1 hop.</p>
+  <div class="card">
+    <svg id="bfs" viewBox="0 0 420 200" width="100%" style="max-width:560px" role="img" aria-label="Breadth-first search over a small graph"></svg>
+    <div class="row"><button id="bfsStep">Next
+      iteration</button><button id="bfsReset">Reset</button></div>
+    <p id="bfsText"></p>
+  </div>
 
-  <h2 id="details">In depth</h2>
-  <p>All other facts, with links to the source code. <button id="openAll">Open all</button></p>
-  <details>
-    <summary>Another search, with six nodes</summary>
-    <pre id="recQuery"></pre>
-    <p>The nodes that the search reaches in one iteration are the next frontier. This shortest-path search
-      visits each node one time. <code>B:1</code> means that the search reached B in 1 hop.</p>
-    <div class="card">
-      <svg id="bfs" viewBox="0 0 420 200" width="100%" style="max-width:560px" role="img" aria-label="Breadth-first search over a small graph"></svg>
-      <div class="row"><button id="bfsStep">Next
-        iteration</button><button id="bfsReset">Reset</button></div>
-      <p id="bfsText"></p>
-    </div>
-  </details>
-  <details>
-    <summary>Which paths count: WALK, TRAIL and ACYCLIC</summary>
-    <p>The examples use the graph with six nodes above. Choose a type of path.</p>
-    <div class="card">
-      <div class="row" id="semantics"></div>
-      <p id="semText"></p>
-    </div>
-  </details>
-  <details>
-    <summary>How the engine stores a frontier, and the limit of 30 hops</summary>
-    <p>A frontier starts as a hash map (sparse). It can change to an array (dense) when it grows. A
-      pattern without a limit stops at 30 hops by default (the <code>var_length_extend_max_depth</code>
-      setting). Source: <a href="https://github.com/LadybugDB/ladybug/tree/6dacef83c43dff8629d173f2462b7735c863b729/src/function/gds">src/function/gds/</a>.</p>
-  </details>
+  <h2>Which paths count: WALK, TRAIL and ACYCLIC</h2>
+  <p>The examples use the graph with six nodes above. Choose a type of path.</p>
+  <div class="card">
+    <div class="row" id="semantics"></div>
+    <p id="semText"></p>
+  </div>
+
+  <h2>How the engine stores a frontier, and the limit of 30 hops</h2>
+  <p>A frontier starts as a hash map (sparse). It can change to an array (dense) when it grows. A
+    pattern without a limit stops at 30 hops by default (the <code>var_length_extend_max_depth</code>
+    setting). Source: <a href="https://github.com/LadybugDB/ladybug/tree/6dacef83c43dff8629d173f2462b7735c863b729/src/function/gds">src/function/gds/</a>.</p>
 </main>
 <script src="../assets/databases.js"></script>
 <script src="../assets/site.js"></script>

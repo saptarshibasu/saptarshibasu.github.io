@@ -15,8 +15,6 @@
 <nav aria-label="Topics"><div id="tabs"></div></nav>
 <header>
   <h1>How does SQL text become a plan?</h1>
-  <p class="meta"><span>About 4 minutes</span> <span>You need: <a href="query-journey.html">What happens
-    to one query?</a></span> <a href="#details">Go to the details</a></p>
 </header>
 <main>
 <p>DataFusion reads the text in three steps. It finds the words, puts them into a tree, and then searches for
@@ -44,78 +42,66 @@
   <p><b>The plan does not depend on SQL.</b> The DataFrame API, which builds a query with function calls, makes
     the same plan.</p>
 
-  <h2>Check yourself</h2>
-  <div class="check" id="check1"><p>You write <code>SELECT "City" FROM orders</code>, with double quotes. What
-    happens?</p></div>
-  <div class="check" id="check2"><p>The parser accepts <code>BEGIN</code>, which starts a transaction in other
-    databases. What does DataFusion do?</p></div>
+  <h2>Real error messages, and the step that reports each one</h2>
+  <p>The step that reports an error shows how much of the statement was correct. These are real messages.
+    Some are shorter here.</p>
+  <div class="card">
+    <div class="list" id="errs"></div>
+    <div class="side"><pre id="errOut"></pre></div>
+    <p id="errText"></p>
+  </div>
+  <p>To make a suggestion, the engine compares the wrong name with the known names. It refuses a query
+    with more than about 50 nested levels (<code>recursion_limit</code>). This limit prevents a stack
+    overflow.</p>
 
-  <h2 id="details">In depth</h2>
-  <p>All other facts, with links to the source code. <button id="openAll">Open all</button></p>
-  <details>
-    <summary>Real error messages, and the step that reports each one</summary>
-    <p>The step that reports an error shows how much of the statement was correct. These are real messages.
-      Some are shorter here.</p>
-    <div class="card">
-      <div class="list" id="errs"></div>
-      <div class="side"><pre id="errOut"></pre></div>
-      <p id="errText"></p>
-    </div>
-    <p>To make a suggestion, the engine compares the wrong name with the known names. It refuses a query
-      with more than about 50 nested levels (<code>recursion_limit</code>). This limit prevents a stack
-      overflow.</p>
-  </details>
-  <details>
-    <summary>What each kind of name becomes: columns, views, WITH, functions</summary>
-    <p>The planner, <b>SqlToRel</b>, visits each node of the syntax tree. For each query level it knows
-      the columns of the tables in <code>FROM</code>. It searches for each name in these columns.</p>
-    <table>
-      <tr><th>Written</th><th>Becomes</th></tr>
-      <tr><td><code>City</code></td><td><code>orders.city</code>. Names without double quotes become lower
-        case</td></tr>
-      <tr><td><code>"City"</code></td><td>stays <code>City</code>, which is a different column</td></tr>
-      <tr><td><code>*</code></td><td>all columns of the tables in <code>FROM</code></td></tr>
-      <tr><td>a view</td><td>the stored plan of the view, with an alias</td></tr>
-      <tr><td>a <code>WITH</code> name</td><td>a copy of its plan at each use. With <code>AS
-        MATERIALIZED</code> it is one shared result. This is a syntax error in the default dialect, but it
-        works in the <code>postgres</code> dialect</td></tr>
-      <tr><td><code>WITH RECURSIVE</code></td><td>a loop. See
-        <a href="query-execution.html#recursive">Recursive queries</a></td></tr>
-      <tr><td>a function</td><td>the function object from the session. See
-        <a href="functions.html">Functions</a></td></tr>
-    </table>
-    <p class="mute">Source:
-      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/sql/src/planner.rs">planner.rs</a>,
-      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/sql/src/utils.rs">utils.rs</a>.</p>
-  </details>
-  <details>
-    <summary>Two parsers, and the SQL dialects</summary>
-    <p><b>sqlparser</b>, a separate Rust library, parses standard SQL. Its authors wrote it without a
-      grammar file. The <b>DFParser</b> of DataFusion calls this library. It checks the first words and
-      parses a few statements itself.</p>
-    <div class="file main"><b>DFParser</b>
-      <div class="tree"><b>own statements</b><span>CREATE EXTERNAL TABLE, CREATE EXTERNAL CATALOG, COPY,
-        EXPLAIN, RESET</span></div>
-      <div class="tree"><b>sqlparser</b><span>all other statements</span></div></div>
-    <p>sqlparser knows many <b>dialects</b>, and accepts more than DataFusion can run. For example, it
-      accepts <code>BEGIN</code> and <code>ALTER TABLE</code>, but the next step refuses them. To change
-      the dialect, set <code>datafusion.sql_parser.dialect</code>. The default is <code>generic</code>.</p>
-    <p class="mute">Source: <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/sql/src/parser.rs">parser.rs</a>. The syntax tree in the figure is a
-      short version.</p>
-  </details>
-  <details>
-    <summary>Types come after names</summary>
-    <p>The planner does not add casts. The analyzer rule <b>TypeCoercion</b> adds them in the first step
-      of <a href="query-planning.html">planning</a>. In this way, plans from the DataFrame API get the
-      same casts.</p>
+  <h2>What each kind of name becomes: columns, views, WITH, functions</h2>
+  <p>The planner, <b>SqlToRel</b>, visits each node of the syntax tree. For each query level it knows
+    the columns of the tables in <code>FROM</code>. It searches for each name in these columns.</p>
+  <table>
+    <tr><th>Written</th><th>Becomes</th></tr>
+    <tr><td><code>City</code></td><td><code>orders.city</code>. Names without double quotes become lower
+      case</td></tr>
+    <tr><td><code>"City"</code></td><td>stays <code>City</code>, which is a different column</td></tr>
+    <tr><td><code>*</code></td><td>all columns of the tables in <code>FROM</code></td></tr>
+    <tr><td>a view</td><td>the stored plan of the view, with an alias</td></tr>
+    <tr><td>a <code>WITH</code> name</td><td>a copy of its plan at each use. With <code>AS
+      MATERIALIZED</code> it is one shared result. This is a syntax error in the default dialect, but it
+      works in the <code>postgres</code> dialect</td></tr>
+    <tr><td><code>WITH RECURSIVE</code></td><td>a loop. See
+      <a href="query-execution.html#recursive">Recursive queries</a></td></tr>
+    <tr><td>a function</td><td>the function object from the session. See
+      <a href="functions.html">Functions</a></td></tr>
+  </table>
+  <p class="mute">Source:
+    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/sql/src/planner.rs">planner.rs</a>,
+    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/sql/src/utils.rs">utils.rs</a>.</p>
+
+  <h2>Two parsers, and the SQL dialects</h2>
+  <p><b>sqlparser</b>, a separate Rust library, parses standard SQL. Its authors wrote it without a
+    grammar file. The <b>DFParser</b> of DataFusion calls this library. It checks the first words and
+    parses a few statements itself.</p>
+  <div class="file main"><b>DFParser</b>
+    <div class="tree"><b>own statements</b><span>CREATE EXTERNAL TABLE, CREATE EXTERNAL CATALOG, COPY,
+      EXPLAIN, RESET</span></div>
+    <div class="tree"><b>sqlparser</b><span>all other statements</span></div></div>
+  <p>sqlparser knows many <b>dialects</b>, and accepts more than DataFusion can run. For example, it
+    accepts <code>BEGIN</code> and <code>ALTER TABLE</code>, but the next step refuses them. The
+    message is, for example, <code>Unsupported SQL statement: BEGIN</code>. To change
+    the dialect, set <code>datafusion.sql_parser.dialect</code>. The default is <code>generic</code>.</p>
+  <p class="mute">Source: <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/sql/src/parser.rs">parser.rs</a>. The syntax tree in the figure is a
+    short version.</p>
+
+  <h2>Types come after names</h2>
+  <p>The planner does not add casts. The analyzer rule <b>TypeCoercion</b> adds them in the first step
+    of <a href="query-planning.html">planning</a>. In this way, plans from the DataFrame API get the
+    same casts.</p>
 <pre>before   amount &gt; Int64(20)
 after    CAST(amount AS Int64) &gt; Int64(20)
 later    amount &gt; Int32(20)</pre>
-    <p>The optimizer makes the last line. It moves the cast from the column to the constant, so there is
-      no cast for each row. The engine can also compare this filter with file statistics.</p>
-    <p class="mute">Source:
-      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/optimizer/src/analyzer/type_coercion.rs">type_coercion.rs</a>.</p>
-  </details>
+  <p>The optimizer makes the last line. It moves the cast from the column to the constant, so there is
+    no cast for each row. The engine can also compare this filter with file statistics.</p>
+  <p class="mute">Source:
+    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/optimizer/src/analyzer/type_coercion.rs">type_coercion.rs</a>.</p>
 </main>
 <script src="../assets/databases.js"></script>
 <script src="../assets/site.js"></script>

@@ -15,9 +15,6 @@
 <nav aria-label="Topics"><div id="tabs"></div></nav>
 <header>
   <h1>How do you change DataFusion?</h1>
-  <p class="meta"><span>About 4 minutes</span> <span>You need: <a href="source-map.html">Where is the code
-    for each part?</a></span>
-    <a href="#details">Go to the details</a></p>
 </header>
 <main>
   <p>Build the project, change one crate, add a test in SQL, and run the tests. Then open a pull request. A
@@ -60,13 +57,10 @@ cargo test -p datafusion-cli</pre>
       pull request</td></tr>
   </table></div>
 
-  <h2 id="details">In depth</h2>
-  <p>Read these before your first pull request. <button id="openAll">Open all</button></p>
-  <details id="sql-test">
-    <summary>How to write a test in SQL</summary>
-    <p>Most tests are <code>.slt</code> files. Each file has statements and their correct results. The
-      project prefers these files to Rust tests for all behavior that SQL can show. They still work after
-      a change to the structure of the code.</p>
+  <h2 id="sql-test">How to write a test in SQL</h2>
+  <p>Most tests are <code>.slt</code> files. Each file has statements and their correct results. The
+    project prefers these files to Rust tests for all behavior that SQL can show. They still work after
+    a change to the structure of the code.</p>
 <pre>statement ok
 CREATE TABLE t(a INT) AS VALUES (1), (NULL), (3);
 
@@ -77,28 +71,26 @@ SELECT count(*), sum(a) FROM t;
 
 statement error Divide by zero
 SELECT 1 / 0;</pre>
-    <p>Each letter after <code>query</code> is a column: <code>I</code> integer, <code>R</code> decimal
-      number, <code>T</code> text, <code>B</code> true or false. Add <code>rowsort</code> if the order can
-      change.</p>
+  <p>Each letter after <code>query</code> is a column: <code>I</code> integer, <code>R</code> decimal
+    number, <code>T</code> text, <code>B</code> true or false. Add <code>rowsort</code> if the order can
+    change.</p>
 <pre>cargo test --test sqllogictests -- aggregate              # files whose name has "aggregate"
 cargo test --test sqllogictests -- aggregate --complete   # write the results for you</pre>
-    <p class="mute"><code>--complete</code> writes the results of your build into the file. These results
-      can be wrong, so read the difference before you commit. Source:
-      <a href="https://github.com/apache/datafusion/tree/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/sqllogictest/test_files">test_files</a>, <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/sqllogictest/README.md">README</a>.</p>
-  </details>
-  <details>
-    <summary>What the project expects from a pull request</summary>
-    <ul>
-      <li>Open or find an issue first. This is most important for a large change.</li>
-      <li>Start the title with <code>fix:</code>, <code>feat:</code>, <code>docs:</code> or
-        <code>chore:</code>. The project makes the change log from the titles.</li>
-      <li>If a public interface changes, write this in the pull request. Other projects use these interfaces.</li>
-      <li>You can use AI if you have read all of its output and can explain it. Name the parts that you
-        are not sure about. The project can close a pull request that no person has reviewed.</li>
-    </ul>
-    <p class="mute">Source:
-      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/docs/source/contributor-guide/index.md">contributor guide</a>, <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/docs/source/contributor-guide/testing.md">testing.md</a>, <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/docs/source/contributor-guide/ai-policy.md">ai-policy.md</a>. These rules can change, so read the current version.</p>
-  </details>
+  <p class="mute"><code>--complete</code> writes the results of your build into the file. These results
+    can be wrong, so read the difference before you commit. Source:
+    <a href="https://github.com/apache/datafusion/tree/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/sqllogictest/test_files">test_files</a>, <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/sqllogictest/README.md">README</a>.</p>
+
+  <h2>What the project expects from a pull request</h2>
+  <ul>
+    <li>Open or find an issue first. This is most important for a large change.</li>
+    <li>Start the title with <code>fix:</code>, <code>feat:</code>, <code>docs:</code> or
+      <code>chore:</code>. The project makes the change log from the titles.</li>
+    <li>If a public interface changes, write this in the pull request. Other projects use these interfaces.</li>
+    <li>You can use AI if you have read all of its output and can explain it. Name the parts that you
+      are not sure about. The project can close a pull request that no person has reviewed.</li>
+  </ul>
+  <p class="mute">Source:
+    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/docs/source/contributor-guide/index.md">contributor guide</a>, <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/docs/source/contributor-guide/testing.md">testing.md</a>, <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/docs/source/contributor-guide/ai-policy.md">ai-policy.md</a>. These rules can change, so read the current version.</p>
 </main>
 <script src="../assets/databases.js"></script>
 <script src="../assets/site.js"></script>

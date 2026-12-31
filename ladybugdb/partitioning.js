@@ -10,15 +10,7 @@ const filters = [
 ];
 const fig = steps($('figure'), {
   names: ['Next: one time', 'Next: a start time', 'Show me', 'Next: an early time', 'Next: a function'],
-  guess: {
-    at: 2,
-    answers: [
-      ['Only 23 November', '<b>No.</b> The row of 22 November at 22:00 also matches. The engine must read that partition.'],
-      ['22 and 23 November', '<b>✓ Yes.</b> Both days have times after the start time.'],
-      ['All three', '<b>No.</b> 19 November ends before the start time, so no row of that day can match.']
-    ],
-    shown: '22 and 23 November. Both days have times after the start time.'
-  },
+  notes: {3: '22 and 23 November. Both days have times after the start time.'},
   draw: i => {
     const [text, read] = filters[i];
     filter.textContent = 'WHERE ' + text;
@@ -38,15 +30,6 @@ el('p', {className: 'label', innerHTML: '<b>Partitions of the table Events</b>, 
 const parts = el('div', {className: 'cells'}, fig.picture);
 fig.show(0);
 
-ask($('check1'), [
-  ['The insert fails', 'The engine makes partitions for new days itself.'],
-  ['The row goes to the nearest day', 'A partition holds only the rows of its own day.'],
-  ['The transaction creates a partition', 'If the transaction rolls back, the new partition no longer exists.', true]
-]);
-ask($('check2'), [
-  ['Yes', 'This version can drop only the whole table.'],
-  ['No', 'You can drop only the whole table. To remove the rows, delete them.', true]
-]);
 
 /* writing: rows go to the partition of their day */
 let dayParts = [];

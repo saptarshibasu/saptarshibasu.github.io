@@ -15,8 +15,6 @@
 <nav aria-label="Topics"><div id="tabs"></div></nav>
 <header>
   <h1>How do rows move through a plan?</h1>
-  <p class="meta"><span>About 4 minutes</span> <span>You need: <a href="query-journey.html">What
-    happens to one query?</a></span> <a href="#details">Go to the details</a></p>
 </header>
 <main>
   <p>The program asks the top operator for rows. Each operator asks the one below it. It gets rows in
@@ -57,60 +55,45 @@ WHERE amount &gt; 20 LIMIT 2;</pre>
       <td>window functions whose frame reaches the end of the partition</td></tr>
   </table>
 
-  <h2>Check yourself</h2>
-  <div class="check" id="check1"><p>Another query is <code>SELECT city FROM orders ORDER BY amount LIMIT
-    2</code>. How many of the eight orders must the sort see?</p></div>
-  <div class="check" id="check2"><p>The figure has <code>LIMIT 2</code>. You change it to <code>LIMIT 3</code>.
-    What does Limit do after the first batch?</p></div>
-
-  <h2 id="details">In depth</h2>
-  <p>All other facts, with links to the source code. <button id="openAll">Open all</button></p>
-  <details>
-    <summary>The real plan of the figure, and what the engine measured</summary>
-    <p>In the real plan the limit is a part of the filter operator, <code>FilterExec</code>. The scan operator
-      has the name <code>DataSourceExec</code>. This is a run with one stream and a batch size of 3:</p>
-    <pre>FilterExec: amount &gt; 20, fetch=2     output_rows=2
+  <h2>The real plan of the figure, and what the engine measured</h2>
+  <p>In the real plan the limit is a part of the filter operator, <code>FilterExec</code>. The scan operator
+    has the name <code>DataSourceExec</code>. This is a run with one stream and a batch size of 3:</p>
+  <pre>FilterExec: amount &gt; 20, fetch=2     output_rows=2
   DataSourceExec: orders.parquet      output_rows=3</pre>
-    <p>The program gets a <b>stream</b> from an operator. Each request to the stream gives the next batch. An
-      operator can give one stream for each of its partitions. Source:
-      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/execution_plan.rs">execution_plan.rs</a>, <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/filter.rs">filter.rs</a>.</p>
-  </details>
-  <details>
-    <summary>When the scan reads more than the query needs</summary>
-    <p>With several streams, an operator between the scan and the filter divides the batches. Its task reads
-      batches before the other operators ask for them. With 4 streams, a test of the same query returned all eight orders
-      from the scan. <a href="partitioning.html">The next lesson</a> shows these streams.</p>
-  </details>
-  <details>
-    <summary>Operators that need much memory</summary>
-    <p>Operators that need all input hold data in memory. <a href="memory.html">Memory and
-      buffers</a> explains what happens if the data does not fit. A sort with a limit keeps only the
-      best rows that it has read.</p>
-  </details>
-  <details>
-    <summary>How a group by and a join work inside</summary>
-    <p><a href="query-execution-joins.html">Group by and joins</a> shows the hash tables of both. It also shows
-      how a join sends a filter to a scan while the query runs.</p>
-  </details>
-  <details>
-    <summary id="recursive">Recursive queries</summary>
-    <pre>WITH RECURSIVE r AS (SELECT 1 AS n
+  <p>The program gets a <b>stream</b> from an operator. Each request to the stream gives the next batch. An
+    operator can give one stream for each of its partitions. Source:
+    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/execution_plan.rs">execution_plan.rs</a>, <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/filter.rs">filter.rs</a>.</p>
+
+  <h2>When the scan reads more than the query needs</h2>
+  <p>With several streams, an operator between the scan and the filter divides the batches. Its task reads
+    batches before the other operators ask for them. With 4 streams, a test of the same query returned all eight orders
+    from the scan. <a href="partitioning.html">The next lesson</a> shows these streams.</p>
+
+  <h2>Operators that need much memory</h2>
+  <p>Operators that need all input hold data in memory. <a href="memory.html">Memory and
+    buffers</a> explains what happens if the data does not fit. A sort with a limit keeps only the
+    best rows that it has read.</p>
+
+  <h2>How a group by and a join work inside</h2>
+  <p><a href="query-execution-joins.html">Group by and joins</a> shows the hash tables of both. It also shows
+    how a join sends a filter to a scan while the query runs.</p>
+
+  <h2 id="recursive">Recursive queries</h2>
+  <pre>WITH RECURSIVE r AS (SELECT 1 AS n
   UNION ALL SELECT n + 1 FROM r WHERE n &lt; 5)
 SELECT sum(n) FROM r;   -- 15</pre>
-    <p><b>RecursiveQueryExec</b> runs the first part one time. Then it repeats the second part. Each round
-      reads the rows of the round before it. The loop ends when a round returns no rows.</p>
-    <p>With <code>UNION</code> a hash table removes rows that an earlier round returned. There is no limit on
-      the number of rounds. Source: <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/recursive_query.rs">recursive_query.rs</a>.</p>
-  </details>
-  <details>
-    <summary>How to read a profile</summary>
-    <p><code>EXPLAIN ANALYZE</code> runs the query and prints what each operator did.</p>
-    <pre>FilterExec: amount &gt; 20
+  <p><b>RecursiveQueryExec</b> runs the first part one time. Then it repeats the second part. Each round
+    reads the rows of the round before it. The loop ends when a round returns no rows.</p>
+  <p>With <code>UNION</code> a hash table removes rows that an earlier round returned. There is no limit on
+    the number of rounds. Source: <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/recursive_query.rs">recursive_query.rs</a>.</p>
+
+  <h2>How to read a profile</h2>
+  <p><code>EXPLAIN ANALYZE</code> runs the query and prints what each operator did.</p>
+  <pre>FilterExec: amount &gt; 20
   output_rows=5  elapsed_compute=168.70&micro;s  selectivity=62.5% (5/8)</pre>
-    <p>A time is the sum over all partitions, so it can be larger than the time that you waited. Start
-      with the operator that has the largest <code>elapsed_compute</code>. Then check
-      <code>spill_count</code>.</p>
-  </details>
+  <p>A time is the sum over all partitions, so it can be larger than the time that you waited. Start
+    with the operator that has the largest <code>elapsed_compute</code>. Then check
+    <code>spill_count</code>.</p>
 </main>
 <script src="../assets/databases.js"></script>
 <script src="../assets/site.js"></script>

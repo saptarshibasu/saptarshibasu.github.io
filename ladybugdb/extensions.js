@@ -8,15 +8,7 @@ const phases = [
 ];
 const fig = steps($('figure'), {
   names: ['Next: install it', 'Next: load it', 'Next: open again', 'Show me'],
-  guess: {
-    at: 3,
-    answers: [
-      ['Nothing', '<b>No.</b> The new open database starts with only the core. You must load the extension again.'],
-      ['Only LOAD', '<b>✓ Yes.</b> The file is still on the disk. You load it each time you open a database.'],
-      ['INSTALL and LOAD', '<b>No.</b> The file is still on the disk. You install it once, and you load it each time.']
-    ],
-    shown: 'Only LOAD. The file is still on the disk, but a database starts without the extension each time that you open it.'
-  },
+  notes: {4: 'Only LOAD. The file is still on the disk, but a database starts without the extension each time that you open it.'},
   draw: i => {
     const [text, file, code] = phases[i];
     statement.textContent = text;
@@ -42,16 +34,6 @@ el('p', {className: 'label', textContent: 'Simplified: some programs already con
 fig.picture.style.minHeight = '300px';
 fig.show(0);
 
-ask($('check1'), [
-  ['Load it', 'The file is on the disk, but the open database did not load it.', true],
-  ['Install it again', 'The file is already in the folder, so <code>INSTALL</code> does nothing. The open database must load it.'],
-  ['Change the code of the core', 'An extension adds the function, and the core does not change.']
-]);
-ask($('check2'), [
-  ['The signature of the file', 'The database checks no signature and no checksum.'],
-  ['The names of its functions', 'The database starts the extension, which can then run any code in your process.'],
-  ['Nothing that makes it safe', 'The code runs inside your process and can do everything that your program can do. Load only files that you trust.', true]
-]);
 
 /* install and load */
 const ext = [

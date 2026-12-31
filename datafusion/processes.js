@@ -10,15 +10,7 @@ const tasks = groups.flatMap(([name, n]) => Array.from({length: n}, (_, i) => n 
 const before = ['hash 1', 'hash 2', 'merge 1', 'read'], after = ['hash 3', ...before.slice(1)];
 const fig = steps($('figure'), {
   names: ['Next: the first 4 tasks', 'Next: 4 more tasks', 'Next: the last task', 'Next: the threads', 'Show me', 'Next: a pause'],
-  guess: {
-    at: 4,
-    answers: [
-      ['Tokio makes six more threads', '<b>No.</b> The number of worker threads stays the same. The tasks share them.'],
-      ['They wait until another task pauses', '<b>✓ Yes.</b> A thread is free for another task only when its task pauses or ends.'],
-      ['Tokio interrupts the other tasks to give them a turn', '<b>No.</b> Tokio cannot interrupt a task. A task must pause itself.']
-    ],
-    shown: 'They wait until another task pauses. A thread is free for another task only when its task pauses or ends.'
-  },
+  notes: {5: 'They wait until another task pauses. A thread is free for another task only when its task pauses or ends.'},
   draw: i => {
     panes.innerHTML = '';
     const right = el('div', {}, panes), left = el('div', {}, panes);
@@ -49,12 +41,3 @@ const panes = el('div', {className: 'panes'}, fig.picture);
 fig.picture.style.minHeight = '330px';
 fig.show(0);
 
-ask($('check1'), [
-  ['Immediately', 'Tokio cannot interrupt a task. The task stops at its next pause.'],
-  ['At its next pause', 'Tokio cannot interrupt a task, so the task must first pause.', true],
-  ['When it has read all rows', 'This is not necessary. The task stops at its next pause.']
-]);
-ask($('check2'), [
-  ['16', 'The setting changes the number of partitions, and so the number of tasks. The application owns the threads.'],
-  ['4', 'The setting changes the number of partitions, not of threads. The query has more tasks, and they share the same threads.', true]
-]);

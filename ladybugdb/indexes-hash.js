@@ -12,15 +12,7 @@ const states = [
 ];
 const fig = steps($('figure'), {
   names: ['Next: a search', 'Next: an insert', 'Show me', 'Next: search again'],
-  guess: {
-    at: 2,
-    answers: [
-      ['All keys', '<b>No.</b> Then each growth step of a large index would be slow. Only the keys of one slot can move.'],
-      ['The keys of slot 3, which is full', '<b>No.</b> The slots split in a fixed order, and it is the turn of slot 0. A full slot can get an overflow slot.'],
-      ['The keys of slot 0, the next in order', '<b>✓ Yes.</b> The slots split in a fixed order. It is not important which slot is full.']
-    ],
-    shown: 'The keys of slot 0. The slots split in a fixed order. It is not important which slot is full.'
-  },
+  notes: {3: 'The keys of slot 0. The slots split in a fixed order. It is not important which slot is full.'},
   draw: i => {
     const [list, on, changed, text] = states[i];
     places.innerHTML = '';
@@ -40,16 +32,6 @@ const places = el('div', {className: 'cells fifths'}, fig.picture);
 const note = el('p', {className: 'label'}, fig.picture);
 fig.show(0);
 
-ask($('check1'), [
-  ['Slot 3', '7 ÷ 4 has the remainder 3. Slot 3 is not split, so the engine reads it.', true],
-  ['Slot 7', 'The engine divides by 8 only if the slot from the division by 4 is split. Slot 3 is not split.'],
-  ['All five slots', 'The hash always selects one slot. The engine does not read the others.']
-]);
-ask($('check2'), [
-  ['The engine refuses it', 'A slot can have a link to an overflow slot. The key goes there.'],
-  ['It goes into an overflow slot', 'The full slot gets a link to the overflow slot. A later split of the full slot can divide its keys again.', true],
-  ['It goes into the next free slot', 'Then a search would not find it. The hash must lead to the key, so the full slot has a link to an overflow slot.']
-]);
 
 /* linear hashing: the model to try */
 const keys = [5, 12, 7, 20, 9, 3, 16, 31, 14, 2, 27, 8];

@@ -14,15 +14,7 @@ const words = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and
 
 const fig = steps($('figure'), {
   names: ['Next: Carol follows Bob', 'Next: Dan follows Carol', 'Show me'],
-  guess: {
-    at: 2,
-    answers: [
-      ['It uses the free slot in region 0', '<b>Not this time.</b> With that slot, the whole row would be 100% full. The limit for the whole row is 80%, so that later relationships still find space.'],
-      ['It makes only region 1 longer', '<b>No.</b> The engine never makes one region longer alone. It tries a wider part of the row. Here that is the whole row, and it would be too full.'],
-      ['It writes the whole row again', '<b>✓ Yes.</b> The free slot in region 0 is not enough. The whole row would be 100% full, and its limit is 80%.']
-    ],
-    shown: 'The free slot in region 0 is not enough. The whole row would be 100% full, and its limit is 80%.'
-  },
+  notes: {3: 'The free slot in region 0 is not enough. The whole row would be 100% full, and its limit is 80%.'},
   // each step starts with the person that it is about
   draw: i => { step = i; who = [0, 2, 3, 3][i]; draw(); }
 });
@@ -103,12 +95,3 @@ fig.picture.className = 'picture withGraph';
 fig.show(0);
 addEventListener('resize', () => drawRow(states[step]));
 
-ask($('check1'), [
-  ['At 7', 'That was the place before the list moved. The space of Carol now stops at 8, and Dan is next.'],
-  ['At 8', 'The space of the person before Dan stops at 8. That person is Carol.', true],
-  ['At 9', '9 is where the space of Dan stops, not where it starts.']
-]);
-ask($('check2'), [
-  ['Yes', 'The region is full, so the new relationship does not fit. The engine must use a wider part of the row.'],
-  ['No', 'The region is full, so the engine must use a wider part of the row. That part is full too, so in the end it writes the whole row again.', true]
-]);

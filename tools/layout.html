@@ -162,7 +162,7 @@ async function test(path, width, font) {
     if (!again.disabled) again.click();
     page.frame.style.height = '650px';
     w.scrollTo(0, 0);
-    if (next.getBoundingClientRect().bottom > 651) note(`${path}: the Next button is not in view at ${width} x 650 px`);
+    if (next.getBoundingClientRect().bottom > 651) note(`${path}: the Next button is not in view at ${width} x 650 px, its end is at ${Math.round(next.getBoundingClientRect().bottom)}, the figure starts at ${Math.round(next.parentElement.getBoundingClientRect().top)}, scrolled ${Math.round(w.scrollY)}`);
   }
   page.errors.forEach(e => note(`${path}: ${e}`));
   page.frame.remove();

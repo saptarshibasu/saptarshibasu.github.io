@@ -8,15 +8,7 @@ const work = [
 ];
 const fig = steps($('figure'), {
   names: ['Next: the threads start', 'Next: one finishes', 'Show me', 'Next: later'],
-  guess: {
-    at: 2,
-    answers: [
-      ['It waits for the other two threads', '<b>No.</b> Morsels are left, and thread 1 can read one now.'],
-      ['It takes the next morsel from the table', '<b>✓ Yes.</b> The threads share the position of the next morsel. The thread that finishes first takes it.'],
-      ['It takes a part of the work of thread 3', '<b>No.</b> A morsel belongs to one thread until it is complete. The table still has other morsels.']
-    ],
-    shown: 'It takes the next morsel from the table, because the threads share the position of the next morsel.'
-  },
+  notes: {3: 'It takes the next morsel from the table, because the threads share the position of the next morsel.'},
   draw: i => {
     const taken = k => k < 0 ? [] : work[k].flatMap(([list]) => list);
     left.innerHTML = '';
@@ -42,16 +34,6 @@ const rows = [1, 2, 3].map(t => {
 });
 fig.show(0);
 
-ask($('check1'), [
-  ['They wait from the start', 'They wait only if no morsel is left.'],
-  ['They take the other morsels', 'A slow thread keeps only its own morsel. All other morsels are free for the other threads.', true],
-  ['They also read the morsel of thread 3', 'Each morsel belongs to one thread. If two threads read it, its rows would be in the result two times.']
-]);
-ask($('check2'), [
-  ['The slowest thread would decide when the query ends', 'The other threads would finish early and have no work. Small morsels keep all threads busy.', true],
-  ['Two threads would read the same rows', 'Three equal parts have no row in common. The problem is the time that each part needs.'],
-  ['A table can only have eight parts', 'Eight is only the number in this figure. A large table has many morsels.']
-]);
 
 /* pipelines */
 let timer;

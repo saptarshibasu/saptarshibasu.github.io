@@ -7,15 +7,7 @@ const states = [['8192', 0, '', 0, 's'], ['8192', 1, '', 0, 't'], ['8192', 1, '8
   ['1024', 1, '8192', 0, ''], ['1024', 1, '8192', 1, 'r']];
 const fig = steps($('figure'), {
   names: ['Next: add a table', 'Next: make a query', 'Next: change a setting', 'Show me', 'Next: get the result'],
-  guess: {
-    at: 3,
-    answers: [
-      ['1024, the new value', '<b>No.</b> The change is for the session. The query took its copy of the session earlier, so it uses 8192.'],
-      ['8192, the old value', '<b>✓ Yes.</b> The query took its copy of the session before the change.'],
-      ['None, the query is no longer valid', '<b>No.</b> The query has all that it needs in its own copy of the session. It uses 8192.']
-    ],
-    shown: 'It uses 8192. The query took its copy of the session before the change.'
-  },
+  notes: {4: 'It uses 8192. The query took its copy of the session before the change.'},
   draw: i => {
     const [size, table, own, result, changed] = states[i];
     panes.innerHTML = '';
@@ -39,11 +31,3 @@ const panes = el('div', {className: 'panes'}, fig.picture);
 fig.picture.style.minHeight = '275px';
 fig.show(0);
 
-ask($('check1'), [
-  ['Yes', 'The plan of <code>df1</code> holds the table object and not the name. Only new queries fail with "table not found".', true],
-  ['No, the table does not exist', 'The session no longer has the name, so new queries fail. The plan of <code>df1</code> holds the table object and does not need the name.']
-]);
-ask($('check2'), [
-  ['The address of the DataFusion server', 'DataFusion has no server. It runs inside the application that calls it.'],
-  ['A server that an application adds', 'DataFusion has no network protocol. The application can add a server, for example one with the Arrow Flight protocol.', true]
-]);

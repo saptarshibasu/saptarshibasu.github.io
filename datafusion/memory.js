@@ -3,15 +3,7 @@ const moments = [[2, 0, '40 MB of 100 MB'], [5, 0, '100 MB of 100 MB'], [5, 0, '
   [1, 1, '20 MB of 100 MB'], [0, 3, 'only a small part of each file']];
 const fig = steps($('figure'), {
   names: ['Next: more rows', 'Next: the limit', 'Show me', 'Next: merge'],
-  guess: {
-    at: 2,
-    answers: [
-      ['It fails', '<b>No.</b> A sort can continue. It moves its rows to the disk, and the memory is free again.'],
-      ['It writes its rows to the disk', '<b>✓ Yes.</b> The memory is then free, and the sort asks again.'],
-      ['It removes the oldest rows', '<b>No.</b> The result must have all rows. The sort moves them to the disk and reads them again later.']
-    ],
-    shown: 'It writes its rows to the disk. The memory is then free, and the sort asks again.'
-  },
+  notes: {3: 'It writes its rows to the disk. The memory is then free, and the sort asks again.'},
   draw: i => {
     const [used, files, text] = moments[i];
     picture.innerHTML = '';
@@ -31,15 +23,6 @@ const picture = el('div', {}, fig.picture);
 fig.picture.style.minHeight = '160px';
 fig.show(0);
 
-ask($('check1'), [
-  ['When it has more than 100 MB', '100 MB is only the limit in the figure. Without a limit, the answer is always yes.'],
-  ['Never', 'Without a limit, the answer is always yes. The sort keeps all rows in memory.', true]
-]);
-ask($('check2'), [
-  ['It writes the table to the disk', 'A hash join cannot do this. The query fails with the error <code>Resources exhausted</code>.'],
-  ['The query fails', 'The complete side must fit in memory. The error is <code>Resources exhausted</code>.', true],
-  ['It continues with a part of the table', 'The result would then lose matches. The query fails and gives no wrong result.']
-]);
 
 /* memory pool simulator */
 const size = 100, piece = 20;

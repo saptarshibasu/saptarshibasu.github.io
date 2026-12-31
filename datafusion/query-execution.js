@@ -8,15 +8,7 @@ const moments = [
 ];
 const fig = steps($('figure'), {
   names: ['Next: the request', 'Next: the first batch', 'Next: filter', 'Show me'],
-  guess: {
-    at: 3,
-    answers: [
-      ['All five other orders', '<b>No.</b> Scan works only after a request. Limit has its two rows, so it does not ask again.'],
-      ['Three, the next batch', '<b>No.</b> Scan does not read the next batch before a request. Limit has its two rows, so it does not ask again.'],
-      ['None', '<b>✓ Yes.</b> Limit has its two rows, so it does not ask again. Without a request, Scan does nothing.']
-    ],
-    shown: 'None. Limit has its two rows, so it does not ask again. Without a request, Scan does nothing.'
-  },
+  notes: {4: 'None. Limit has its two rows, so it does not ask again. Without a request, Scan does nothing.'},
   draw: i => {
     const {notes, rows = [[], [], []]} = moments[i];
     plan.innerHTML = '';
@@ -36,12 +28,3 @@ const plan = el('div', {}, fig.picture);
 fig.picture.style.minHeight = '216px';
 fig.show(0);
 
-ask($('check1'), [
-  ['Two', 'The first two orders are not always the two smallest. The smallest amount can be in the last row.'],
-  ['Three, one batch', 'The other batches can hold a smaller amount.'],
-  ['All eight', 'The smallest amount can be in the last row. The sort must see all input before it returns a row.', true]
-]);
-ask($('check2'), [
-  ['It returns two rows and stops', 'Limit has two rows and needs three. The file has more orders, so it asks again.'],
-  ['It asks Filter again', 'Limit has two rows and needs three. Filter then asks Scan for the next batch.', true]
-]);

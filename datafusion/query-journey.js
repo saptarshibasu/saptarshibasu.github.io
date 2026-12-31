@@ -21,15 +21,7 @@ const stages = [['Parse', 'text', 'tree'], ['Bind', 'tree', 'bound'], ['Analyze'
   ['Optimize', 'typed', 'better'], ['Plan', 'better', 'physical'], ['Improve', 'physical', 'final'], ['Run', 'final', 'rows']];
 const fig = steps($('figure'), {
   names: ['Next: Bind', 'Next: Analyze', 'Next: Optimize', 'Show me', 'Next: Plan', 'Next: Improve', 'Next: Run'],
-  guess: {
-    at: 3,
-    answers: [
-      ['After the sum', '<b>No.</b> A sum no longer shows its single orders. The filter must test each order before the sum.'],
-      ['Nowhere, it is in the best place', '<b>No.</b> The filter must stay there, but the scan can use it too. It can then skip a part of the file that has no order above 20.'],
-      ['In the scan', '<b>✓ Yes.</b> The scan can then skip a part of the file that has no order above 20.']
-    ],
-    shown: 'The filter helps in the scan. The scan can then skip a part of the file that has no order above 20.'
-  },
+  notes: {4: 'The filter helps in the scan. The scan can then skip a part of the file that has no order above 20.'},
   draw: i => {
     [...jump.children].forEach(b => b.setAttribute('aria-pressed', b.textContent === stages[i][0]));
     panes.innerHTML = '';
@@ -46,12 +38,3 @@ const panes = el('div', {className: 'panes'}, fig.picture);
 panes.style.minHeight = '330px';
 fig.show(0);
 
-ask($('check1'), [
-  ['Parse', 'The parser does not check names. For the parser, <code>citty</code> is a correct name.'],
-  ['Bind', 'The planner checks each name. The error is <code>No field named citty. Did you mean \'orders.city\'?</code>', true],
-  ['Run', 'The query does not get that far. The planner finds the error before a plan exists.']
-]);
-ask($('check2'), [
-  ['Eight', 'The call stops after the Bind step. The engine reads rows only when the program asks for the results.'],
-  ['None', 'The call stops after the Bind step. The other steps run when the program asks for the results.', true]
-]);

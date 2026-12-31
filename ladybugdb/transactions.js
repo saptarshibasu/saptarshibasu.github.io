@@ -5,14 +5,7 @@ const moments = [[5, 5], [6, 5], [7, 7], [10, 7]];
 let step = 0, now = 5, start = 5;
 const fig = steps($('figure'), {
   names: ['Next: delete Bob', 'Next: a new reader', 'Show me'],
-  guess: {
-    at: 2,
-    answers: [
-      ['Yes, the row is still there', '<b>No.</b> The row is there for older readers. The delete at 6 is before the start at 7, so the new reader does not see Bob.'],
-      ['No, the delete was earlier', '<b>✓ Yes.</b> The delete at 6 is before the start at 7. The older reader still sees Bob, and the new one does not.']
-    ],
-    shown: 'No. The delete at 6 is before the start at 7. The older reader still sees Bob, and the new one does not.'
-  },
+  notes: {3: 'No. The delete at 6 is before the start at 7. The older reader still sees Bob, and the new one does not.'},
   draw: i => { step = i; [now, start] = moments[i]; slider.value = start; slider.disabled = i < 3; draw(); }
 });
 const bars = el('div', {className: 'bars'}, fig.picture);
@@ -57,12 +50,3 @@ const commit = steps($('commitFigure'), {
 const boxes = el('div', {className: 'cells'}, commit.picture);
 commit.show(0);
 
-ask($('check1'), [
-  ['Yes', 'The view of a reader does not change. The delete at 6 is after its start at 5.', true],
-  ['No', 'A new reader does not see Bob. This one started at 5, before the delete, so its view stays the same.']
-]);
-ask($('check2'), [
-  ['It waits for the first one', 'LadybugDB does not make it wait. The second transaction gets a write-write conflict.'],
-  ['A write-write conflict', 'The second transaction cannot see the first change, so it must not replace it. The first transaction keeps its change.', true],
-  ['Both changes are kept', 'Then one change would be lost without a message. The second transaction gets a conflict instead.']
-]);

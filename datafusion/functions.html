@@ -15,8 +15,6 @@
 <nav aria-label="Topics"><div id="tabs"></div></nav>
 <header>
   <h1>How does the engine compute a value?</h1>
-  <p class="meta"><span>About 4 minutes</span> <span>You need: <a href="query-execution.html">How
-    do rows move through a plan?</a></span> <a href="#details">Go to the details</a></p>
 </header>
 <main>
 <p>An expression such as <code>amount * 2 &gt; 60</code> is a small tree of objects. Each object works on a
@@ -40,118 +38,105 @@
     visit counts for a whole batch, so the cost for each row is small.</p>
   <p><b>The code inside a call is a short loop.</b> It has one type and one operation. The Arrow library
     contains these loops.</p>
+  <p><b>Each operation has its own call.</b> The expression <code>amount * 2 &gt; 60</code> needs two calls for a
+    batch: one multiplies, and one compares.</p>
 
-  <h2>Check yourself</h2>
-  <div class="check" id="check1"><p>A batch has 8,192 rows. How many copies of the constant 2 does the engine
-    make?</p></div>
-  <div class="check" id="check2"><p>How many calls does <code>amount * 2 &gt; 60</code> need for this
-    batch?</p></div>
+  <h2>What the parts of an expression exchange</h2>
+  <p>The parts exchange a <b>ColumnarValue</b>. This is an array, or one single value for all rows. For
+    this reason, the engine does not copy a constant 8,192 times. The loops over arrays are in the Arrow
+    library, which compiles one version for each type.</p>
+  <p class="mute">Source:
+    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-expr/src/expressions/binary.rs">binary.rs</a>.</p>
 
-  <h2 id="details">In depth</h2>
-  <p>All other facts, with links to the source code. <button id="openAll">Open all</button></p>
-  <details>
-    <summary>What the parts of an expression exchange</summary>
-    <p>The parts exchange a <b>ColumnarValue</b>. This is an array, or one single value for all rows. For
-      this reason, the engine does not copy a constant 8,192 times. The loops over arrays are in the Arrow
-      library, which compiles one version for each type.</p>
-    <p class="mute">Source:
-      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-expr/src/expressions/binary.rs">binary.rs</a>.</p>
-  </details>
-  <details>
-    <summary>AND can skip work and hide errors</summary>
-    <p>In <code>x &lt;&gt; 0 AND 10 / x &gt; 0</code> the second part divides by zero for some rows. The
-      result of the first part decides which rows the second part computes.</p>
-    <table>
-      <tr><th>First part</th><th>Second part</th></tr>
-      <tr><td>false for every row</td><td>no rows</td></tr>
-      <tr><td>true for only a few rows</td><td>only those rows. The engine first removes the other rows</td></tr>
-      <tr><td>otherwise</td><td>all rows, because this is faster than a filter. If it fails, it runs again
-        for only the rows that matter</td></tr>
-    </table>
-    <p>For this reason, this query works, and <code>x = 0 OR 10 / x &gt; 0</code> also works. The order is
-      important: <code>10 / x &gt; 0 AND x &lt;&gt; 0</code> fails with "Divide by zero".
-      <code>CASE</code> is clearer, because each branch computes only its own rows.</p>
-  </details>
-  <details>
-    <summary>NULL in calculations, and other special results</summary>
-    <p>Each array can have one bit for each row. The bit says if the row has a value. A calculation with
-      NULL gives NULL. Choose an expression to see the result of the engine.</p>
-    <div class="card">
-      <div class="row" id="nulls"></div>
-      <p><b id="nullOut"></b></p>
-      <p id="nullText"></p>
-    </div>
-    <table class="compact">
-      <tr><th colspan="2">Other results</th></tr>
-      <tr><td><code>5 / 2</code></td><td>2</td></tr>
-      <tr><td><code>5 / 2.0</code></td><td>2.5</td></tr>
-      <tr><td><code>1 / 0</code></td><td>error</td></tr>
-      <tr><td><code>1.0 / 0</code></td><td>infinity</td></tr>
-      <tr><td>largest <code>BIGINT</code> + 1</td><td>smallest <code>BIGINT</code>, with no error</td></tr>
-    </table>
-  </details>
-  <details>
-    <summary>How the engine finds a function, and how many there are</summary>
-    <p>Functions are objects in the session, and each has a name. The engine registers its built-in
-      functions in the same way as you register yours. If your function has the name of a built-in
-      function, it replaces that function.</p>
-    <table>
-      <tr><th>Kind</th><th>Input &rarr; output</th><th>Built in</th></tr>
-      <tr><td>Scalar</td><td>row &rarr; value</td><td>262 names</td></tr>
-      <tr><td>Aggregate</td><td>group &rarr; value</td><td>46</td></tr>
-      <tr><td>Window</td><td>row and its neighbors &rarr; value</td><td>11, and every aggregate</td></tr>
-      <tr><td>Table</td><td>arguments &rarr; table</td><td>8 in <code>datafusion-cli</code></td></tr>
-    </table>
-    <p class="mute">Source of the numbers: <code>information_schema.routines</code> in
-        <code>datafusion-cli</code> 56.1.0.</p>
-    <p>One object has one name and accepts one or more sets of types. Its <b>signature</b> names these
-      types, and the planner casts the arguments to them. <code>abs('x')</code> fails here, before the
-      query runs. The function then chooses the loop for the type of its argument.</p>
-  </details>
-  <details>
-    <summary>When the planner computes a function only once</summary>
-    <table>
-      <tr><th>Volatility</th><th>Example</th><th>Effect</th></tr>
-      <tr><td>Immutable</td><td><code>abs(-1)</code></td><td>the planner computes it once if the arguments
-        are constants</td></tr>
-      <tr><td>Stable</td><td><code>now()</code></td><td>the planner uses one value for the whole query</td></tr>
-      <tr><td>Volatile</td><td><code>random()</code></td><td>the engine computes it for each row, and
-        never uses one result for two calls.
-        <code>random() = random()</code> is false</td></tr>
-    </table>
-    <p class="mute">Source:
-        <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/expr-common/src/signature.rs">signature.rs</a>. A function can also simplify itself, or give the range of its result, so that the scan can skip files.</p>
-  </details>
-  <details>
-    <summary>How an aggregate such as avg works in parallel</summary>
-    <p>To work in parallel, an aggregate must be able to stop before it has read all rows. It writes its
-      partial result as columns, its <b>state</b>. Another partition then continues with this state. The
-      example is <code>avg(amount)</code> for the city Berlin.</p>
-    <div class="card">
-      <div class="stages"><span class="box">partition 1: 30, 50</span><span class="mute">&rarr;</span><span
-        class="box">update</span><span class="mute">&rarr;</span><span class="box hi">count 2, sum
-        80</span></div>
-      <div class="stages"><span class="box">partition 2: 20</span><span class="mute">&rarr;</span><span
-        class="box">update</span><span class="mute">&rarr;</span><span class="box hi">count 1, sum
-        20</span></div>
-      <div class="stages"><span class="box hi">both states</span><span class="mute">&rarr;</span><span
-        class="box">merge</span><span class="mute">&rarr;</span><span class="box hi">count 3, sum
-        100</span><span class="mute">&rarr;</span><span class="box">evaluate</span><span
-        class="mute">&rarr;</span><span class="box">33.3</span></div>
-      <p>It is not possible to combine the averages 40 and 20. It is possible to combine the counts and
-        sums. If there is not enough memory, the engine writes the same state to disk.</p>
-    </div>
-    <table>
-      <tr><th>Interface</th><th>State for</th></tr>
-      <tr><td><b>Accumulator</b></td><td>one group. The code is simple</td></tr>
-      <tr><td><b>GroupsAccumulator</b></td><td>all groups together, as arrays with one position for each
-        group. This is much faster with many groups</td></tr>
-    </table>
-    <p class="mute">Source:
-        <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/expr-common/src/accumulator.rs">accumulator.rs</a>,
-        <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/expr-common/src/groups_accumulator.rs">groups_accumulator.rs</a>,
-        <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/functions-aggregate/src/average.rs">average.rs</a>.</p>
-  </details>
+  <h2>AND can skip work and hide errors</h2>
+  <p>In <code>x &lt;&gt; 0 AND 10 / x &gt; 0</code> the second part divides by zero for some rows. The
+    result of the first part decides which rows the second part computes.</p>
+  <table>
+    <tr><th>First part</th><th>Second part</th></tr>
+    <tr><td>false for every row</td><td>no rows</td></tr>
+    <tr><td>true for only a few rows</td><td>only those rows. The engine first removes the other rows</td></tr>
+    <tr><td>otherwise</td><td>all rows, because this is faster than a filter. If it fails, it runs again
+      for only the rows that matter</td></tr>
+  </table>
+  <p>For this reason, this query works, and <code>x = 0 OR 10 / x &gt; 0</code> also works. The order is
+    important: <code>10 / x &gt; 0 AND x &lt;&gt; 0</code> fails with "Divide by zero".
+    <code>CASE</code> is clearer, because each branch computes only its own rows.</p>
+
+  <h2>NULL in calculations, and other special results</h2>
+  <p>Each array can have one bit for each row. The bit says if the row has a value. A calculation with
+    NULL gives NULL. Choose an expression to see the result of the engine.</p>
+  <div class="card">
+    <div class="row" id="nulls"></div>
+    <p><b id="nullOut"></b></p>
+    <p id="nullText"></p>
+  </div>
+  <table class="compact">
+    <tr><th colspan="2">Other results</th></tr>
+    <tr><td><code>5 / 2</code></td><td>2</td></tr>
+    <tr><td><code>5 / 2.0</code></td><td>2.5</td></tr>
+    <tr><td><code>1 / 0</code></td><td>error</td></tr>
+    <tr><td><code>1.0 / 0</code></td><td>infinity</td></tr>
+    <tr><td>largest <code>BIGINT</code> + 1</td><td>smallest <code>BIGINT</code>, with no error</td></tr>
+  </table>
+
+  <h2>How the engine finds a function, and how many there are</h2>
+  <p>Functions are objects in the session, and each has a name. The engine registers its built-in
+    functions in the same way as you register yours. If your function has the name of a built-in
+    function, it replaces that function.</p>
+  <table>
+    <tr><th>Kind</th><th>Input &rarr; output</th><th>Built in</th></tr>
+    <tr><td>Scalar</td><td>row &rarr; value</td><td>262 names</td></tr>
+    <tr><td>Aggregate</td><td>group &rarr; value</td><td>46</td></tr>
+    <tr><td>Window</td><td>row and its neighbors &rarr; value</td><td>11, and every aggregate</td></tr>
+    <tr><td>Table</td><td>arguments &rarr; table</td><td>8 in <code>datafusion-cli</code></td></tr>
+  </table>
+  <p class="mute">Source of the numbers: <code>information_schema.routines</code> in
+      <code>datafusion-cli</code> 56.1.0.</p>
+  <p>One object has one name and accepts one or more sets of types. Its <b>signature</b> names these
+    types, and the planner casts the arguments to them. <code>abs('x')</code> fails here, before the
+    query runs. The function then chooses the loop for the type of its argument.</p>
+
+  <h2>When the planner computes a function only once</h2>
+  <table>
+    <tr><th>Volatility</th><th>Example</th><th>Effect</th></tr>
+    <tr><td>Immutable</td><td><code>abs(-1)</code></td><td>the planner computes it once if the arguments
+      are constants</td></tr>
+    <tr><td>Stable</td><td><code>now()</code></td><td>the planner uses one value for the whole query</td></tr>
+    <tr><td>Volatile</td><td><code>random()</code></td><td>the engine computes it for each row, and
+      never uses one result for two calls.
+      <code>random() = random()</code> is false</td></tr>
+  </table>
+  <p class="mute">Source:
+      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/expr-common/src/signature.rs">signature.rs</a>. A function can also simplify itself, or give the range of its result, so that the scan can skip files.</p>
+
+  <h2>How an aggregate such as avg works in parallel</h2>
+  <p>To work in parallel, an aggregate must be able to stop before it has read all rows. It writes its
+    partial result as columns, its <b>state</b>. Another partition then continues with this state. The
+    example is <code>avg(amount)</code> for the city Berlin.</p>
+  <div class="card">
+    <div class="stages"><span class="box">partition 1: 30, 50</span><span class="mute">&rarr;</span><span
+      class="box">update</span><span class="mute">&rarr;</span><span class="box hi">count 2, sum
+      80</span></div>
+    <div class="stages"><span class="box">partition 2: 20</span><span class="mute">&rarr;</span><span
+      class="box">update</span><span class="mute">&rarr;</span><span class="box hi">count 1, sum
+      20</span></div>
+    <div class="stages"><span class="box hi">both states</span><span class="mute">&rarr;</span><span
+      class="box">merge</span><span class="mute">&rarr;</span><span class="box hi">count 3, sum
+      100</span><span class="mute">&rarr;</span><span class="box">evaluate</span><span
+      class="mute">&rarr;</span><span class="box">33.3</span></div>
+    <p>It is not possible to combine the averages 40 and 20. It is possible to combine the counts and
+      sums. If there is not enough memory, the engine writes the same state to disk.</p>
+  </div>
+  <table>
+    <tr><th>Interface</th><th>State for</th></tr>
+    <tr><td><b>Accumulator</b></td><td>one group. The code is simple</td></tr>
+    <tr><td><b>GroupsAccumulator</b></td><td>all groups together, as arrays with one position for each
+      group. This is much faster with many groups</td></tr>
+  </table>
+  <p class="mute">Source:
+      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/expr-common/src/accumulator.rs">accumulator.rs</a>,
+      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/expr-common/src/groups_accumulator.rs">groups_accumulator.rs</a>,
+      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/functions-aggregate/src/average.rs">average.rs</a>.</p>
   <p class="related">To add your own function, see <a href="extensions.html">Extensions</a>.</p>
 </main>
 <script src="../assets/databases.js"></script>

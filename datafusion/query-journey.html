@@ -15,8 +15,6 @@
 <nav aria-label="Topics"><div id="tabs"></div></nav>
 <header>
   <h1>What happens to one query?</h1>
-  <p class="meta"><span>About 5 minutes</span> <span>You need: <a href="index.html">What is
-    Apache DataFusion?</a></span> <a href="#details">Go to the details</a></p>
 </header>
 <main>
   <p>The engine changes the text of the query into a <b>plan</b>, one step at a time. A plan is a list of
@@ -46,6 +44,8 @@
     Which code does the work?</p>
   <p>You write only <b>what</b> you want. The engine chooses <b>how</b> to get it. Until the last step, it
     reads no rows of the table.</p>
+  <p><b>The Bind step finds a wrong name.</b> The parser accepts <code>citty</code>. The planner then reports
+    <code>No field named citty. Did you mean 'orders.city'?</code></p>
 
   <h2>How do you read the plan?</h2>
   <p>Read from the last line to the first. Each line gets its rows from the line below it.</p>
@@ -61,75 +61,60 @@
     </tbody>
   </table>
 
-  <h2>Check yourself</h2>
-  <div class="check" id="check1"><p>You write <code>citty</code>, not <code>city</code>. Which step finds the
-    error?</p></div>
-  <div class="check" id="check2"><p>Your program calls <code>ctx.sql(...)</code> with this query and does not
-    ask for the results. How many rows did the engine read?</p></div>
+  <h2>Where each step is in the source</h2>
+  <table>
+    <thead><tr><th>Step</th><th>File</th></tr></thead>
+    <tbody>
+      <tr><td>Parse</td><td><a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/sql/src/parser.rs">parser.rs</a>. The sqlparser library reads
+        normal SQL. DataFusion adds a few statements of its own</td></tr>
+      <tr><td>Bind</td><td><a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/sql/src/planner.rs">planner.rs</a></td></tr>
+      <tr><td>Analyze</td><td><a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/optimizer/src/analyzer/mod.rs">analyzer/mod.rs</a></td></tr>
+      <tr><td>Optimize</td><td><a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/optimizer/src/optimizer.rs">optimizer.rs</a></td></tr>
+      <tr><td>Plan</td><td><a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/core/src/physical_planner.rs">physical_planner.rs</a></td></tr>
+      <tr><td>Improve</td><td><a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-optimizer/src/optimizer.rs">optimizer.rs</a></td></tr>
+      <tr><td>Run</td><td><a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/execution_plan.rs">execution_plan.rs</a></td></tr>
+    </tbody>
+  </table>
+  <p>The entry points are <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/core/src/execution/context/mod.rs">context/mod.rs</a> and
+    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/core/src/execution/session_state.rs">session_state.rs</a>.</p>
 
-  <h2 id="details">In depth</h2>
-  <p>All other facts, with links to the source code. <button id="openAll">Open all</button></p>
-  <details>
-    <summary>Where each step is in the source</summary>
-    <table>
-      <thead><tr><th>Step</th><th>File</th></tr></thead>
-      <tbody>
-        <tr><td>Parse</td><td><a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/sql/src/parser.rs">parser.rs</a>. The sqlparser library reads
-          normal SQL. DataFusion adds a few statements of its own</td></tr>
-        <tr><td>Bind</td><td><a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/sql/src/planner.rs">planner.rs</a></td></tr>
-        <tr><td>Analyze</td><td><a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/optimizer/src/analyzer/mod.rs">analyzer/mod.rs</a></td></tr>
-        <tr><td>Optimize</td><td><a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/optimizer/src/optimizer.rs">optimizer.rs</a></td></tr>
-        <tr><td>Plan</td><td><a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/core/src/physical_planner.rs">physical_planner.rs</a></td></tr>
-        <tr><td>Improve</td><td><a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-optimizer/src/optimizer.rs">optimizer.rs</a></td></tr>
-        <tr><td>Run</td><td><a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/execution_plan.rs">execution_plan.rs</a></td></tr>
-      </tbody>
-    </table>
-    <p>The entry points are <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/core/src/execution/context/mod.rs">context/mod.rs</a> and
-      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/core/src/execution/session_state.rs">session_state.rs</a>.</p>
-  </details>
-  <details>
-    <summary>How to see each step on your computer</summary>
-    <table>
-      <tr><th>Statement</th><th>What it shows</th></tr>
-      <tr><td><code>EXPLAIN</code></td><td>the final physical plan. The command-line tool draws it as a
-        tree</td></tr>
-      <tr><td><code>EXPLAIN VERBOSE</code></td><td>the plan after every rule that changed it, and the
-        statistics</td></tr>
-      <tr><td><code>EXPLAIN ANALYZE</code></td><td>runs the query and adds rows, time and spilled bytes
-        for each operator</td></tr>
-    </table>
-    <p>The plans in the figure are real output of this version, with 4 partitions and shorter lines. A
-      <b>partition</b> is a part of the rows that has its own stream.</p>
-  </details>
-  <details>
-    <summary>Why the plan still has a Filter line after the optimizer</summary>
-    <p>The scan can use the filter only to skip whole parts of the file. A part that it reads can still have
-      orders of 20 or less. The plan shows this as <code>partial_filters</code>, and the Filter line tests each
-      row. See <a href="data-sources-parquet.html">how a query skips data</a>.</p>
-  </details>
-  <details>
-    <summary>Why the types must be equal</summary>
-    <p>The plan is not correct without the Analyze step, because the two sides of the comparison have
-      different types. The first correct plan changes each amount to 64 bits. The optimizer then moves this
-      change from the column to the number 20. It is necessary only once there.</p>
-  </details>
-  <details>
-    <summary>How the last three steps use partitions</summary>
-    <p>The Plan step makes two operators for the sum: <code>Partial</code> and
-      <code>FinalPartitioned</code>. The Improve step checks partitions and order. It adds the operators that
-      move rows, sorts each partition separately, and merges the partitions at the end. All streams run on a
-      thread pool of the Tokio library. See <a href="partitioning.html">how threads share one
-      query</a>.</p>
-  </details>
-  <details>
-    <summary>When your program asks for the results</summary>
-    <p><code>ctx.sql(...)</code> stops after the Bind step and returns a <b>DataFrame</b>. A DataFrame holds the
-      logical plan and the state of the session. The other steps run when the program asks for the results.
-      It requests batches of rows from the top operator, and each operator requests batches from the operator
-      below it. See <a href="query-execution.html">how rows move through a plan</a>.</p>
-    <p>A statement that defines an object, such as <code>CREATE TABLE</code>, is an exception. It runs
-      immediately.</p>
-  </details>
+  <h2>How to see each step on your computer</h2>
+  <table>
+    <tr><th>Statement</th><th>What it shows</th></tr>
+    <tr><td><code>EXPLAIN</code></td><td>the final physical plan. The command-line tool draws it as a
+      tree</td></tr>
+    <tr><td><code>EXPLAIN VERBOSE</code></td><td>the plan after every rule that changed it, and the
+      statistics</td></tr>
+    <tr><td><code>EXPLAIN ANALYZE</code></td><td>runs the query and adds rows, time and spilled bytes
+      for each operator</td></tr>
+  </table>
+  <p>The plans in the figure are real output of this version, with 4 partitions and shorter lines. A
+    <b>partition</b> is a part of the rows that has its own stream.</p>
+
+  <h2>Why the plan still has a Filter line after the optimizer</h2>
+  <p>The scan can use the filter only to skip whole parts of the file. A part that it reads can still have
+    orders of 20 or less. The plan shows this as <code>partial_filters</code>, and the Filter line tests each
+    row. See <a href="data-sources-parquet.html">how a query skips data</a>.</p>
+
+  <h2>Why the types must be equal</h2>
+  <p>The plan is not correct without the Analyze step, because the two sides of the comparison have
+    different types. The first correct plan changes each amount to 64 bits. The optimizer then moves this
+    change from the column to the number 20. It is necessary only once there.</p>
+
+  <h2>How the last three steps use partitions</h2>
+  <p>The Plan step makes two operators for the sum: <code>Partial</code> and
+    <code>FinalPartitioned</code>. The Improve step checks partitions and order. It adds the operators that
+    move rows, sorts each partition separately, and merges the partitions at the end. All streams run on a
+    thread pool of the Tokio library. See <a href="partitioning.html">how threads share one
+    query</a>.</p>
+
+  <h2>When your program asks for the results</h2>
+  <p><code>ctx.sql(...)</code> stops after the Bind step and returns a <b>DataFrame</b>. A DataFrame holds the
+    logical plan and the state of the session. The other steps run when the program asks for the results.
+    It requests batches of rows from the top operator, and each operator requests batches from the operator
+    below it. See <a href="query-execution.html">how rows move through a plan</a>.</p>
+  <p>A statement that defines an object, such as <code>CREATE TABLE</code>, is an exception. It runs
+    immediately.</p>
 </main>
 <script src="../assets/databases.js"></script>
 <script src="../assets/site.js"></script>

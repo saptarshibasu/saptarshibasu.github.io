@@ -15,8 +15,6 @@
 <nav aria-label="Topics"><div id="tabs"></div></nav>
 <header>
   <h1>How do threads share one query?</h1>
-  <p class="meta"><span>About 5 minutes</span> <span>You need: <a href="query-execution.html">How
-    do rows move through a plan?</a></span> <a href="#details">Go to the details</a></p>
 </header>
 <main>
   <p>The engine divides the rows into <b>streams</b>. The threads work on several streams at the same time. For
@@ -46,98 +44,82 @@ GROUP BY city;</pre>
     know the sums of the other streams.</p>
   <p>By default there are as many streams as your computer has CPU cores.</p>
 
-  <h2>Check yourself</h2>
-  <div class="check" id="check1"><p>In the last step, can both streams have a total for Paris?</p></div>
-  <div class="check" id="check2"><p>A join divides orders by the hash of the city. Nine of ten orders are from
-    Berlin, and there are four streams. What happens?</p></div>
-
-  <h2 id="details">In depth</h2>
-  <p>All other facts, with links to the source code. <button id="openAll">Open all</button></p>
-  <details>
-    <summary>The real plan of the figure, and what the engine measured</summary>
-    <pre>AggregateExec: mode=FinalPartitioned           output_rows=3
+  <h2>The real plan of the figure, and what the engine measured</h2>
+  <pre>AggregateExec: mode=FinalPartitioned           output_rows=3
   RepartitionExec: Hash([city], 2)             output_rows=6
-    AggregateExec: mode=Partial                output_rows=6
-      RepartitionExec: RoundRobinBatch(2)      output_rows=8
-        DataSourceExec: orders.parquet         output_rows=8</pre>
-    <p>This run had two streams and a batch size of 2. The figure shows the stream that the hash gave each
-      city in this run. With the default settings all eight orders are in one batch. The plan then has no
-      round robin step.</p>
-  </details>
-  <details>
-    <summary>Two meanings of the word partition</summary>
-    <table>
-      <tr><td><b>Partitions of a query</b></td><td>streams that run at the same time. They exist only while the
-        query runs. The setting is <code>target_partitions</code></td></tr>
-      <tr><td><b>Partitions of a table</b></td><td>folders on disk, with the name of a column value. A query can
-        skip whole folders</td></tr>
-    </table>
-    <p>DataFusion runs in one process, so it does not move data between machines. Other projects use these
-      parts to do that.</p>
-  </details>
-  <details>
-    <summary>Four ways to divide rows into streams</summary>
-    <p>A plan says for each operator how its rows go to the streams. Choose a method for the 8 orders and
-      4 streams.</p>
-    <div class="card">
-      <div class="row" id="ways"></div>
-      <div id="lanes"></div>
-      <p id="wayText" aria-live="polite"></p>
-      <p class="mute">Here a batch has 2 rows. The stream for each city is an example. In the engine, the
-        hash gives the stream. Source: <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-expr/src/partitioning.rs">partitioning.rs</a>.</p>
-    </div>
-  </details>
-  <details>
-    <summary>How the engine decides that rows must move</summary>
-    <p>The optimizer rule <b>EnsureRequirements</b> checks what each operator needs. The final step of a
-      group by needs all rows of a key in one stream. If the input does not have this property, the rule
-      adds a <code>RepartitionExec</code>, which divides the rows by hash.</p>
-    <p>Source: <a href="https://github.com/apache/datafusion/tree/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-optimizer/src/ensure_requirements">ensure_requirements</a>. The hash uses a constant start value, so
-      equal values go to the same stream on both sides of a join.</p>
-  </details>
-  <details>
-    <summary>Inside a repartition: tasks, queues and one gate</summary>
-    <p>Each input has a task that reads batches and computes the hash of each row. The task then puts
-      smaller batches in the queues, one queue for each output.</p>
-    <p>All queues share one <b>gate</b>. The gate closes when no queue is empty, and opens when a queue is
-      empty. This limits the memory, and a slow output cannot block the other outputs permanently.</p>
-    <p>If there is not enough memory, the engine writes batches in the queues to disk. Source:
-      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/repartition/mod.rs">repartition/mod.rs</a>,
-      <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/repartition/distributor_channels.rs">distributor_channels.rs</a>.</p>
-  </details>
-  <details>
-    <summary>One value with many rows</summary>
-    <p>If many rows have the same value, one stream gets most of the rows and the other streams wait.
-      DataFusion does not divide the rows of one value.</p>
-  </details>
-  <details>
-    <summary id="folders-as-partitions">Folders as partitions of a table</summary>
-    <p>A table can be a tree of folders with names such as <code>year=2024</code>. The value is in the
-      name, and the file does not contain it. The name of this layout is Hive partitioning. Choose a
-      filter.</p>
-    <div class="card">
-      <div class="row" id="filters"></div>
-      <div class="file main"><b>y/</b><span>one file in each folder</span><div id="folders"></div></div>
-      <p id="folderText" aria-live="polite"></p>
-      <p class="mute">Source: <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/catalog-listing/src/helpers.rs">helpers.rs</a>.</p>
-    </div>
+  AggregateExec: mode=Partial                output_rows=6
+    RepartitionExec: RoundRobinBatch(2)      output_rows=8
+      DataSourceExec: orders.parquet         output_rows=8</pre>
+  <p>This run had two streams and a batch size of 2. The figure shows the stream that the hash gave each
+    city in this run. With the default settings all eight orders are in one batch. The plan then has no
+    round robin step.</p>
+
+  <h2>Two meanings of the word partition</h2>
+  <table>
+    <tr><td><b>Partitions of a query</b></td><td>streams that run at the same time. They exist only while the
+      query runs. The setting is <code>target_partitions</code></td></tr>
+    <tr><td><b>Partitions of a table</b></td><td>folders on disk, with the name of a column value. A query can
+      skip whole folders</td></tr>
+  </table>
+  <p>DataFusion runs in one process, so it does not move data between machines. Other projects use these
+    parts to do that.</p>
+
+  <h2>Four ways to divide rows into streams</h2>
+  <p>A plan says for each operator how its rows go to the streams. Choose a method for the 8 orders and
+    4 streams.</p>
+  <div class="card">
+    <div class="row" id="ways"></div>
+    <div id="lanes"></div>
+    <p id="wayText" aria-live="polite"></p>
+    <p class="mute">Here a batch has 2 rows. The stream for each city is an example. In the engine, the
+      hash gives the stream. Source: <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-expr/src/partitioning.rs">partitioning.rs</a>.</p>
+  </div>
+
+  <h2>How the engine decides that rows must move</h2>
+  <p>The optimizer rule <b>EnsureRequirements</b> checks what each operator needs. The final step of a
+    group by needs all rows of a key in one stream. If the input does not have this property, the rule
+    adds a <code>RepartitionExec</code>, which divides the rows by hash.</p>
+  <p>Source: <a href="https://github.com/apache/datafusion/tree/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-optimizer/src/ensure_requirements">ensure_requirements</a>. The hash uses a constant start value, so
+    equal values go to the same stream on both sides of a join.</p>
+
+  <h2>Inside a repartition: tasks, queues and one gate</h2>
+  <p>Each input has a task that reads batches and computes the hash of each row. The task then puts
+    smaller batches in the queues, one queue for each output.</p>
+  <p>All queues share one <b>gate</b>. The gate closes when no queue is empty, and opens when a queue is
+    empty. This limits the memory, and a slow output cannot block the other outputs permanently.</p>
+  <p>If there is not enough memory, the engine writes batches in the queues to disk. Source:
+    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/repartition/mod.rs">repartition/mod.rs</a>,
+    <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/repartition/distributor_channels.rs">distributor_channels.rs</a>.</p>
+
+  <h2>One value with many rows</h2>
+  <p>If many rows have the same value, one stream gets most of the rows and the other streams wait.
+    DataFusion does not divide the rows of one value.</p>
+
+  <h2 id="folders-as-partitions">Folders as partitions of a table</h2>
+  <p>A table can be a tree of folders with names such as <code>year=2024</code>. The value is in the
+    name, and the file does not contain it. The name of this layout is Hive partitioning. Choose a
+    filter.</p>
+  <div class="card">
+    <div class="row" id="filters"></div>
+    <div class="file main"><b>y/</b><span>one file in each folder</span><div id="folders"></div></div>
+    <p id="folderText" aria-live="polite"></p>
+    <p class="mute">Source: <a href="https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/catalog-listing/src/helpers.rs">helpers.rs</a>.</p>
+  </div>
 <pre>CREATE EXTERNAL TABLE y (order_id INT, city VARCHAR, amount INT, year INT, month INT)
 STORED AS PARQUET PARTITIONED BY (year, month) LOCATION 'y/';</pre>
   <ul>
-    <li>If there is no column list, the engine finds the folder names itself. The values are then text,
-      such as <code>'02'</code>. Both <code>month = '02'</code> and <code>month = 2</code> skip folders,
-      because the planner converts the text for a comparison with a number.</li>
-    <li>The folder name for NULL is <code>__HIVE_DEFAULT_PARTITION__</code>.</li>
-    <li>If the filter gives the first folder names, the engine lists only those folders.</li>
+  <li>If there is no column list, the engine finds the folder names itself. The values are then text,
+    such as <code>'02'</code>. Both <code>month = '02'</code> and <code>month = 2</code> skip folders,
+    because the planner converts the text for a comparison with a number.</li>
+  <li>The folder name for NULL is <code>__HIVE_DEFAULT_PARTITION__</code>.</li>
+  <li>If the filter gives the first folder names, the engine lists only those folders.</li>
   </ul>
-  </details>
-  <details>
-    <summary>How to add and remove folders</summary>
+
+  <h2>How to add and remove folders</h2>
   <p><code>INSERT</code> writes each row to the folder of its value, and makes new folders if necessary.
-    To remove a partition, delete its folder yourself. There is no command to add, move or balance
-    partitions. If another program changes the folders, the <a href="memory-caches.html">list of files</a> in
-    memory can be old.</p>
-  </details>
+  To remove a partition, delete its folder yourself. There is no command to add, move or balance
+  partitions. If another program changes the folders, the <a href="memory-caches.html">list of files</a> in
+  memory can be old.</p>
 </main>
 <script src="../assets/databases.js"></script>
 <script src="../assets/site.js"></script>

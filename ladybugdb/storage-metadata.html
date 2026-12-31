@@ -15,8 +15,6 @@
 <nav aria-label="Topics"><div id="tabs"></div></nav>
 <header>
   <h1>How does the database find a column in the file?</h1>
-  <p class="meta"><span>About 3 minutes</span> <span>You need: <a href="storage-pages.html">How does a column become pages?</a></span>
-    <a href="#details">Go to the details</a></p>
 </header>
 <main>
   <p>The data file has one list of all parts of all tables, the <b>metadata</b>. Page 0 says where this list
@@ -44,71 +42,60 @@
   <p><b>It also describes the data.</b> An entry holds the smallest and the largest value, and the compression
     method. The metadata also says which rows are deleted.</p>
 
-  <h2>Check yourself</h2>
-  <div class="check" id="check1"><p>A data file has ten tables. How many metadata areas does it have?</p></div>
-  <div class="check" id="check2"><p>You delete a person, and a checkpoint runs. How does the file show that
-    this person is deleted?</p></div>
+  <h2>Everything in the metadata area, in its order</h2>
+  <div class="card">
+    <p>The main data file has <b>one metadata area</b> for all its tables. Its order is by table, then
+      by node group. It also contains the metadata of partitions. The metadata area in the file of a
+      partition lists only the free pages of that file. Page 0 gives the position of the area, and the
+      database reads the area when it opens.</p>
+    <p>The engine writes it in this order:</p>
+    <div class="tree"><b>1. Node tables</b>: how many, then for each
+      <div class="tree">table ID
+        <div class="tree">node groups: how many, then each group
+          <div class="tree">group number, format, its column chunks (for example age), then records
+            of inserted and deleted rows, if any
+            <div class="tree">each chunk: number of segments, then each segment
+              <div class="tree">segment: data type, start page, page count, value count, min, max,
+                method. Then NULL flags</div></div></div></div>
+        <div class="tree">table statistics, then index information</div></div></div>
+    <div class="tree"><b>2. Relationship tables</b>: how many, then for each
+      <div class="tree">table ID, then each pair of node tables that it connects and its next relationship ID
+        <div class="tree fwd">FORWARD CSR node groups: end chunk, length chunk, then neighbor,
+          relationship ID and property chunks, then records of inserted and deleted rows</div>
+        <div class="tree bwd">BACKWARD CSR node groups: the same set again</div></div></div>
+    <div class="tree"><b>3. Unique constraint indexes</b></div>
+    <div class="tree"><b>4. Free page list</b>: the pages that the engine can use again</div>
+    <p class="mute">Source:
+      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/storage_manager.cpp">storage_manager.cpp</a>
+      writes every table into it.</p>
+  </div>
 
-  <h2 id="details">In depth</h2>
-  <p>All other facts, with links to the source code. <button id="openAll">Open all</button></p>
-  <details>
-    <summary>Everything in the metadata area, in its order</summary>
-    <div class="card">
-      <p>The main data file has <b>one metadata area</b> for all its tables. Its order is by table, then
-        by node group. It also contains the metadata of partitions. The metadata area in the file of a
-        partition lists only the free pages of that file. Page 0 gives the position of the area, and the
-        database reads the area when it opens.</p>
-      <p>The engine writes it in this order:</p>
-      <div class="tree"><b>1. Node tables</b>: how many, then for each
-        <div class="tree">table ID
-          <div class="tree">node groups: how many, then each group
-            <div class="tree">group number, format, its column chunks (for example age), then records
-              of inserted and deleted rows, if any
-              <div class="tree">each chunk: number of segments, then each segment
-                <div class="tree">segment: data type, start page, page count, value count, min, max,
-                  method. Then NULL flags</div></div></div></div>
-          <div class="tree">table statistics, then index information</div></div></div>
-      <div class="tree"><b>2. Relationship tables</b>: how many, then for each
-        <div class="tree">table ID, then each pair of node tables that it connects and its next relationship ID
-          <div class="tree fwd">FORWARD CSR node groups: end chunk, length chunk, then neighbor,
-            relationship ID and property chunks, then records of inserted and deleted rows</div>
-          <div class="tree bwd">BACKWARD CSR node groups: the same set again</div></div></div>
-      <div class="tree"><b>3. Unique constraint indexes</b></div>
-      <div class="tree"><b>4. Free page list</b>: the pages that the engine can use again</div>
-      <p class="mute">Source:
-        <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/storage_manager.cpp">storage_manager.cpp</a>
-        writes every table into it.</p>
-    </div>
-  </details>
-  <details id="row-versions">
-    <summary>Inserted and deleted rows on disk</summary>
-    <div class="card">
-      <p>Insert and delete status is in the <b>metadata area</b>, for each node group, in blocks of 2,048
-        rows. There is no separate “committed” flag.</p>
-      <div class="tree"><b>node group</b> &rarr; records of inserted and deleted rows (only if there
-        are any)
-        <div class="tree"><b>block of 2,048 rows</b>
-          <div class="tree">insert status: inserted or not. The engine does not save the commit timestamps
-            of inserts.</div>
-          <div class="tree">delete status: no deleted rows, or a list of delete values
-            <div class="tree">one value for each of the 2,048 rows. <code>0</code> means deleted for every
-              transaction. The largest possible number means not deleted.</div></div></div></div>
-      <p><b>Nodes:</b> a deleted node keeps its slot and its delete mark, because its position is its
-        internal number. <b>Relationships:</b> when a checkpoint writes a CSR region again, it omits
-        deleted relationships from the lists. Their space can stay as free slots.</p>
-      <p class="mute">How these work in memory:
-        <a href="transactions.html#row-versions">Transactions</a>. Source:
-        <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/table/version_info.cpp">version_info.cpp</a>.</p>
-    </div>
-  </details>
-  <details>
-    <summary>Where the code of the figure is</summary>
-    <p>The engine divides the position of a value by the number of values in a page. The result is the
-      page, and the remainder is the position in this page. See <code>getPageCursorForPos</code> in
-      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/table/column_reader_writer.cpp">column_reader_writer.cpp</a>.</p>
-    <p>The figure uses ages without compression, with 8 bytes each. For the bytes of page 0 and for compressed
-      pages, see <a href="storage-pages.html">How does a column become pages?</a></p>
-  </details>
+  <h2 id="row-versions">Inserted and deleted rows on disk</h2>
+  <div class="card">
+    <p>Insert and delete status is in the <b>metadata area</b>, for each node group, in blocks of 2,048
+      rows. There is no separate “committed” flag.</p>
+    <div class="tree"><b>node group</b> &rarr; records of inserted and deleted rows (only if there
+      are any)
+      <div class="tree"><b>block of 2,048 rows</b>
+        <div class="tree">insert status: inserted or not. The engine does not save the commit timestamps
+          of inserts.</div>
+        <div class="tree">delete status: no deleted rows, or a list of delete values
+          <div class="tree">one value for each of the 2,048 rows. <code>0</code> means deleted for every
+            transaction. The largest possible number means not deleted.</div></div></div></div>
+    <p><b>Nodes:</b> a deleted node keeps its slot and its delete mark, because its position is its
+      internal number. <b>Relationships:</b> when a checkpoint writes a CSR region again, it omits
+      deleted relationships from the lists. Their space can stay as free slots.</p>
+    <p class="mute">How these work in memory:
+      <a href="transactions.html#row-versions">Transactions</a>. Source:
+      <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/table/version_info.cpp">version_info.cpp</a>.</p>
+  </div>
+
+  <h2>Where the code of the figure is</h2>
+  <p>The engine divides the position of a value by the number of values in a page. The result is the
+    page, and the remainder is the position in this page. See <code>getPageCursorForPos</code> in
+    <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/storage/table/column_reader_writer.cpp">column_reader_writer.cpp</a>.</p>
+  <p>The figure uses ages without compression, with 8 bytes each. For the bytes of page 0 and for compressed
+    pages, see <a href="storage-pages.html">How does a column become pages?</a></p>
 </main>
 <script src="../assets/databases.js"></script>
 <script src="../assets/site.js"></script>
