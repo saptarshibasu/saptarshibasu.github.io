@@ -17,7 +17,6 @@ function steps(box, {names, draw}) {
   const again = el('button', {className: 'again', textContent: 'Start again'}, bar);
   const count = el('span', {}, bar);
   box.classList.add('stepped');
-  // the buttons stay in place when the picture above them changes: a page sets the height of .picture
   box.prepend(progress, say, picture, bar);
   // the same steps stay available as text
   const all = el('details', {}, box);
@@ -39,10 +38,10 @@ function steps(box, {names, draw}) {
     bar.classList.toggle('end', i === last);
     draw(i);
     if (focused && focused.disabled) (i === 0 ? next : back).focus({preventScroll: true});
-    // the new text can be above the visible part, or the picture behind the buttons
-    if (!first && (say.getBoundingClientRect().top < 56 || picture.getBoundingClientRect().bottom > bar.getBoundingClientRect().top + 1)) box.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth'});
+    if (first) fit();
   }
-  // the text has the height of its longest step, so that the picture below it does not move
+  // the text and the picture have the height of their tallest step, so that nothing moves after a click.
+  // For the same reason, a click never scrolls the page
   let width = 0;
   const fit = () => {
     if (!say.offsetWidth) return;
@@ -52,6 +51,11 @@ function steps(box, {names, draw}) {
     box.append(probe);
     say.style.minHeight = Math.max(...texts.map(text => { probe.innerHTML = text; return probe.offsetHeight; })) + 'px';
     probe.remove();
+    if (at < 0) return;
+    picture.style.minHeight = '';
+    const tallest = Math.max(...texts.map((_, i) => { draw(i); return parseFloat(getComputedStyle(picture).height); }));
+    picture.style.minHeight = Math.ceil(tallest) + 'px';
+    draw(at);
   };
   new ResizeObserver(() => { if (say.offsetWidth !== width) fit(); }).observe(say);
   document.fonts.ready.then(fit);
