@@ -57,6 +57,13 @@ function pagesFor({planned = [], omit = [], extra = []} = {}) {
 
 // Every database on the site. Add one entry per database; see README.md.
 // summary is shown only when the description cannot be read from GitHub.
+// Words that readers search for, and the word that the pages use for the same idea.
+const ALSO_CALLED = {
+  isolation: 'versions', snapshot: 'versions', concurrency: 'versions', mvcc: 'versions', shuffle: 'repartition', exchange: 'repartition',
+  btree: 'index', vectorized: 'vectors', vectorised: 'vectors', optimiser: 'optimizer', leapfrog: 'intersect',
+  journal: 'wal', durability: 'recovery', oom: 'memory', compaction: 'checkpoint', predicate: 'filter', pushdown: 'skip'
+};
+
 const DATABASES = [
   {
     id: 'ladybugdb',
@@ -75,7 +82,7 @@ const DATABASES = [
       ['transactions.html', 'Who sees a change, and when?'],
       ['memory.html', 'What happens if the memory is full?']
     ],
-    // for readers with experience: [page or page#id, technical name], shown on the front page and the Overview
+    // for readers with experience: [page or page#id, technical name], shown on the Overview
     deep: [
       ['query-planning.html#intersect', 'Worst-case optimal joins'],
       ['query-execution.html#factorization', 'Factorization'],

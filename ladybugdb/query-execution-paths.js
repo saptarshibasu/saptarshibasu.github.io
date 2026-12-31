@@ -62,11 +62,11 @@ const links = ['AB', 'AC', 'BD', 'CD', 'CE', 'DF', 'EF', 'DA'];
 let depth, seen;
 function drawBfs() {
   const front = Object.keys(seen).filter(n => seen[n] === depth);
-  let svg = '<defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" style="fill:var(--mute)"/></marker></defs>';
+  let svg = '<defs><marker id="tipOther" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" style="fill:var(--mute)"/></marker></defs>';
   links.forEach(([a, b]) => {
     const [x1, y1] = at[a], [x2, y2] = at[b], d = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / d, uy = (y2 - y1) / d;
     const bend = a + b === 'DA' ? `Q 140 100` : `L`;
-    svg += `<path d="M ${x1 + ux * 21} ${y1 + uy * 21} ${bend} ${x2 - ux * 21} ${y2 - uy * 21}" fill="none" style="stroke:var(--mute);stroke-width:1.5" marker-end="url(#tip)"/>`;
+    svg += `<path d="M ${x1 + ux * 21} ${y1 + uy * 21} ${bend} ${x2 - ux * 21} ${y2 - uy * 21}" fill="none" style="stroke:var(--mute);stroke-width:1.5" marker-end="url(#tipOther)"/>`;
   });
   Object.entries(at).forEach(([n, [x, y]]) => {
     const fill = front.includes(n) ? '--hi' : n in seen ? '--line' : '--card';

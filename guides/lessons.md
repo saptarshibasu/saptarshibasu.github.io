@@ -32,7 +32,8 @@ changes how every page opens:
 The page thus must make sense in both. Write each label for a reader who knows the subject: name the
 mechanism, such as "Selection vectors", and not only its effect. The labels are also in the search and in the
 list "On this page". Under `deep` in the database's entry are the 5 to 8 mechanisms that such a reader looks
-for first, each with a link to its box.
+for first, each with a link to its box. If such a reader searches for a word that the pages do not use, add it
+to `ALSO_CALLED` in `assets/databases.js` with the word that they do use.
 
 ## Pages to search in
 

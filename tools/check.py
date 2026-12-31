@@ -249,6 +249,13 @@ for db, entry in entries.items():
         check_database(entry, topics)
 if (ROOT / 'AGENTS.md').stat().st_size > 20000:
     errors.append('AGENTS.md: over 20,000 bytes, and some assistants ignore the rest. Move a part to a guide')
+# older browsers use the first block of colors in the style, others the second: the light values must be the same
+style = read(ROOT / 'assets/style.css')
+plain, _, themed = style.partition('@supports (color:light-dark(')
+first = dict(re.findall(r'--(\w+):(#\w+)', plain))
+for name, value in re.findall(r'--(\w+):light-dark\((#\w+),', themed):
+    if first.get(name) != value:
+        errors.append(f'assets/style.css: --{name} is {value} in the light theme, but {first.get(name)} for older browsers')
 # each assistant looks for skills in its own folder: guides/assistants.md
 skills = [{p.relative_to(ROOT / d).as_posix(): read(p) for p in (ROOT / d).rglob('*') if p.is_file()}
           for d in ('.claude/skills', '.agents/skills')]

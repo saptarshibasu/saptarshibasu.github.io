@@ -24,7 +24,10 @@ def plain(text):
 
 
 def terms(text):
-    return set(re.findall(r'[a-z][a-z0-9_]{2,}', text.lower()))
+    """The words of a piece of HTML. A cell or a line ends a word, but a part in bold does not."""
+    text = re.sub(r'</?(?:b|i|em|strong|code|a|sub|sup)\b[^>]*>', '', text)
+    text = html.unescape(re.sub(r'<[^>]+>', ' ', text)).lower().replace('c++', ' cpp ')
+    return set(re.findall(r'[a-z][a-z0-9_]{2,}', text))
 
 
 def contents():
@@ -40,15 +43,15 @@ def contents():
             found = list(re.finditer(r'<h2(?: id="([^"]+)")?[^>]*>(.*?)</h2>|<details(?: id="([^"]+)")?[^>]*>\s*<summary>(.*?)</summary>', text, re.S))
             main = re.search(r'<main>(.*)</main>', text, re.S)
             end = main.end() if main else len(text)
-            words = [terms(plain(text[main.start() if main else 0:found[0].start() if found else end]))]
+            words = [terms(text[main.start() if main else 0:found[0].start() if found else end])]
             script = path.with_suffix('.js')
             code = (script.read_text(encoding='utf-8') if script.exists() else '') + text[end:]
             # the sentences that the page's script writes: strings with a space in them
             for part in re.findall(r"'([^'\n]* [^'\n]*)'|\"([^\"\n]* [^\"\n]*)\"|`([^`]* [^`]*)`", code):
-                words[0] |= terms(plain(re.sub(r'\$\{[^}]*\}', ' ', ''.join(part))))
+                words[0] |= terms(re.sub(r'\$\{[^}]*\}', ' ', ''.join(part)))
             for m, following in zip(found, [*found[1:], None]):
                 name, own = plain(m[2] or m[4]), m[1] or m[3]
-                body = terms(plain(text[m.end():following.start() if following else end]))
+                body = terms(text[m.end():following.start() if following else end])
                 if name in COMMON:
                     words[0] |= body
                 else:
@@ -70,7 +73,7 @@ def files(db):
 def words_text(inside):
     every = [w for pages in inside.values() for rows in pages.values() for w in rows]
     count = Counter(w for words in every for w in words)
-    common = {w for w, n in count.items() if n > len(every) / 5}  # such as "the": no help in a search
+    common = {w for w, n in count.items() if n > len(every) / 2}  # such as "the": no help in a search
     rows = [f'  {json.dumps(db)}: {{\n' + ',\n'.join(f'    {json.dumps(f)}: ' + json.dumps([' '.join(sorted(w - common)) for w in rows])
                                                     for f, rows in pages.items()) + '\n  }' for db, pages in inside.items()]
     return ('// Written by tools/contents.py. The words of each page before its sections, then of each section in contents.js.\n'

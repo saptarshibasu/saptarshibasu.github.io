@@ -61,9 +61,19 @@ function drawDeep(db, box, folder = '') {
 const load = src => new Promise((done, fail) => {
   document.head.append(Object.assign(document.createElement('script'), {src, onload: done, onerror: fail}));
 });
+// The words of a search: without those that say nothing, and with names such as C++ and B+ tree as one word.
+const QUIET = new Set('a an and are can do does for how i in is it level of on or the to what when where which who why with work works'.split(' '));
+function wordsOf(text) {
+  const all = text.toLowerCase().replaceAll('c++', ' cpp ').replace(/\bb\s*[-+*]*\s*trees?\b/g, ' btree ').split(/[^a-z0-9_]+/).filter(Boolean);
+  const useful = all.filter(w => w.length > 1 && !QUIET.has(w));
+  return useful.length ? useful : all;
+}
 let searchBox;
 async function openSearch(root, id) {
-  if (searchBox) { searchBox.showModal(); return searchBox.querySelector('input').select(); }
+  if (searchBox) {
+    if (!searchBox.open) searchBox.showModal();
+    return searchBox.querySelector('input').select();
+  }
   searchBox = el('dialog', {className: 'search'}, document.body);
   searchBox.setAttribute('aria-label', 'Search');
   const input = el('input', {type: 'search', placeholder: 'Search, for example: join, spill, checkpoint', autocomplete: 'off'}, searchBox);
@@ -75,22 +85,32 @@ async function openSearch(root, id) {
   const all = [];
   try {
     if (typeof CONTENTS === 'undefined') await load(root + 'assets/contents.js');
-    await load(root + 'assets/words.js');
+    if (typeof WORDS === 'undefined') await load(root + 'assets/words.js');
     [...DATABASES].sort((a, b) => (b.id === id) - (a.id === id)).forEach(d => Object.entries(CONTENTS[d.id] || {}).forEach(([file, [title, ...sections]]) => {
       const topic = Object.keys(d.parts || {}).find(t => d.parts[t].some(([f]) => f === file)) || file;
       const name = (d.pages.find(p => p[0] === topic) || ['', ''])[1];
       const inside = WORDS[d.id][file];
-      const add = (text, hash, i) => all.push({text, inside: ' ' + inside[i], href: `${root}${d.id}/${file}${hash}`, where: `${d.name} · ${hash ? title : name}`, words: ` ${text} ${name} ${d.name} ${(d.deep || []).filter(([to]) => to === file + hash).map(x => x[1])}`.toLowerCase().replace(/[^a-z0-9_]+/g, ' '), main: !hash});
+      const add = (text, hash, i) => all.push({text, inside: ' ' + inside[i], href: `${root}${d.id}/${file}${hash}`, where: `${d.name} · ${hash ? title : name}`, words: ` ${text} ${name} ${d.name} ${(d.deep || []).filter(([to]) => to === file + hash).map(x => x[1])}`.toLowerCase().replaceAll('c++', 'cpp').replace(/[^a-z0-9_]+/g, ' '), main: !hash});
       add(title, '', 0);
       sections.forEach((s, i) => { const [text, own] = [].concat(s); add(text, '#' + (own || slug(text)), i + 1); });
     }));
-  } catch { note.textContent = 'The list of pages did not load.'; return; }
+  } catch {
+    note.textContent = 'The list of pages did not load. Close this and try again.';
+    searchBox.onclose = () => { searchBox.remove(); searchBox = null; };
+    return;
+  }
   const draw = () => {
-    const words = input.value.toLowerCase().split(/[^a-z0-9_]+/).filter(Boolean);
+    const words = wordsOf(input.value);
     // a word in the name counts most, then one inside a longer word, then one in the text
-    const points = (x, w) => x.words.includes(' ' + w) ? 9 : w.length > 3 && x.words.includes(w) ? 3 : x.inside.includes(' ' + w) ? 1 : 0;
-    const hits = all.map(x => [words.map(w => points(x, w)), x])
-      .filter(([p, x]) => words.length ? p.every(Boolean) : x.main && x.href.includes(`/${id || ''}`))
+    const exact = (x, w) => x.words.includes(' ' + w) ? 9 : w.length > 3 && x.words.includes(w) ? 3 : x.inside.includes(' ' + w) ? 1 : 0;
+    // "indexes" also finds "index", and "shuffle" the word that the pages use for it
+    const forms = w => [w, w.length > 4 && w.replace(/(?<=x|ch|sh)es$|(?<!s)s$/, '')].filter(Boolean);
+    const other = w => forms(w).map(f => ALSO_CALLED[f]).find(Boolean);
+    const points = (x, w) => Math.max(...forms(w).map(f => exact(x, f)), other(w) ? exact(x, other(w)) : 0);
+    const rated = all.map(x => [words.map(w => points(x, w)), x]);
+    // if no section has all the words, show those that have some
+    const some = words.length > 1 && !rated.some(([p]) => p.every(Boolean));
+    const hits = rated.filter(([p, x]) => words.length ? (some ? p.some(Boolean) : p.every(Boolean)) : x.main && x.href.includes(`/${id || ''}`))
       .map(([p, x]) => [p.reduce((a, b) => a + b, 0), x]).sort((a, b) => b[0] - a[0]).map(x => x[1]);
     list.innerHTML = '';
     hits.slice(0, 40).forEach(x => {
@@ -98,7 +118,10 @@ async function openSearch(root, id) {
       el('span', {textContent: x.text}, a);
       el('small', {textContent: x.where}, a);
     });
-    note.textContent = hits.length ? `${hits.length} ${hits.length > 1 ? 'results' : 'result'}` : 'No result. Use another word.';
+    const added = [...new Set(words.map(other).filter(Boolean))];
+    note.textContent = (hits.length ? `${hits.length} ${hits.length > 1 ? 'results' : 'result'}` : 'No result. Use another word.')
+      + (some && hits.length ? ' with a part of these words.' : '')
+      + (added.length ? ` Also searched for: ${added.join(', ')}.` : '');
   };
   input.oninput = draw;
   searchBox.onkeydown = e => {
@@ -122,8 +145,10 @@ async function openSearch(root, id) {
   };
 
   // the bar at the top: home, the database, search and the theme
-  const bar = el('div', {className: 'sitebar'});
-  document.body.prepend(bar);
+  const bar = el('div', {className: 'sitebar'}), content = document.querySelector('main');
+  if (!content.id) content.id = 'content';
+  content.tabIndex = -1;
+  document.body.prepend(el('a', {className: 'skip', href: '#' + content.id, textContent: 'Skip to the content'}), bar);
   const home = el('a', {href: root + 'index.html', className: 'home'}, bar);
   el('img', {src: root + 'assets/icon.svg', alt: ''}, home);
   el('span', {textContent: 'Database internals'}, home);
@@ -139,6 +164,7 @@ async function openSearch(root, id) {
     }
   });
   const theme = button(tools, {className: 'icon'});
+  theme.hidden = !CSS.supports('color', 'light-dark(#000, #fff)'); // an older browser has the light theme only
   const system = matchMedia('(prefers-color-scheme:dark)');
   const isDark = () => page.dataset.theme ? page.dataset.theme === 'dark' : system.matches;
   const drawTheme = () => {
@@ -177,6 +203,8 @@ async function openSearch(root, id) {
     const inParts = Object.values(other.parts || {}).some(list => list.some(([file]) => file === current));
     return has(current) || inParts ? current : has(topic) ? topic : '';
   };
+  // after Back, the browser can show the earlier choice
+  addEventListener('pageshow', () => { pick.value = id; });
   pick.onchange = () => {
     const other = DATABASES.find(d => d.id === pick.value);
     location.href = `../${other.id}/${same(other) || 'index.html'}`;
@@ -238,11 +266,22 @@ async function openSearch(root, id) {
   const open = button(bar, {className: 'icon toMenu'}, '<path d="M3 6h14M3 10h14M3 14h14"/>');
   home.before(open);
   open.setAttribute('aria-label', 'Topics');
-  const showMenu = on => { nav.classList.toggle('open', on); open.setAttribute('aria-expanded', on); };
+  const behind = [...document.querySelectorAll('header, main, footer')];
+  const showMenu = on => {
+    const was = nav.classList.contains('open');
+    nav.classList.toggle('open', on);
+    open.setAttribute('aria-expanded', on);
+    // the page behind the menu does not move and takes no focus
+    page.classList.toggle('locked', on);
+    behind.forEach(e => { e.inert = on; });
+    if (on) (box.querySelector('[aria-current]') || box.querySelector('a, summary')).focus();
+    else if (was) open.focus();
+  };
   showMenu(false);
+  matchMedia('(min-width:960px)').addEventListener('change', () => showMenu(false));
   open.onclick = e => { e.stopPropagation(); showMenu(!nav.classList.contains('open')); };
-  document.addEventListener('click', e => { if (!nav.contains(e.target)) showMenu(false); });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && nav.classList.contains('open')) { showMenu(false); open.focus(); } });
+  document.addEventListener('click', e => { if (nav.classList.contains('open') && !nav.contains(e.target)) showMenu(false); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && nav.classList.contains('open')) showMenu(false); });
   const here = box.querySelector('[aria-current]:not(ol *)') || box.querySelector('[aria-current]');
   if (here && here.offsetTop + here.offsetHeight > nav.clientHeight) nav.scrollTop = here.offsetTop - nav.clientHeight / 2;
 
@@ -270,21 +309,29 @@ async function openSearch(root, id) {
   const links = new Set([...main.querySelectorAll('a[href*="/blob/"], a[href*="/tree/"]')].map(a => a.href.split('#')[0])).size;
   const deep = meta.querySelector('a[href="#details"]');
   if (deep && boxes.length) deep.textContent = `In depth: ${boxes.length} ${boxes.length > 1 ? 'sections' : 'section'}${links ? `, ${links} source ${links > 1 ? 'files' : 'file'}` : ''}`;
-  const toc = el('aside', {className: 'toc'}, document.body);
+  // where the window is too narrow for the list beside the text, it opens from a button below the title
+  const line = el('div', {className: 'view'}, header);
+  const toc = el('aside', {className: 'toc'}, document.body), short = el('details', {className: 'toc short'}, line);
   toc.setAttribute('aria-label', 'On this page');
   const full = () => page.dataset.depth === 'full';
+  let chosen = null;
   function drawToc() {
-    toc.innerHTML = '';
-    if (heads.length < 3) return;
-    el('b', {textContent: 'On this page'}, toc);
-    const list = el('ul', {}, toc);
-    heads.forEach(e => {
-      if (!e.getClientRects().length) return;
-      el('a', {href: '#' + e.id, textContent: nameOf(e)}, el('li', {className: e.tagName === 'H2' ? '' : 'sub'}, list));
+    toc.innerHTML = short.innerHTML = '';
+    short.hidden = heads.length < 3;
+    if (short.hidden) return;
+    [[toc, 'b'], [short, 'summary']].forEach(([box, tag]) => {
+      el(tag, {textContent: 'On this page'}, box);
+      const list = el('ul', {}, box);
+      heads.forEach(e => {
+        if (!e.getClientRects().length) return;
+        el('a', {href: '#' + e.id, textContent: nameOf(e)}, el('li', {className: e.tagName === 'H2' ? '' : 'sub'}, list));
+      });
     });
+    mark();
   }
   if (boxes.length) {
-    const mode = el('div', {className: 'mode'}, header);
+    const mode = el('div', {className: 'mode'});
+    line.prepend(mode);
     mode.setAttribute('role', 'group');
     mode.setAttribute('aria-label', 'Reading mode');
     const set = on => {
@@ -300,18 +347,31 @@ async function openSearch(root, id) {
     show();
   } else drawToc();
   // a link to a box opens it, also a second time
-  toc.addEventListener('click', e => {
+  [toc, short].forEach(box => box.addEventListener('click', e => {
     const target = e.target.hash && $(e.target.hash.slice(1));
-    if (target && target.tagName === 'DETAILS') target.open = true;
-  });
-  // mark the part that the reader sees
-  if ('IntersectionObserver' in window) {
-    const seen = new IntersectionObserver(list => list.forEach(({isIntersecting, target}) => {
-      if (!isIntersecting) return;
-      toc.querySelectorAll('a').forEach(a => a.classList.toggle('here', a.hash === '#' + target.id));
-    }), {rootMargin: '-10% 0px -75% 0px'});
-    heads.forEach(e => seen.observe(e));
+    if (!target) return;
+    if (target.tagName === 'DETAILS') target.open = true;
+    short.open = false;
+    chosen = target;
+    mark();
+  }));
+  document.addEventListener('click', e => { if (!short.contains(e.target)) short.open = false; });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && short.open) { short.open = false; short.firstChild.focus(); } });
+  // mark the part that the reader sees: the last one that starts above a line near the top. In the last screen
+  // of the page this line moves down, so that the short parts at the end get their turn. A click decides
+  // until the reader scrolls
+  function mark() {
+    const left = document.documentElement.scrollHeight - innerHeight - scrollY, end = Math.max(0, 1 - left / innerHeight);
+    const at = 140 + (scrollY > 0 ? end * (innerHeight - 140) : 0);
+    const here = chosen || heads.filter(e => e.getClientRects().length && e.getBoundingClientRect().top <= at).pop();
+    toc.querySelectorAll('a').forEach(a => a.classList.toggle('here', !!here && a.hash === '#' + here.id));
   }
+  let waits = false;
+  addEventListener('scroll', () => {
+    if (!waits) requestAnimationFrame(() => { waits = false; mark(); });
+    waits = true;
+  }, {passive: true});
+  ['wheel', 'touchmove', 'keydown', 'pointerdown'].forEach(type => addEventListener(type, () => { chosen = null; }, {passive: true}));
 
   // the end of the page: the next lesson, or the next topic, and the same topic in the other databases
   const lesson = at >= 0 && start[at + 1], next = lesson || files[files.findIndex(([file]) => file === current) + 1];

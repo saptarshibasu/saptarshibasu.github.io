@@ -68,8 +68,8 @@ function steps(box, {names, guess, draw}) {
     else if (reason) el('p', {className: 'reply', innerHTML: reason}, below);
     draw(i);
     if (focused && focused.disabled) (i === 0 ? next : back).focus({preventScroll: true});
-    // on a small screen the new text can be above the visible part
-    if (!first && say.getBoundingClientRect().top < 0) box.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth'});
+    // the new text can be above the visible part, or the picture behind the buttons
+    if (!first && (say.getBoundingClientRect().top < 56 || picture.getBoundingClientRect().bottom > bar.getBoundingClientRect().top + 1)) box.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth'});
   }
   next.onclick = () => show(at + 1, guess && at === guess.at ? guess.shown : '');
   back.onclick = () => show(at - 1);

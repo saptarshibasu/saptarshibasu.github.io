@@ -146,6 +146,24 @@ async function test(path, width, font) {
     setTheme(d, theme);
     checkContrast(path, page, theme);
   }
+  // the list of sections, opened from its button on a narrow screen, stays inside the window
+  const list = d.querySelector('.short:not([hidden])');
+  if (list && list.getClientRects().length) {
+    list.open = true;
+    const {left, right} = list.querySelector('ul').getBoundingClientRect();
+    if (left < 0 || right > w.innerWidth) note(`${path}: the list "On this page" does not fit at ${width}px`);
+    list.open = false;
+  }
+  // the button that continues the figure is in view when the page opens, also in the low window of a laptop
+  const next = main.querySelector('.stepped>.bar');
+  if (next && !font && width >= 768) {
+    main.querySelectorAll(':scope>details').forEach(e => { e.open = false; });
+    const again = next.querySelector('.again');
+    if (!again.disabled) again.click();
+    page.frame.style.height = '650px';
+    w.scrollTo(0, 0);
+    if (next.getBoundingClientRect().bottom > 651) note(`${path}: the Next button is not in view at ${width} x 650 px`);
+  }
   page.errors.forEach(e => note(`${path}: ${e}`));
   page.frame.remove();
 }

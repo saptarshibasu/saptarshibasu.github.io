@@ -8,24 +8,20 @@
 <link rel="icon" href="assets/icon.svg">
 <link rel="stylesheet" href="assets/style.css">
 <script src="assets/theme.js"></script>
+<noscript><style>.script{display:none!important}</style></noscript>
 </head>
 <body>
-<header class="hero">
-  <div>
-    <h1>See how a database works inside</h1>
-    <p>Follow one query from its text to the bytes on disk. Each page starts with one idea that you can try, and
-      continues to the exact mechanism in the source code.</p>
-    <div class="go" id="go"></div>
-    <ul class="count" id="count" aria-label="What is on this site"></ul>
-  </div>
-  <section class="anatomy" id="anatomy" aria-label="The path of one request"></section>
+<header>
+  <h1>See how a database works inside</h1>
+  <p>Storage, transactions, joins, optimizers and memory, explained from the source code, one step at a time.</p>
 </header>
 <main>
-  <h2>Databases</h2>
-  <div class="dbs" id="dbs"></div>
-  <h2>The same topics for each database</h2>
-  <p>Choose a question, or compare two answers. Press <kbd>/</kbd> to search in every section.</p>
-  <table class="compare" id="compare"></table>
+  <h2 class="script">Databases</h2>
+  <ul class="dbs script" id="dbs"></ul>
+  <h2 class="script"><label for="topic">Compare one topic</label></h2>
+  <select class="script" id="topic"></select>
+  <ul class="script" id="answers"></ul>
+  <p class="mute script" id="without" aria-live="polite"></p>
   <noscript>
     <p>The menus and diagrams need JavaScript. Without it you can read the text of each Overview:</p>
     <ul>
