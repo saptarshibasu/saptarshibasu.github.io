@@ -14,10 +14,7 @@ import sys
 
 sys.dont_write_bytecode = True
 from scout import ROOT, git, scout, topics  # noqa: E402
-from source import fetch  # noqa: E402
-
-PRERELEASE = re.compile(r'alpha|beta|rc|dev|pre|preview|nightly|snapshot|canary|test|(?<![a-z])m\d', re.I)
-
+from source import fetch, plain, stable  # noqa: E402
 
 def ask(folder, *args):
     """Like git(), but an empty answer when git fails."""
@@ -35,10 +32,6 @@ def remote_tags(url):
         # "tag^{}" comes after "tag" and names the commit behind an annotated tag
         tags[ref.removeprefix('refs/tags/').removesuffix('^{}')] = commit
     return tags
-
-
-def number(tag):
-    return tuple(int(n) for n in re.findall(r'\d+', tag))
 
 
 def quote(text):
@@ -70,11 +63,10 @@ if set(omit) - set(known):
 # 1. the source
 url = f'https://github.com/{a.repo}'
 tags = remote_tags(url)
-stable = sorted((t for t in tags if re.match(r'(v|[a-z]+[-_])?\d', t, re.I) and not PRERELEASE.search(t)),
-                key=number)
+newest = stable(tags)
 if not a.tag:
     print('Newest release tags that look stable, latest last:')
-    print('  ' + ', '.join(stable[-8:]) if stable else '  none found')
+    print('  ' + ', '.join(newest[-8:]) if newest else '  none found')
     sys.exit("Check the right one on the project's release page, then run again with --tag <tag>.")
 if a.tag not in tags:
     sys.exit(f'{url} has no tag {a.tag}.')
@@ -101,8 +93,9 @@ entry = f'''  {{
     name: {quote(a.name)},
     repo: {quote(a.repo)}, // owner/name on GitHub
     summary: {quote(a.summary)},
-    version: {quote(version.removeprefix('v'))},
+    version: {quote(plain(version))},
     source: '{url}/tree/{commit}',
+    date: '{ask(source, 'show', '-s', '--format=%cs', commit)}', // of that commit
     pages: pagesFor({{
       planned: [
         {rows(planned)}
@@ -137,7 +130,7 @@ which are distributed under the licence below.
 ''' + ('\n\n'.join(texts) or 'CHANGE-ME: no licence file at the top of the repository') + '\n'
 sources = f'''# {a.name} sources
 
-Repository: {url}, version {version.removeprefix('v')}, commit `{commit}`.
+Repository: {url}, version {plain(version)}, commit `{commit}`.
 
 Read it with `python tools/source.py {a.id}`.
 

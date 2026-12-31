@@ -54,6 +54,8 @@ def check_database(entry, topics):
     if not source:
         errors.append(f'{db}: source must end in /tree/ and a full commit')
     commit = source[1] if source else ''
+    if not field('version') or not re.fullmatch(r'\d{4}-\d\d-\d\d', field('date')):
+        errors.append(f'{db}: needs version and date (of the commit, as 2001-12-31): every page shows them')
 
     # pages against the registry
     planned, omit = files_in(entry, 'planned'), files_in(entry, 'omit')

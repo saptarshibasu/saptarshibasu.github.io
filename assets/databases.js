@@ -65,6 +65,7 @@ const DATABASES = [
     summary: 'Embedded property graph database queried with Cypher: query pipeline, storage, transactions, joins and indexes.',
     version: '0.25.0',
     source: 'https://github.com/LadybugDB/ladybug/tree/6dacef83c43dff8629d173f2462b7735c863b729',
+    date: '2026-12-25', // of that commit
     // a long topic can be split into parts, shown as a second row of tabs
     parts: {
       'storage.html': [
@@ -94,6 +95,7 @@ const DATABASES = [
     summary: 'Extensible SQL and DataFrame query engine written in Rust, using Apache Arrow as its in-memory format.',
     version: '56.1.0',
     source: 'https://github.com/apache/datafusion/tree/f473f56dcbd4247c8c1ce38c42f674e1d58a5496',
+    date: '2026-12-24', // of that commit
     parts: {
       'data-sources.html': [
         ['data-sources.html', 'Tables and files'],

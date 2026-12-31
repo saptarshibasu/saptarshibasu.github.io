@@ -63,6 +63,7 @@ DATABASES.forEach(async d => {
   const summary = el('p', {textContent: d.summary}, card);
   const written = d.pages.filter(page => !page[4]).length;
   el('p', {className: 'mute', textContent: `${written} of ${d.pages.length} topics written`}, card);
+  el('p', {className: 'mute', textContent: `Version ${d.version}, commit ${d.source.split('/').pop().slice(0, 10)}`}, card);
   if (!d.repo) return;
   const link = el('a', {href: 'https://github.com/' + d.repo, textContent: 'github.com/' + d.repo}, el('p', {}, card));
   const found = await repoDetails(d.repo);

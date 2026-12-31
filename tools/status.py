@@ -27,6 +27,13 @@ for db, entry in entries().items():
         print(f'  Next: ' + (f'finish {db}/{started[0]}' if started else
                              f'python tools/new_topic.py {db} {left[0]}')
               + ', following guides/write-topic.md. Commit after each topic.')
+    sources = ROOT / db / 'SOURCES.md'
+    moved = re.search(r'^## Still to check after the move from.*?(?=^## |\Z)',
+                      sources.read_text(encoding='utf-8') if sources.exists() else '', re.M | re.S)
+    if moved:
+        todo = re.findall(r'^- (.*)', moved[0], re.M)
+        print(f'{entry["name"]} ({db}) is being updated. Left in {db}/SOURCES.md: {", ".join(todo) or "delete the section"}')
+        print('  Go on with step 5 of guides/update-version.md. Do not push before this list is empty.')
 changed = subprocess.run(['git', '-C', str(ROOT), 'status', '--short'], capture_output=True).stdout.decode()
 if changed.strip():
     print(f'Not committed: {len(changed.splitlines())} files.')

@@ -38,6 +38,7 @@ header,main,footer,.sitebar,nav #tabs{--side:max(24px,(100% - var(--page,800px))
 header{padding-top:24px;padding-bottom:24px;background:var(--panel);border-bottom:1px solid var(--line)}
 header:has(.subtabs){padding-bottom:0}
 header p{margin:8px 0 0;max-width:62ch;font-size:18px;color:var(--mute)}
+header .basis{font-size:14px}
 main{padding-bottom:56px}
 footer{padding-top:16px;padding-bottom:40px;border-top:1px solid var(--line);color:var(--mute);font-size:14px}
 

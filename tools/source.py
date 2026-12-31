@@ -20,6 +20,23 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SOURCES = Path(os.environ.get('DATABASE_SOURCES') or Path(tempfile.gettempdir()) / 'database-sources')
 
+PRERELEASE = re.compile(r'alpha|beta|rc|dev|pre|preview|nightly|snapshot|canary|test|(?<![a-z])m\d', re.I)
+
+
+def number(tag):
+    return tuple(int(n) for n in re.findall(r'\d+', tag))
+
+
+def stable(tags):
+    """The tags that look like stable releases, newest last."""
+    return sorted((t for t in tags if re.match(r'(v|[a-z]+[-_])?\d', t, re.I) and not PRERELEASE.search(t)),
+                  key=number)
+
+
+def plain(tag):
+    """The version number in a tag: v1.2 or release-1.2 -> 1.2"""
+    return re.sub(r'^[a-z]+[-_]?(?=\d)', '', tag, flags=re.I)
+
 
 def entries():
     """id -> {name, repos: [(owner/name, commit), ...], planned, text}"""
@@ -58,6 +75,9 @@ def fetch(repo, commit):
             git('remote', 'add', 'origin', f'https://github.com/{repo}')
         print(f'Fetching {repo} {commit[:10]} into {folder}', file=sys.stderr)
         git('fetch', '-q', '--depth', '1', 'origin', commit)
+    # builds use the files, so they must be those of this commit
+    at = subprocess.run(['git', '-C', str(folder), 'rev-parse', 'HEAD'], capture_output=True).stdout.decode().strip()
+    if at != commit:
         git('checkout', '-q', '--detach', commit)
     return folder
 

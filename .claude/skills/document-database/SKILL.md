@@ -1,6 +1,6 @@
 ---
 name: document-database
-description: Add a database to this site or continue one that is unfinished, from its source code to checked, committed pages. Use when the owner names a database to document, or says to continue.
+description: Add a database to this site, continue one that is unfinished, or update one from the commits added since the version its pages describe, up to checked, committed pages. Use when the owner names a database to document or update, asks what is new in one, or says to continue.
 ---
 
 # Document a database
@@ -8,6 +8,8 @@ description: Add a database to this site or continue one that is unfinished, fro
 The database: $ARGUMENTS
 
 1. Run `python tools/status.py`. If it reports this database as unfinished, go on from its "Next" line.
+   If the owner asked for an update, or status says one is under way, follow `guides/update-version.md`
+   instead of the steps below.
 2. If the database is not in `assets/databases.js`, follow `guides/add-database.md`.
 3. For each topic, in the order of `tools/status.py`: `guides/write-topic.md`, then the whole of
    `guides/review-and-test.md`, then one commit. Do not ask between topics.
