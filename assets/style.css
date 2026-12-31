@@ -5,38 +5,43 @@
    Text sizes: 13, 14, 15, 17, 18, 21, 32. Spaces: 4, 8, 12, 16, 24, 32, 48, 64.
    Surfaces: --bg is the page, --side the menu, --card a raised panel, --panel a drawing area or code on it.
    Color themes: every theme sets the same names. assets/theme.js has the list and sets data-theme.
-   Text has a contrast of 4.5 or more in all of them, also white text on --main and on --f0 to --f3.
-   Each group of topics has one color of the theme: --tone for its headings, --fill for the strip of a figure.
+   Text has a contrast of 4.5 or more in all of them, also white text on --main.
+   Each group of topics has one color of the theme: --tone for its headings, --soft for the strip of a
+   figure, --fill for small marks. Only a small part has a strong color: a button or the item of the menu.
    --fwd and --bwd: the two directions of a relationship. Paper always has the first theme. */
 @font-face{font-family:"IBM Plex Sans";src:url(fonts/ibm-plex-sans.woff2) format("woff2");font-weight:100 700;font-display:swap}
 @font-face{font-family:"IBM Plex Mono";src:url(fonts/ibm-plex-mono.woff2) format("woff2");font-display:swap}
 :root,[data-theme=harbor]{
   --bg:#e9eef2;--side:#f8fafb;--card:#ffffff;--panel:#f2f6f8;--ink:#2f3e4d;--text:#465564;--mute:#586674;--line:#dde4e9;--edge:#8d9ba8;
   --acc:#2f6390;--accSoft:#e6eff6;--main:#3f6f97;--hi:#f8e8c0;--hiEdge:#a87c2c;--ok:#35704f;--bad:#9c4a43;--fwd:#735696;--bwd:#35704f;--shadow:#2f3e4d;
-  --t0:#3a668c;--t1:#2b6a6b;--t2:#8a5340;--t3:#6d558d;--f0:#44739b;--f1:#35787a;--f2:#9c604b;--f3:#7b629c}
+  --t0:#3a668c;--t1:#2b6a6b;--t2:#8a5340;--t3:#6d558d;--f0:#44739b;--f1:#35787a;--f2:#9c604b;--f3:#7b629c;
+  --s0:#dfe7ee;--s1:#dde8e8;--s2:#eee4e0;--s3:#e9e4ee}
 @media screen{
 [data-theme=meadow]{
   --bg:#ecf0e6;--side:#fafbf7;--card:#ffffff;--panel:#f4f7ef;--ink:#35402f;--text:#4c5846;--mute:#5c6755;--line:#e0e6d8;--edge:#97a38c;
   --acc:#41693f;--accSoft:#eaf2e5;--main:#4d7a4b;--hi:#fae3b4;--hiEdge:#b07a24;--ok:#35704f;--bad:#9c4a43;--fwd:#735696;--bwd:#35704f;--shadow:#35402f;
-  --t0:#41693f;--t1:#7d5a1e;--t2:#2f6675;--t3:#8c4f5f;--f0:#4d7a4b;--f1:#8b6728;--f2:#38717f;--f3:#9a5b6c}
+  --t0:#41693f;--t1:#7d5a1e;--t2:#2f6675;--t3:#8c4f5f;--f0:#4d7a4b;--f1:#8b6728;--f2:#38717f;--f3:#9a5b6c;
+  --s0:#e1e8e0;--s1:#ebe5da;--s2:#dde7e9;--s3:#eee3e6}
 [data-theme=clay]{
   --bg:#f4ebe4;--side:#fdfaf7;--card:#ffffff;--panel:#faf4ef;--ink:#47372f;--text:#604f46;--mute:#6d5b52;--line:#ebdfd6;--edge:#b09c8f;
   --acc:#96482f;--accSoft:#fbeee7;--main:#a9573c;--hi:#d5ebe6;--hiEdge:#3f8579;--ok:#35704f;--bad:#9c4a43;--fwd:#735696;--bwd:#35704f;--shadow:#47372f;
-  --t0:#96482f;--t1:#5a6428;--t2:#7a4b72;--t3:#2d6a68;--f0:#a9573c;--f1:#6b7633;--f2:#8a5a81;--f3:#37787a}
+  --t0:#96482f;--t1:#5a6428;--t2:#7a4b72;--t3:#2d6a68;--f0:#a9573c;--f1:#6b7633;--f2:#8a5a81;--f3:#37787a;
+  --s0:#f0e2de;--s1:#e6e8dc;--s2:#ebe3ea;--s3:#dde8e8}
 [data-theme=dusk]{
   --bg:#1f1f2b;--side:#252533;--card:#2b2c3b;--panel:#242532;--ink:#dcdcea;--text:#bcbccd;--mute:#a2a3b8;--line:#3a3b4d;--edge:#72748c;
   --acc:#b7abec;--accSoft:#3a3754;--main:#6f61a8;--hi:#57452a;--hiEdge:#d0a45c;--ok:#8cc8a8;--bad:#e2a8a2;--fwd:#c3addf;--bwd:#8cc8a8;--shadow:#000000;
-  --t0:#b7abec;--t1:#86c3c4;--t2:#e0ae97;--t3:#dda6c0;--f0:#6f61a8;--f1:#33777a;--f2:#9a5c48;--f3:#8c5673}
+  --t0:#b7abec;--t1:#86c3c4;--t2:#e0ae97;--t3:#dda6c0;--f0:#6f61a8;--f1:#33777a;--f2:#9a5c48;--f3:#8c5673;
+  --s0:#423e60;--s1:#2e4650;--s2:#513c3f;--s3:#4c3a4e}
 :root[data-theme=dusk]{color-scheme:dark}}
 :root{
   --rise:0 1px 4px color-mix(in srgb,var(--shadow) 16%,transparent);
   --sans:"IBM Plex Sans","Segoe UI",system-ui,sans-serif;
   --code:"IBM Plex Mono",Consolas,ui-monospace,monospace}
 /* the group of the page, or of a part of the menu */
-:root,:is([data-tone="0"],[data-tone="4"]){--tone:var(--t0);--fill:var(--f0)}
-:is([data-tone="1"],[data-tone="5"]){--tone:var(--t1);--fill:var(--f1)}
-:is([data-tone="2"],[data-tone="6"]){--tone:var(--t2);--fill:var(--f2)}
-:is([data-tone="3"],[data-tone="7"]){--tone:var(--t3);--fill:var(--f3)}
+:root,:is([data-tone="0"],[data-tone="4"]){--tone:var(--t0);--fill:var(--f0);--soft:var(--s0)}
+:is([data-tone="1"],[data-tone="5"]){--tone:var(--t1);--fill:var(--f1);--soft:var(--s1)}
+:is([data-tone="2"],[data-tone="6"]){--tone:var(--t2);--fill:var(--f2);--soft:var(--s2)}
+:is([data-tone="3"],[data-tone="7"]){--tone:var(--t3);--fill:var(--f3);--soft:var(--s3)}
 /* the soft shadow of a colored part */
 :root,[data-tone]{--lift:0 10px 18px -10px color-mix(in srgb,var(--main) 45%,transparent),0 3px 12px color-mix(in srgb,var(--shadow) 14%,transparent)}
 *{box-sizing:border-box}
@@ -78,7 +83,7 @@ kbd{font:12px/1 var(--code);color:var(--mute);border:1px solid var(--line);borde
 .toMenu{display:none!important}
 .shell body{display:grid;grid-template:"bar bar" auto "nav head" auto "nav main" 1fr "nav foot" auto/280px minmax(0,1fr)}
 .shell .sitebar{grid-area:bar}
-.shell nav{grid-area:nav;position:sticky;top:56px;align-self:start;height:calc(100vh - 56px);overflow:auto;overscroll-behavior:contain;background:var(--side);box-shadow:0 8px 24px -8px color-mix(in srgb,var(--shadow) 40%,transparent)}
+.shell nav{grid-area:nav;position:sticky;top:56px;align-self:start;height:calc(100vh - 56px);overflow:auto;scrollbar-gutter:stable;overscroll-behavior:contain;background:var(--side);box-shadow:0 8px 24px -8px color-mix(in srgb,var(--shadow) 40%,transparent)}
 .shell header{grid-area:head}
 .shell main{grid-area:main}
 .shell footer{grid-area:foot}
@@ -88,7 +93,8 @@ kbd{font:12px/1 var(--code);color:var(--mute);border:1px solid var(--line);borde
 .menu ul ul{margin-left:14px;border-left:1px solid var(--line);padding-left:4px}
 .menu a,.menu .planned{display:block;padding:5px 10px;border-radius:5px;color:var(--mute);text-decoration:none}
 .menu a:hover{color:var(--ink);background:color-mix(in srgb,var(--edge) 14%,transparent)}
-.menu a[aria-current]{color:#fff;background:var(--main);font-weight:600;box-shadow:var(--lift)}
+/* not bold: a wider text could take a second line and move the items below it */
+.menu a[aria-current]{color:#fff;background:var(--main);box-shadow:var(--lift)}
 .locked{overflow:hidden}
 .skip{position:fixed;left:12px;top:-60px;z-index:9;padding:10px 16px;border-radius:5px;background:var(--main);color:#fff;font-weight:600;text-decoration:none}
 .skip:focus{top:8px}
@@ -150,9 +156,9 @@ button[aria-pressed=true]{background:var(--hi);border-color:var(--hiEdge);color:
 /* figure: a frame with the text of the step, a drawing area and the buttons */
 .figure{border-radius:6px;background:var(--card);padding:18px 24px;margin:18px 0 28px;box-shadow:var(--rise);scroll-margin-top:100px}
 .figure p{max-width:none}
-/* the text of the step is on a colored strip that stands out of the frame */
+/* the text of the step is on a soft strip that stands out of the frame */
 .figure:has(>.say){margin-top:40px;padding-top:0}
-.figure>.say{order:-1;min-height:calc(3.3em + 28px);margin:-20px -8px 16px;padding:14px 18px;border-radius:5px;color:#fff;background:linear-gradient(60deg,var(--fill),color-mix(in srgb,var(--fill) 84%,#000)) var(--fill);box-shadow:var(--lift)}
+.figure>.say{order:-1;min-height:calc(3.3em + 28px);margin:-20px -8px 16px;padding:14px 18px;border-radius:5px;color:var(--ink);background:var(--soft);box-shadow:var(--rise)}
 .say :is(b,code,a,.term){color:inherit;text-decoration-color:currentColor}
 .progress{display:flex;gap:4px;margin-bottom:12px}
 .progress i{flex:1;height:3px;border-radius:2px;background:var(--line)}
@@ -352,8 +358,8 @@ svg text{fill:var(--ink);font-size:15px}
 .deep a:hover{border-color:var(--acc);background:var(--accSoft)}
 /* front page: one row for each database */
 .front :is(header,main,footer){max-width:904px}
-.front header{margin-top:48px;padding:28px 32px;border-radius:6px;color:#fff;background:linear-gradient(60deg,var(--main),color-mix(in srgb,var(--main) 80%,#000)) var(--main);box-shadow:var(--lift)}
-.front header :is(h1,p:not(.crumb)){color:#fff}
+.front header{margin-top:48px;padding:28px 32px;border-radius:6px;background:var(--s0);box-shadow:var(--rise)}
+.front header p{color:var(--text)}
 .front :is(main,footer){padding-left:0;padding-right:0}
 .dbs{display:grid;gap:16px;list-style:none;margin:24px 0 0;padding:0!important;max-width:none!important}
 .dbs li{position:relative;display:flex;gap:4px 24px;justify-content:space-between;margin:0;padding:18px 32px;border-radius:6px;background:var(--card);box-shadow:var(--rise);font-size:15px;line-height:1.5;transition:box-shadow .15s}
@@ -371,7 +377,7 @@ svg text{fill:var(--ink);font-size:15px}
 @media (max-width:959px){
   .toMenu{display:flex!important}
   .shell body{display:block}
-  .shell nav{display:none;position:fixed;inset:56px auto 0 0;z-index:6;width:min(320px,86vw);height:auto;box-shadow:0 0 0 100vmax #0006}
+  .shell nav{display:none;position:fixed;inset:56px auto 0 0;z-index:6;width:min(320px,86vw);height:calc(100vh - 56px);height:calc(100dvh - 56px);box-shadow:0 0 0 100vmax #0006}
   .shell nav.open{display:block}
   .find{min-width:0}
   .find :is(span,kbd){display:none}
@@ -425,7 +431,6 @@ svg text{fill:var(--ink);font-size:15px}
 /* paper is white, and the strip of a figure needs no ink */
 @media print{
   body,.figure>.say,.front header{background:#fff;box-shadow:none}
-  .figure>.say,.front header :is(h1,p:not(.crumb)){color:var(--ink)}
   .sitebar,.skip,nav,.toc,.view,.next,.bar{display:none!important}
   .shell body{display:block}
 }

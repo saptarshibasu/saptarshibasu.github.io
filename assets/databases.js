@@ -83,7 +83,7 @@ const DATABASES = [
       ['recovery.html', 'Checkpoints and crash recovery'],
       ['indexes-art.html', 'ART index']
     ],
-    // a long topic can be split into parts, shown below the topic in the menu and under the title
+    // a long topic can be split into parts, shown below the topic in the menu. The first entry is the topic itself
     parts: {
       'storage.html': [
         ['storage.html', 'Files and layout'],

@@ -259,6 +259,19 @@ async function openSearch(root, id) {
   home.before(open);
   open.setAttribute('aria-label', 'Topics');
   const behind = [...document.querySelectorAll('header, main, footer')];
+  // the menu stays where the reader left it. It moves only as far as needed to show the item of this page
+  const place = 'menu:' + id, here = box.querySelector('[aria-current]');
+  const placeMenu = () => {
+    try { nav.scrollTop = Number(sessionStorage.getItem(place)); } catch {}
+    if (!here) return;
+    const top = here.offsetTop - 40, bottom = here.offsetTop + here.offsetHeight + 40;
+    const {scrollTop, clientHeight} = nav;
+    if (here.offsetTop < scrollTop) nav.scrollTop = top;
+    else if (bottom - 40 > scrollTop + clientHeight) nav.scrollTop = bottom - clientHeight;
+  };
+  addEventListener('pagehide', () => {
+    if (nav.clientHeight) try { sessionStorage.setItem(place, nav.scrollTop); } catch {}
+  });
   const showMenu = on => {
     const was = nav.classList.contains('open');
     nav.classList.toggle('open', on);
@@ -266,27 +279,27 @@ async function openSearch(root, id) {
     // the page behind the menu does not move and takes no focus
     page.classList.toggle('locked', on);
     behind.forEach(e => { e.inert = on; });
-    if (on) (box.querySelector('[aria-current]') || box.querySelector('a, summary')).focus();
-    else if (was) open.focus();
+    if (on) {
+      placeMenu();
+      (here || box.querySelector('a')).focus({preventScroll: true});
+    } else if (was) open.focus();
   };
   showMenu(false);
+  placeMenu();
   matchMedia('(min-width:960px)').addEventListener('change', () => showMenu(false));
   open.onclick = e => { e.stopPropagation(); showMenu(!nav.classList.contains('open')); };
   document.addEventListener('click', e => { if (nav.classList.contains('open') && !nav.contains(e.target)) showMenu(false); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && nav.classList.contains('open')) showMenu(false); });
-  const here = box.querySelector('[aria-current]');
-  if (here && here.offsetTop + here.offsetHeight > nav.clientHeight) nav.scrollTop = here.offsetTop - nav.clientHeight / 2;
 
-  // above the title: the name of the topic, or the other parts of it
+  // above the title: the way to this page, with the names and the levels of the menu
   const header = document.querySelector('header'), main = document.querySelector('main');
   if (entry) page.dataset.tone = toneOf(entry[2]);
   if (entry && current !== 'index.html') {
     const row = el('p', {className: 'crumb'});
     header.prepend(row);
     el('span', {textContent: entry[2]}, row);
-    const names = parts[topic] || [[topic, entry[1]]];
-    names.forEach(([file, title]) => file === current ? el('b', {textContent: names.length > 1 && file === topic ? `${entry[1]}: ${title}` : title}, row)
-      : el('a', {href: file, textContent: title}, row));
+    if (topic !== current) el('a', {href: topic, textContent: entry[1]}, row);
+    el('b', {textContent: files.find(([file]) => file === current)[1]}, row);
   }
 
   // every section gets an address, for the list of the page and for the search

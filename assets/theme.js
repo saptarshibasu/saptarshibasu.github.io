@@ -14,4 +14,7 @@ const chosenTheme = () => Object.hasOwn(THEMES, saved('theme')) ? saved('theme')
   const theme = chosenTheme() || (stays ? last : next);
   document.documentElement.dataset.theme = theme;
   save('theme-last', theme);
+  // the text font, early: otherwise the text can move when the font arrives
+  if (location.protocol.startsWith('http')) document.head.append(Object.assign(document.createElement('link'),
+    {rel: 'preload', as: 'font', type: 'font/woff2', crossOrigin: '', href: new URL('fonts/ibm-plex-sans.woff2', document.currentScript.src)}));
 }
