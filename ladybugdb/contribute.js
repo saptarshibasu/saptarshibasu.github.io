@@ -3,8 +3,8 @@ const tasks = [
   ['Add a function', ['Find a similar function under src/function/', 'Declare it under src/include/function/', 'Register it in src/function/function_collection.cpp', 'Add a .test case under test/test_files/function/']],
   ['Change Cypher syntax', ['Edit src/antlr4/Cypher.g4 (see docs/grammar.md)', 'Transform the new syntax in src/parser/transform/', 'Bind it in src/binder/bind/', 'Plan and execute it, if it needs new behavior', 'Add .test cases, also for the error messages']],
   ['Add an operator', ['Logical operator in src/planner/operator/', 'A case in PlanMapper::mapOperator (src/processor/map/plan_mapper.cpp)', 'Physical operator in src/processor/operator/', 'Implement copy() and reset the state, because the engine can use a plan again', 'Keep the factorization schema valid']],
-  ['Optimize a query', ['Set LBUG_DUMP_LOGICAL to see the plan before and after', 'Add a pass in src/optimizer/', 'Call it from Optimizer::optimize. Read the comments about the order', 'Add .test cases that compare results']],
-  ['Fix a storage bug', ['Read docs/checkpoint_recovery.md first', 'Look in src/storage/ and src/transaction/', 'Reproduce in test/transaction/ or a .test file with -RELOADDB', 'Change the storage version if the on-disk format changes']],
+  ['Optimize a query', ['Set the environment variable LBUG_DUMP_LOGICAL to see the plan before and after', 'Add a pass in src/optimizer/', 'Call it from Optimizer::optimize. Read the comments about the order', 'Add .test cases that compare results']],
+  ['Fix a storage bug', ['Read docs/checkpoint_recovery.md first', 'Look in src/storage/ and src/transaction/', 'Reproduce the error in test/transaction/, or in a .test file. There, -RELOADDB closes and opens the database again', 'Change the storage version if the on-disk format changes']],
   ['Add a setting', ['Declare it in src/include/main/settings.h', 'Implement it in src/main/settings.cpp', 'Register it in options[] in src/main/db_config.cpp', 'Add a .test case that sets and reads it']]
 ];
 choices($('tasks'), tasks.map(t => t[0]), i => {

@@ -23,7 +23,8 @@
   <section class="figure" id="figure" aria-label="Interactive figure: one query from its text to a checked query">
     <ol class="steps">
       <li><b>The engine gets a text.</b> For the engine, it is only a row of characters.</li>
-      <li><b>Parse.</b> The parser accepts the text and makes a tree from it. It checks only that the order of the words is correct. It does not check the names.</li>
+      <li><b>Parse.</b> The parser accepts the text and makes a tree from it. It checks only that the order of
+        the words is correct. It does not check the names.</li>
       <li><b>Transform.</b> The engine makes its own objects from the tree. The names
         <code>Person</code> and <code>age</code> are still only text.</li>
       <li><b>Bind.</b> The binder finds each name in the <b>catalog</b>, the list of all tables. Each part now has a
@@ -45,12 +46,13 @@
   <table><tr><th>Step</th><th>Result</th></tr>
     <tr><td>Parse</td><td>The syntax tree puts the words in the order of the grammar. Person and age are
       still only text</td></tr>
-    <tr><td>Transform</td><td>The transformer makes the objects of the database from the syntax tree. The
-      engine no longer needs the ANTLR tree</td></tr>
-    <tr><td>Bind</td><td>Each name now refers to a catalog entry, and each expression has a type</td></tr>
-    <tr><td>Rewrite</td><td>The rewriter removes columns that <code>WITH</code> returns but no later step
-      uses. It removes tables that a pattern cannot match. It gives a default type to every expression that
-      still has none</td></tr>
+    <tr><td>Transform</td><td>The transformer makes the objects of the database from the syntax tree. After
+      this, the engine no longer needs the tree</td></tr>
+    <tr><td>Bind</td><td>Each name now refers to an entry of the <a href="catalog.html">catalog</a>, and each
+      expression has a type</td></tr>
+    <tr><td>Rewrite</td><td>The rewriter removes columns that no later step uses. They come from
+      <code>WITH</code>, which passes the result of one part of the query to the next part. It removes tables
+      that a pattern cannot match. It gives a default type to every expression that still has none</td></tr>
   </table>
   <p class="mute">Source:
     <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/parser/parser.cpp">parser.cpp</a>, <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/parser/transformer.cpp">transformer.cpp</a>,
@@ -78,15 +80,17 @@
     <table><tr><th>It checks</th><th>How</th></tr>
       <tr><td>Variables</td><td>a <b>scope</b> is the list of names that you can use at one point.
         <code>WITH</code> starts a new scope that has only the names in its list</td></tr>
-      <tr><td>Labels</td><td>each must be a table. A pattern without a label can match every table. The
-        binder uses the relationships in the pattern to exclude tables</td></tr>
+      <tr><td>Labels</td><td>a label is the name after the colon, as in <code>(p:Person)</code>. Each must be a
+        table. A pattern without a label can match every table. The binder uses the relationships in the
+        pattern to exclude tables</td></tr>
       <tr><td>Types</td><td>if a type is not correct, the binder adds a conversion (<b>cast</b>). It
         adds only conversions that are safe. If there is no safe conversion, it reports an error, and
         you must write <code>CAST</code></td></tr>
       <tr><td>Functions</td><td>it selects the version for the types. See <a
         href="functions.html#choose">Functions</a></td></tr>
-      <tr><td>Parameters</td><td>a parameter without a value can have any type. The engine binds the
-        statement again when it has the value</td></tr>
+      <tr><td>Parameters</td><td>a <a href="clients-queries.html#prepared">parameter</a> is a place for a value
+        that the program gives later. Without a value, it can have any type. The engine binds the statement
+        again when it has the value</td></tr>
     </table>
     <p class="mute">Source:
       <a href="https://github.com/LadybugDB/ladybug/tree/6dacef83c43dff8629d173f2462b7735c863b729/src/binder/bind_expression">bind_expression</a>, <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/binder/expression_binder.cpp">expression_binder.cpp</a>,

@@ -97,9 +97,9 @@
   <p>A statement belongs to the connection that prepared it. A prepared statement is one statement. The
     <code>query</code> call accepts several, with semicolons between them.</p>
 
-  <h2>The two forms of a result: rows and Arrow</h2>
-  <p>In both forms, the complete result is in memory before the call returns. The program selects the form with the
-    call that it uses. The form decides how the program reads the values.</p>
+  <h2 id="arrow">The two forms of a result: rows and Arrow</h2>
+  <p>In both forms, the complete result is in memory before the call returns. The program selects the form with
+    the call that it uses. The form decides how the program reads the values.</p>
   <p>This example has a result with three rows and two columns, <code>name</code> and <code>age</code>.</p>
   <div class="card panes">
     <div><p class="label"><b>Rows</b>, with <code>query</code>: one row for each <code>getNext()</code></p>

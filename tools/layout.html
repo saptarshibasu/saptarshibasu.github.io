@@ -80,6 +80,9 @@ function setTheme(d, theme) {
 
 async function test(path, width, font) {
   const page = await open(path, width), {d, w} = page, main = d.querySelector('main');
+  // the figures measure their text again when the fonts are there
+  await d.fonts.ready;
+  await new Promise(done => setTimeout(done, 30));
   // some systems have a much wider standard font than others
   if (font) d.head.append(Object.assign(d.createElement('style'), {textContent: `body, button, input, select, .tag {font-family: ${font} !important}`}));
   const wideFont = font ? ' with a wide font' : '';

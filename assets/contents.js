@@ -2,7 +2,7 @@
 const CONTENTS = {
   "ladybugdb": {
     "catalog.html": ["How does the database know its tables and types?", "What is in the catalog", "The rules for a change to a table", "Data types: how each type is stored", "How a string is stored"],
-    "clients-queries.html": ["How does a program control its queries?", ["How to stop a query", "stop"], ["Prepared statements, and when the engine plans them again", "prepared"], "The two forms of a result: rows and Arrow"],
+    "clients-queries.html": ["How does a program control its queries?", ["How to stop a query", "stop"], ["Prepared statements, and when the engine plans them again", "prepared"], ["The two forms of a result: rows and Arrow", "arrow"]],
     "clients.html": ["How does a program talk to the database?", "The layers inside your process, and queries in parallel", ["What is private to a connection, and what all connections share", "private"], "Who can read the data: no users and no passwords"],
     "contribute.html": ["How do you change LadybugDB?", "1. Build it and run the tests", "2. Find the files to change", "3. Write a test", "4. Open a pull request"],
     "core-ideas.html": ["What makes LadybugDB different?"],

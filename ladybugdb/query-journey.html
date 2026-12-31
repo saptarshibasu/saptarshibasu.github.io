@@ -25,8 +25,8 @@
       <li><b>Parse.</b> The parser finds the parts of the text. It does not check the names.</li>
       <li><b>Analyze.</b> The engine decides if the query only reads. This controls the type of the
         transaction.</li>
-      <li><b>Bind.</b> The binder finds each name in the <b>catalog</b>, the list of all tables. It also
-        checks the types.</li>
+      <li><b>Bind.</b> The binder finds each name in the <b>catalog</b>, the list of all tables. It also checks
+        the types.</li>
       <li><b>Plan.</b> The planner builds a <b>logical plan</b>: what to do, and in which order. Read it from
         the bottom to the top.</li>
       <li><b>Optimize.</b> The optimizer uses fixed rules to make the plan cheaper. The plan of our
@@ -42,8 +42,10 @@
     Which code does the work?</p>
   <p>You write only <b>what</b> you want. The engine chooses <b>how</b> to get it, so the same query can have a
     different plan when the tables grow.</p>
+  <p><b>The Analyze step prepares the <a href="transactions.html">transaction</a>.</b> A statement that only
+    reads needs a transaction that cannot write. All others need one that can.</p>
   <p><b>The Bind step finds a wrong name.</b> The parser accepts <code>Persn</code>. The binder does not find it in
-    the catalog, and the query stops before a plan exists.</p>
+    the <a href="catalog.html">catalog</a>, and the query stops before a plan exists.</p>
 
   <h2>How do you read the plan?</h2>
   <p>Rows go from the bottom to the top. Each line gets rows from the line below it.</p>
@@ -53,7 +55,8 @@
       <tr><td><code>SCAN a</code></td><td>reads the persons</td></tr>
       <tr><td><code>FILTER</code></td><td>keeps Alice</td></tr>
       <tr><td><code>EXTEND a-&gt;b</code></td><td>reads the list of the people that Alice follows</td></tr>
-      <tr><td><code>FLATTEN</code></td><td>sends these people on, one at a time</td></tr>
+      <tr><td><code>FLATTEN</code></td><td>sends these people on, one at a time. Before it, they are one <a
+        href="query-execution.html#factorization">list</a></td></tr>
       <tr><td><code>LOOKUP b</code></td><td>reads the data of each person</td></tr>
       <tr><td><code>PROJECTION</code></td><td>keeps only the name</td></tr>
     </tbody>
@@ -76,32 +79,43 @@
   </table>
 
   <h2>What the parser makes</h2>
-  <p>The parser uses the ANTLR grammar. It makes a syntax tree of Statement objects. See
-    <a href="parsing.html">Parsing and binding</a>.</p>
+  <p>The <b>grammar</b> is a file with the rules of the language. A tool with the name ANTLR makes the code of
+    the parser from it.
+    The result of the parser is a <code>Statement</code> object, which holds the parts of the query as a tree. See <a
+    href="parsing.html">Parsing and binding</a>.</p>
 
   <h2>When the plan is different</h2>
   <p>The table in this example is small, so the planner reads each person <code>b</code> directly by
-    internal ID. For many rows it uses a hash join with a scan of <code>b</code>. The planner also chooses
-    the order of the joins.</p>
+    its <b>internal ID</b>. This is the number of the table and the position of the row in it. For many rows it
+    uses a <a
+    href="query-planning.html">hash join</a> with a scan of <code>b</code>. A <b>scan</b> reads all rows of a
+    table. The planner
+    also chooses the order of the joins.</p>
 
   <h2>What the optimizer can change</h2>
-  <p>It rewrites the plan with rules in a fixed order. The rules move filters and projections down, add
-    semi-masks, and make other changes. See <a href="query-planning.html">Planning and
-    optimization</a>.</p>
+  <p>It rewrites the plan with rules in a fixed order. For example, one rule moves a
+    filter nearer to the scan, so that later steps get fewer rows. See <a href="query-planning.html#rules">all
+    the rules</a>.</p>
 
   <h2>How the plan runs</h2>
-  <p>The scheduler divides the plan into pipelines and runs them. See
-    <a href="query-execution.html">Query execution</a>.</p>
+  <p>The engine divides the plan into <a href="query-execution.html#pipelines">pipelines</a>, parts whose steps
+    run together. <a
+    href="processes.html">Worker threads</a> run these parts, one after another.</p>
 
   <h2>Prepared statements, and how to see a real plan</h2>
-  <p>The engine does the steps from Parse to Optimize once, when the program prepares the statement. The first
+  <p>A program can <a href="clients-queries.html#prepared">prepare</a> a statement and run it many times with
+    different values, its
+    <b>parameters</b>. The engine does the steps from Parse to Optimize once, when the program prepares the
+      statement. The first
     run makes the physical plan. Later runs use it again and only execute it.</p>
   <p>The engine binds and plans the statement again if a table changed or if a parameter has a different
     type. It also does this each time if the plan contains the value of a parameter, for example in
-    <code>LIMIT</code>. The setting <code>enable_cached_prepared_statement</code> controls which statements use a
-    physical plan again.</p>
-  <p>Write <code>EXPLAIN</code> before a query to see its physical plan. Set
-    <code>LBUG_DUMP_LOGICAL</code> to print the logical plans.</p>
+    <code>LIMIT</code>. The <a href="clients.html#private">setting</a>
+      <code>enable_cached_prepared_statement</code> controls which statements use a
+    physical plan again: only those that read, only those that write, both, or none.</p>
+  <p>Write <code>EXPLAIN</code> before a query to see its physical plan. <code>EXPLAIN LOGICAL</code> shows the
+    logical plan. To print the logical plan before and after the rules, set the environment
+    variable <code>LBUG_DUMP_LOGICAL</code> before you start the program.</p>
 </main>
 <script src="../assets/databases.js"></script>
 <script src="../assets/site.js"></script>
