@@ -1,16 +1,16 @@
 """Says what is unfinished and what to do next. Usage: python tools/status.py
 
 Run it at the start of a session and after a long conversation was shortened.
-Prints nothing when everything is written and valid. Needs only Python and git; changes nothing.
+It also names the branch, and the work of other sessions. Needs only Python and git; changes nothing.
 """
 import re
-import subprocess
 import sys
 
 if {'-h', '--help'} & set(sys.argv[1:]) and __name__ == '__main__':
     sys.exit(__doc__)
 
 sys.dont_write_bytecode = True
+from branch import git, main_name, merged, work  # noqa: E402
 from source import ROOT, entries  # noqa: E402
 
 registry = (ROOT / 'assets/databases.js').read_text(encoding='utf-8')
@@ -36,7 +36,15 @@ for db, entry in entries().items():
     if moved:
         todo = re.findall(r'^- (.*)', moved[0], re.M)
         print(f'{entry["name"]} ({db}) is being updated. Left in {db}/SOURCES.md: {", ".join(todo) or "delete the section"}')
-        print('  Go on with step 5 of guides/update-version.md. Do not push before this list is empty.')
-changed = subprocess.run(['git', '-C', str(ROOT), 'status', '--short'], capture_output=True).stdout.decode()
-if changed.strip():
+        print('  Go on with step 5 of guides/update-version.md. Do not open the pull request before this list is empty.')
+changed = git('status', '--short', need=False)
+if changed:
     print(f'Not committed: {len(changed.splitlines())} files.')
+here = git('branch', '--show-current', need=False)
+others = [w for w in work() if w[0] != here and not merged(w[0], f'origin/{main_name()}')]
+if others:
+    print('Other sessions or open branches: ' + ', '.join(w[0] for w in others) + '. See python tools/branch.py list')
+if here == main_name():
+    print(f'You are on {here}. Before you change a file: python tools/branch.py start <name>, see guides/branches.md')
+elif here:
+    print(f'You are on the branch {here}.')

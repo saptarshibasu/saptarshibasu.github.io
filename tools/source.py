@@ -25,6 +25,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SOURCES = Path(os.environ.get('DATABASE_SOURCES') or Path(tempfile.gettempdir()) / 'database-sources')
 
+# git gives a hook the place of this repository in these. Passed on, they would make every git command
+# below work in this repository instead of in the source folder.
+for name in ('GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_COMMON_DIR', 'GIT_OBJECT_DIRECTORY', 'GIT_PREFIX'):
+    os.environ.pop(name, None)
+
 PRERELEASE = re.compile(r'alpha|beta|rc|dev|pre|preview|nightly|snapshot|canary|test|(?<![a-z])m\d', re.I)
 
 
@@ -66,8 +71,12 @@ def has(folder, commit):
         ['git', '-C', str(folder), 'cat-file', '-e', f'{commit}^{{commit}}'], capture_output=True).returncode
 
 
-def fetch(repo, commit):
-    """The folder holding this commit of owner/name, downloaded without history when needed."""
+def fetch(repo, commit, files=False):
+    """The folder holding this commit of owner/name, downloaded without history when needed.
+
+    With files, its files are those of this commit, for a build. All other reading is from the commit
+    itself, so sessions that need different commits can share the folder.
+    """
     folder = SOURCES / repo.split('/')[-1]
 
     def git(*args):
@@ -80,7 +89,8 @@ def fetch(repo, commit):
             git('remote', 'add', 'origin', f'https://github.com/{repo}')
         print(f'Fetching {repo} {commit[:10]} into {folder}', file=sys.stderr)
         git('fetch', '-q', '--depth', '1', 'origin', commit)
-    # builds use the files, so they must be those of this commit
+    if not files:
+        return folder
     at = subprocess.run(['git', '-C', str(folder), 'rev-parse', 'HEAD'], capture_output=True).stdout.decode().strip()
     if at != commit:
         git('checkout', '-q', '--detach', commit)
@@ -135,7 +145,7 @@ def main(args):
     if not repos:
         sys.exit(f'{db} has no repository named {which}.')
     repo, commit = repos[0]
-    folder = fetch(repo, commit)
+    folder = fetch(repo, commit, files=len(args) == 1)
 
     def git(*a):
         out = subprocess.run(['git', '-C', str(folder), *a], capture_output=True)
@@ -179,8 +189,11 @@ def main(args):
             is_comment = COMMENT.match(text)
             if is_comment or (n and COMMENT.match(lines[n - 1]) and text.strip()):
                 kept.append(f'{n + 1}\t{text.strip()[:140]}')
-        licence = re.compile(r'licen[sc]e|copyright|warrant|distributed|apache|contributor', re.I)
-        head = next((i for i, x in enumerate(kept[:25]) if not licence.search(x) and i > 14), 0) if any(licence.search(x) for x in kept[:6]) else 0
+        # leave out the licence: the first comment, up to a line that is no comment
+        head = next((i for i in range(1, len(kept)) if int(kept[i].split('\t')[0]) != i + int(kept[0].split('\t')[0])
+                     or not COMMENT.match(kept[i].split('\t')[1])), 0)
+        if not re.search(r'licen[sc]e|copyright', ' '.join(kept[:head]), re.I):
+            head = 0
         print('\n'.join(kept[head:head + limit]) or 'no comments')
         if len(kept) > head + limit:
             print(f'... {len(kept) - head - limit} more')

@@ -42,7 +42,10 @@ def main(source):
             if found != 1:
                 wrong.append(f'{name}: found {found} times: {old.strip()[:70]}')
                 continue
-            text = re.sub(rule, lambda m: new.strip('\n').lstrip() if new.strip() else '', text)
+            if new.strip():
+                text = re.sub(rule, lambda m: new.strip('\n').lstrip(), text)
+            else:    # take the empty line away as well
+                text = re.sub(rf'^[ \t]*{rule}[ \t]*\n|{rule}', '', text, flags=re.M)
             count += 1
         texts[path] = text
     if wrong:

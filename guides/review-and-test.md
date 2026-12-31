@@ -22,7 +22,6 @@ page. Try to disprove each one:
    page. Compile code samples too.
 9. **Failure.** Make a statement fail halfway and look at what is left: files, rows, locks. Do not
    trust a comment that says it cleans up.
-
 10. **Language.** Read each sentence against `writing.md`: one name for each thing, one meaning for each
     word, no text that looks generated. After a rewrite, run `python tools/claims.py --lost`: it lists
     numbers, code terms and words such as "only" that are no longer there.

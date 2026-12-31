@@ -25,6 +25,13 @@ fetches a database's source code into a temporary folder. `python tools/changes.
 lists what changed since the commit its pages describe. Turn on the check before each commit once
 per clone: `git config core.hooksPath tools/hooks`.
 
+## Work on several things at the same time
+
+Open one chat session for each task and say what you want. Each session makes its own branch and
+folder, checks its work and opens a pull request. Read the request on GitHub and merge it there. The
+checks run on GitHub too. `python tools/branch.py list` shows all work in progress, and
+`python tools/branch.py clean` removes what is merged.
+
 ## Check and preview
 
 ```

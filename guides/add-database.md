@@ -30,14 +30,8 @@ for each topic, and a draft `<id>/NOTICE.txt`. If it stops with an error it has 
 these, so correct the cause and run it again.
 
 **Reading the source.** Never clone into a folder next to this repository, and do not use a clone
-the owner has. `tools/source.py` keeps the code in a temporary folder at the recorded commit, and
-fetches it again when that folder was cleaned:
-
-```
-python tools/source.py <id> find "<regular expression>" <directory>
-python tools/source.py <id> files <directory>
-python tools/source.py <id> show <path> 120-190
-```
+the owner has. `tools/source.py` fetches the code at the recorded commit and searches it: its `-h`
+shows how.
 
 **Several repositories.** Take each at the version that belongs to the described release. List them
 in the database's entry with full commits: `also: [['<owner>/<repository>', '<commit>']],`. In
@@ -64,7 +58,8 @@ in the database's entry with full commits: `also: [['<owner>/<repository>', '<co
 3. Read the starting points in `SOURCES.md` once and replace those that are clearly wrong. This is
    what lets a later session start without exploring again.
 4. Set up a way to run the database: `run-database.md`. Start this early, because a build can take
-   long: let it run in the background.
+   long: let it run in the background. A build uses the whole processor and slows the other
+   sessions down, so give it half of the processors, for example with `-j`.
 5. Run `python tools/check.py <id>`. Only the unwritten Overview may still be reported.
 
 ## 5. Commit, then write the topics
