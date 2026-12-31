@@ -7,6 +7,7 @@
 <meta name="description" content="How LadybugDB stores relationships as neighbor lists, and what one new relationship changes.">
 <link rel="icon" href="../assets/icon.svg">
 <link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/theme.js"></script>
 </head>
 <body>
 <noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All
@@ -61,8 +62,8 @@ region 1: Carol [Alice, Dan]  Dan [Alice]  (free)</pre></noscript>
   <div class="check" id="check2"><p>Another row has no free slots. You add one relationship for
     Alice. Can the engine change only the region of Alice?</p></div>
 
-  <h2 id="details">Details</h2>
-  <p>You do not need these to understand the idea. <button id="openAll">Open all</button></p>
+  <h2 id="details">In depth</h2>
+  <p>All other facts, with links to the source code. <button id="openAll">Open all</button></p>
   <details>
     <summary>The real size of the row and its regions</summary>
     <p>One row holds the relationships of a <b>node group</b>: 131,072 nodes. A region is 1,024 nodes. In

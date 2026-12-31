@@ -7,6 +7,7 @@
 <meta name="description" content="How LadybugDB computes an expression for many rows at a time, and what it does with NULL.">
 <link rel="icon" href="../assets/icon.svg">
 <link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/theme.js"></script>
 </head>
 <body>
 <noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All
@@ -49,8 +50,8 @@
   <div class="check" id="check2"><p>The age of a person is not known. Does the filter <code>WHERE p.age &gt;
     60</code> keep this person?</p></div>
 
-  <h2 id="details">Details</h2>
-  <p>You do not need these to understand the idea. <button id="openAll">Open all</button></p>
+  <h2 id="details">In depth</h2>
+  <p>All other facts, with links to the source code. <button id="openAll">Open all</button></p>
   <details>
     <summary>The objects that compute an expression: evaluators</summary>
     <p>An <b>expression</b> such as <code>p.age * 2 &gt; 60</code> becomes a tree of small objects with

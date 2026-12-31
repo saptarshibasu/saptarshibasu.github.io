@@ -7,6 +7,7 @@
 <meta name="description" content="The places that one change goes through in LadybugDB, from private memory to the data file.">
 <link rel="icon" href="../assets/icon.svg">
 <link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/theme.js"></script>
 </head>
 <body>
 <noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All
@@ -45,8 +46,8 @@
   <div class="check" id="check2"><p>You delete one node in a large table. After the next checkpoint, is the
     data file smaller?</p></div>
 
-  <h2 id="details">Details</h2>
-  <p>You do not need these to understand the idea. <button id="openAll">Open all</button></p>
+  <h2 id="details">In depth</h2>
+  <p>All other facts, with links to the source code. <button id="openAll">Open all</button></p>
   <details>
     <summary>What an insert, an update and a delete do in each place</summary>
     <p>A change is in three places, one after another, before it is in the data file. Choose a type of

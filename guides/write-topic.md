@@ -66,9 +66,10 @@ part keeps the topic's own file name.
 topic it belongs to. Add a topic with `extra` (`[file, title, group, what it answers]`) only when
 none fits.
 
-**One design.** Every page uses `assets/style.css` and nothing else. `assets/site.js` adds the menus, the
-question of the topic below the title, the links to its parts and the link to the next page. To change the
-look, change these files, not one page.
+**One design.** Every page uses `assets/style.css` and nothing else. `assets/theme.js` in `<head>` sets the
+theme that the reader chose, before the page is drawn. `assets/site.js` adds the menus, the search, the links
+to the parts of the topic and the link to the next page. To change the look, change these files, not one page.
+Each color has a value for the light and for the dark theme, `light-dark(a, b)`: never write a color in a page.
 
 **Building blocks.** Boxes: `card` (a tinted panel; a card that
 starts with a table is drawn without one), `two` (side by side), `cells` / `cell`, `tree`, `file` (with

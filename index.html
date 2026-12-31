@@ -1,24 +1,31 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="front">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Visual, interactive explanations of how databases work inside.">
+<meta name="description" content="Visual, interactive explanations of how databases work inside, written from their source code.">
 <title>Database internals</title>
 <link rel="icon" href="assets/icon.svg">
 <link rel="stylesheet" href="assets/style.css">
+<script src="assets/theme.js"></script>
 </head>
 <body>
 <header class="hero">
   <div>
-  <h1>Database internals</h1>
-  <p>Interactive diagrams of how databases work inside, made from their source code. Every database covers the same topics, so you can compare them.</p>
+    <h1>See how a database works inside</h1>
+    <p>Follow one query from its text to the bytes on disk. Each page starts with one idea that you can try, and
+      continues to the exact mechanism in the source code.</p>
+    <div class="go" id="go"></div>
+    <ul class="count" id="count" aria-label="What is on this site"></ul>
   </div>
-  <ul class="stack" id="stack" aria-label="What each database covers"></ul>
+  <section class="anatomy" id="anatomy" aria-label="The path of one request"></section>
 </header>
 <main>
   <h2>Databases</h2>
   <div class="dbs" id="dbs"></div>
+  <h2>The same topics for each database</h2>
+  <p>Choose a question, or compare two answers. Press <kbd>/</kbd> to search in every section.</p>
+  <table class="compare" id="compare"></table>
   <noscript>
     <p>The menus and diagrams need JavaScript. Without it you can read the text of each Overview:</p>
     <ul>
@@ -28,52 +35,8 @@
   </noscript>
 </main>
 <script src="assets/databases.js"></script>
+<script src="assets/contents.js"></script>
 <script src="assets/site.js"></script>
-<script>
-// Description and repository link come from GitHub, saved for a day in the browser
-// because GitHub limits how often one visitor may ask. databases.js is the fallback.
-const DAY = 24 * 60 * 60 * 1000;
-async function repoDetails(repo) {
-  const key = 'repo:' + repo;
-  let saved = null;
-  try { saved = JSON.parse(localStorage.getItem(key)); } catch {}
-  if (saved && Date.now() - saved.at < DAY) return saved;
-  try {
-    const r = await fetch('https://api.github.com/repos/' + repo);
-    if (!r.ok) return saved;
-    const {description, html_url} = await r.json();
-    const fresh = {description, url: html_url, at: Date.now()};
-    try { localStorage.setItem(key, JSON.stringify(fresh)); } catch {}
-    return fresh;
-  } catch {
-    return saved;
-  }
-}
-
-// what each database covers: every group except the introduction
-GROUPS.slice(1).forEach(([name, about]) => {
-  const row = el('li', {}, $('stack'));
-  el('b', {textContent: name}, row);
-  el('span', {textContent: about}, row);
-});
-
-DATABASES.forEach(async d => {
-  const card = el('div', {className: 'card'}, $('dbs'));
-  el('a', {href: `${d.id}/index.html`, textContent: d.name}, el('h3', {}, card));
-  const summary = el('p', {textContent: d.summary}, card);
-  if (d.start) el('a', {href: `${d.id}/${d.start[0][0]}`, textContent: `Start here: ${d.start.length} short lessons`}, el('p', {}, card));
-  const written = d.pages.filter(page => !page[4]).length;
-  el('p', {className: 'mute', textContent: `${written} of ${d.pages.length} topics written`}, card);
-  el('p', {className: 'mute', textContent: `Version ${d.version}`}, card);
-  if (!d.repo) return;
-  const link = el('a', {href: 'https://github.com/' + d.repo, textContent: 'github.com/' + d.repo}, el('p', {}, card));
-  const found = await repoDetails(d.repo);
-  if (found?.description) summary.textContent = found.description;
-  if (found?.url?.startsWith('https://github.com/')) {
-    link.href = found.url;
-    link.textContent = found.url.slice('https://'.length);
-  }
-});
-</script>
+<script src="assets/front.js"></script>
 </body>
 </html>

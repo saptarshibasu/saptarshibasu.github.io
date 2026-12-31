@@ -7,6 +7,7 @@
 <meta name="description" content="Which changes LadybugDB has after a crash: the log, recovery, checkpoints and backups.">
 <link rel="icon" href="../assets/icon.svg">
 <link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/theme.js"></script>
 </head>
 <body>
 <noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All
@@ -50,8 +51,8 @@
   <div class="check" id="check2"><p>A checkpoint is committed and copies pages into the data file. The power
     fails in the middle of the copy. What does recovery do?</p></div>
 
-  <h2 id="details">Details</h2>
-  <p>You do not need these to understand the idea. <button id="openAll">Open all</button></p>
+  <h2 id="details">In depth</h2>
+  <p>All other facts, with links to the source code. <button id="openAll">Open all</button></p>
   <details>
     <summary>What is in the log, and what is not</summary>
     <p>A commit first writes its changes to the <b>write-ahead log</b> (WAL), a file next to the database.

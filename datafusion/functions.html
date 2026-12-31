@@ -7,6 +7,7 @@
 <meta name="description" content="How Apache DataFusion computes an expression for a whole batch of rows, with functions, NULL values and aggregates.">
 <link rel="icon" href="../assets/icon.svg">
 <link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/theme.js"></script>
 </head>
 <body>
 <noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All
@@ -46,8 +47,8 @@
   <div class="check" id="check2"><p>How many calls does <code>amount * 2 &gt; 60</code> need for this
     batch?</p></div>
 
-  <h2 id="details">Details</h2>
-  <p>You do not need these to understand the idea. <button id="openAll">Open all</button></p>
+  <h2 id="details">In depth</h2>
+  <p>All other facts, with links to the source code. <button id="openAll">Open all</button></p>
   <details>
     <summary>What the parts of an expression exchange</summary>
     <p>The parts exchange a <b>ColumnarValue</b>. This is an array, or one single value for all rows. For

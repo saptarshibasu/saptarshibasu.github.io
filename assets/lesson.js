@@ -23,6 +23,9 @@ function ask(box, answers, done) {
 function steps(box, {names, guess, draw}) {
   const list = box.querySelector('.steps');
   const texts = [...list.children].map(li => li.innerHTML);
+  const progress = el('div', {className: 'progress'});
+  progress.setAttribute('aria-hidden', 'true');
+  texts.forEach(() => el('i', {}, progress));
   const say = el('p', {className: 'say'});
   say.setAttribute('aria-live', 'polite');
   const picture = el('div', {className: 'picture'});
@@ -35,7 +38,7 @@ function steps(box, {names, guess, draw}) {
   box.classList.add('stepped');
   below.setAttribute('aria-live', 'polite');
   // the buttons stay in place when the picture above them changes: a page sets the height of .picture
-  box.prepend(say, picture, bar, below);
+  box.prepend(progress, say, picture, bar, below);
   // the same steps stay available as text
   const all = el('details', {}, box);
   el('summary', {textContent: 'All steps as text'}, all);
@@ -48,6 +51,7 @@ function steps(box, {names, guess, draw}) {
     const focused = document.activeElement, first = at < 0, asks = guess && i === guess.at;
     at = i;
     say.innerHTML = texts[i];
+    [...progress.children].forEach((p, n) => p.classList.toggle('on', n <= i));
     count.innerHTML = `<i>Step</i> ${i + 1} of ${texts.length}`;
     back.disabled = again.disabled = i === 0;
     next.disabled = i === last;

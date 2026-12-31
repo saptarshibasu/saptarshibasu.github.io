@@ -7,6 +7,7 @@
 <meta name="description" content="How a hash join in Apache DataFusion finds matching rows, with the group by, the other joins and dynamic filters.">
 <link rel="icon" href="../assets/icon.svg">
 <link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/theme.js"></script>
 </head>
 <body>
 <noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All
@@ -52,8 +53,8 @@
   <div class="check" id="check2"><p>An order is from Oslo, and no shop is there. What does the join
     do?</p></div>
 
-  <h2 id="details">Details</h2>
-  <p>You do not need these to understand the idea. <button id="openAll">Open all</button></p>
+  <h2 id="details">In depth</h2>
+  <p>All other facts, with links to the source code. <button id="openAll">Open all</button></p>
   <details>
     <summary>Inside the hash table: row numbers and chains</summary>
     <p>The join reads the complete <b>build side</b> and makes one large batch from it. The table does not

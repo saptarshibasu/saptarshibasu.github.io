@@ -7,6 +7,7 @@
 <meta name="description" content="The search tree of the LadybugDB ART index, how it answers ranges of keys, and its layout on disk.">
 <link rel="icon" href="../assets/icon.svg">
 <link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/theme.js"></script>
 </head>
 <body>
 <noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All
@@ -47,8 +48,8 @@
   <div class="check" id="check2"><p>An ART index is on <code>price</code>, which is not the primary key. Which
     filter can use it?</p></div>
 
-  <h2 id="details">Details</h2>
-  <p>You do not need these to understand the idea. <button id="openAll">Open all</button></p>
+  <h2 id="details">In depth</h2>
+  <p>All other facts, with links to the source code. <button id="openAll">Open all</button></p>
   <details>
     <summary>Try it: add your own keys, and see the size of each node</summary>
     <p>An adaptive radix tree (ART) reads a key one byte at a time. The keys are in order, so it can also

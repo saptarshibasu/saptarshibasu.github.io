@@ -7,6 +7,7 @@
 <meta name="description" content="How a DataFusion sort continues on the disk when it reaches the memory limit, and why a hash join fails.">
 <link rel="icon" href="../assets/icon.svg">
 <link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/theme.js"></script>
 </head>
 <body>
 <noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All
@@ -56,8 +57,8 @@
   <div class="check" id="check2"><p>A hash join gets a refusal. Its table is not complete. What
     happens?</p></div>
 
-  <h2 id="details">Details</h2>
-  <p>You do not need these to understand the idea. <button id="openAll">Open all</button></p>
+  <h2 id="details">In depth</h2>
+  <p>All other facts, with links to the source code. <button id="openAll">Open all</button></p>
   <details>
     <summary>A real sort, with and without a limit</summary>
     <p>This sort has 2 million rows. <code>EXPLAIN ANALYZE</code> shows how often it wrote to the disk:</p>

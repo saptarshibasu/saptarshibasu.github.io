@@ -7,6 +7,7 @@
 <meta name="description" content="How DataFusion divides a large file between the partitions of a scan, and what a scan receives from the query.">
 <link rel="icon" href="../assets/icon.svg">
 <link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/theme.js"></script>
 </head>
 <body>
 <noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All
@@ -50,8 +51,8 @@
   <div class="check" id="check2"><p>A compressed CSV file has 8 MB. The scan has four partitions. How many of
     them can read this file?</p></div>
 
-  <h2 id="details">Details</h2>
-  <p>You do not need these to understand the idea. <button id="openAll">Open all</button></p>
+  <h2 id="details">In depth</h2>
+  <p>All other facts, with links to the source code. <button id="openAll">Open all</button></p>
   <details>
     <summary>Try it: one file and one to six partitions</summary>
     <p>A scan has at most <code>target_partitions</code> partitions here, and each reads a list of file

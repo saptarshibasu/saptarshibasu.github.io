@@ -7,6 +7,7 @@
 <meta name="description" content="How a DataFusion insert adds new files to a folder and never changes an old one, and which tables you can change.">
 <link rel="icon" href="../assets/icon.svg">
 <link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/theme.js"></script>
 </head>
 <body>
 <noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All
@@ -47,8 +48,8 @@
   <div class="check" id="check2"><p><code>COPY</code> writes a million rows to a folder and fails near the end.
     What can be in the folder?</p></div>
 
-  <h2 id="details">Details</h2>
-  <p>You do not need these to understand the idea. <button id="openAll">Open all</button></p>
+  <h2 id="details">In depth</h2>
+  <p>All other facts, with links to the source code. <button id="openAll">Open all</button></p>
   <details>
     <summary>Which tables can change</summary>
     <p>Each type of table decides which changes it supports. The engine plans the statement and calls a

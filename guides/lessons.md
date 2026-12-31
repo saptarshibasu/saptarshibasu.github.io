@@ -15,10 +15,24 @@ this guide says only what is different.
    script shows one step at a time. Each step changes one thing, and its sentence says what changed.
 4. **Why it works this way**: at most three short paragraphs.
 5. **Check yourself**: two questions. Each answer, right or wrong, gives the reason.
-6. **Details**: every other fact, in `<details>` boxes directly in `<main>`. The label says exactly what is
+6. **In depth** (`<h2 id="details">`): every other fact, in `<details>` boxes directly in `<main>`. The label says exactly what is
    inside, so that a reader can decide. The last box or the text links to the source.
 
-`assets/site.js` adds the menus and the link to the next lesson.
+`assets/site.js` adds the menus, the list of sections, the number of sections and source files, and the links
+to the next page and to the same topic of another database.
+
+## Two ways to read
+
+A reader with experience must see at once that a page goes further than its figure. A switch below the title
+changes how every page opens:
+
+- **Guided**: the figure and the questions are open, and the boxes are closed.
+- **In depth**: all boxes are open, and "Check yourself" is hidden.
+
+The page thus must make sense in both. Write each label for a reader who knows the subject: name the
+mechanism, such as "Selection vectors", and not only its effect. The labels are also in the search and in the
+list "On this page". Under `deep` in the database's entry are the 5 to 8 mechanisms that such a reader looks
+for first, each with a link to its box.
 
 ## Pages to search in
 

@@ -83,6 +83,7 @@ def check(db, pages, shot):
         if code:
             bad = 1
             print('\n'.join(x for x in text.splitlines() if re.search(r':\d+: (?!look)', x)))
+    tool('contents.py')
     code, text = tool('check.py', db)
     if code or 'warning' in text:
         bad |= code
