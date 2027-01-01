@@ -55,7 +55,7 @@
         class="box">thread 3</span><span class="box">thread 4</span></div></div>
     <div class="tree"><b>SessionContext</b><span>one or many. Holds settings, catalogs and
       functions</span></div>
-    <div class="tree"><b>RuntimeEnv</b><span>shared by queries. Holds the
+    <div class="tree"><b>RuntimeEnv</b><span>one for all queries of a session. Holds the
       <a href="memory.html#pools-share">memory pool</a>, temporary files,
       <a href="memory-caches.html">caches</a>, and <a href="data-sources.html#stores">stores of files</a></span></div>
   </div>
@@ -97,7 +97,7 @@
   <p class="mute">Source:
     <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/physical-plan/src/coop.rs">coop.rs</a>.</p>
 
-  <h2>How to cancel a query</h2>
+  <h2 id="cancel">How to cancel a query</h2>
   <p>There is no cancel command. A program drops the stream of results, and this drops every operator.
     When an operator drops a background task, the task stops at its next pause, and not immediately. In
     <code>datafusion-cli</code>, Ctrl+C does this.</p>
@@ -105,16 +105,17 @@
     <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/common-runtime/src/common.rs">common-runtime/common.rs</a>.</p>
 
   <h2>Why downloads can be slow while a query computes</h2>
-  <p>By default, one pool does the computation and the network work. If the store is remote and the
-    cores are busy, the network work waits and downloads become slower. A comment in the source
-    recommends two runtimes: one for the query, and one for reads and writes.</p>
+  <p>By default, the same threads do the computation and the network work. If the store is remote and the cores
+    are busy, the network work waits and downloads become slower. A comment in the source recommends two
+    runtimes: one for the query, and one for reads and writes.</p>
   <p class="mute">Example:
     <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion-examples/examples/query_planning/thread_pools.rs">thread_pools.rs</a>.</p>
 
   <h2>How threads share data safely</h2>
   <table>
     <tr><th>Shared</th><th>Protection</th></tr>
-    <tr><td>Session state</td><td>a lock for many readers or one writer, held only for a copy or a change</td></tr>
+    <tr><td>Session state</td><td>a lock for many readers or one writer, held only while a query takes its copy
+      or a program changes the session</td></tr>
     <tr><td><a href="memory.html#pool-rules">Greedy memory pool</a></td><td>one counter that threads change
       safely without a lock</td></tr>
     <tr><td><a href="memory.html#pool-rules">Fair memory pool</a></td><td>a mutex: a lock that one thread can

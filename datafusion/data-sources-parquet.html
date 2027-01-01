@@ -17,8 +17,8 @@
   <h1>How does a query skip data without an index?</h1>
 </header>
 <main>
-  <p>DataFusion has no index. The file holds the smallest and the largest value of each of its parts. If a
-    value cannot be in a part, the engine does not read that part.</p>
+  <p>DataFusion has no index. A Parquet file can hold the smallest and the largest value of each of its parts.
+    If a value cannot be in a part, the engine does not read that part.</p>
 
   <section class="figure" id="figure" aria-label="Interactive figure: the ten row groups of a file with one million rows">
     <ol class="steps">

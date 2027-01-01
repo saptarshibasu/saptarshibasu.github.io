@@ -17,8 +17,9 @@
   <h1>Where is the data on disk?</h1>
 </header>
 <main>
-  <p>One <b>data file</b> holds the tables. A second file, the <b>log</b>, holds the newest changes until
-    a later step copies them into the data file. Other files exist only at certain times.</p>
+  <p>One <b>data file</b> holds the tables. A second file, the <b>log</b>, holds the newest changes until a
+    later step writes them into the data file. Other files exist only at certain times, or if you make
+    partitions or more graphs.</p>
 
   <section class="figure" id="figure" aria-label="Interactive figure: from the files to the data of one person">
     <ol class="steps">
@@ -41,9 +42,7 @@
   <p><b>Two copies of each relationship:</b> the engine can follow an arrow in both directions with one short
     read. The cost is more space, and two places to change.</p>
   <p><b>A log:</b> a commit writes its changes to the log first. Later, a
-    <button class="term" data-means="A checkpoint moves
-    committed changes from memory and the log into the data file.">checkpoint</button> copies it into the data
-    file.</p>
+    <button class="term" data-means="A checkpoint writes committed changes from memory into the data file.">checkpoint</button> writes the change from memory into the data file. Then the log does not have to hold it.</p>
 
   <h2>Every file that can exist</h2>
   <table>
@@ -51,11 +50,9 @@
     <tbody>
       <tr><td><code>social.lbdb</code></td><td>Tables, indexes and catalog.</td></tr>
       <tr><td><code>social.lbdb.wal</code></td><td><a href="recovery.html">Write-ahead log</a> (WAL): committed
-        changes that no checkpoint
-        has copied into the data file. It does not contain the rows that <a href="writes.html#copy"><code>COPY
-        FROM</code></a>
-        loads. A
-        checkpoint usually removes this file. By default, the database runs a checkpoint when it closes.</td></tr>
+        changes that no checkpoint has written into the data file. It does not contain the rows that
+        <a href="writes.html#copy"><code>COPY FROM</code></a> loads. A checkpoint usually removes this file. By
+        default, the database runs a checkpoint when it closes.</td></tr>
       <tr><td><code>social.lbdb.wal.checkpoint</code></td><td>Temporary. The old log, while a checkpoint
         runs.</td></tr>
       <tr><td><code>social.lbdb.shadow</code></td><td>Temporary. Pages that a checkpoint wrote again. The

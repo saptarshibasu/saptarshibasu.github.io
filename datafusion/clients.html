@@ -17,19 +17,25 @@
   <h1>How does a program use DataFusion?</h1>
 </header>
 <main>
-  <p>The program links DataFusion as a library and calls it. There is no server and no connection. The
-    program makes a <b>session</b>, which holds the tables and the settings. Each query keeps its own
-    copy of them.</p>
+  <p>The program links DataFusion as a library and calls it. There is no server and no connection. The program
+    makes an object, the <b>session</b>, and runs its queries through this object. The two most important parts
+    of a session are:</p>
+  <ul>
+    <li><b>Settings</b>: values that control how queries run, such as the number of rows in a batch.</li>
+    <li><b>The <a href="catalog.html">catalog</a></b>: a description of each table, which the engine finds by
+      the name of the table. For a table in a file, the description has the columns and the place of the file.
+      The rows stay in the file.</li>
+  </ul>
 
   <section class="figure" id="figure" aria-label="Interactive figure: a program with one session and one query">
     <ol class="steps">
-      <li><b>The program makes a session.</b> The session has settings, but no tables yet. One setting is
-        <code>batch_size</code>, the usual number of rows in one <b>batch</b>. A batch is a group of rows that
-        the engine processes together.</li>
+      <li><b>The program makes a session.</b> The session has settings, but its catalog is empty. One setting
+        is <code>batch_size</code>, the usual number of rows in one <b>batch</b>. A batch is a group of rows
+        that the engine processes together.</li>
       <li><b>The program adds a table.</b> The session now knows that the name <code>orders</code> means
         this file.</li>
       <li><b>The program makes a query.</b> It gets a <b>DataFrame</b>, here <code>df1</code>: a
-        <a href="query-journey.html">plan</a> and its own copy of the session. The query does not run yet.</li>
+        <a href="query-journey.html">plan</a> and its own copy of the settings. The query does not run yet.</li>
       <li><b>The program changes a setting of the session.</b> The <code>batch_size</code> was 8192 and is now
         1024.</li>
       <li><b>The query keeps the settings from the time when the program made it.</b> So <code>df1</code> still
@@ -42,8 +48,16 @@
   <h2>Why does it work this way?</h2>
   <p><b>The engine has no process of its own.</b> It has no network protocol, no login and no user account.
     An application that needs these parts must add them.</p>
-  <p><b>A change to the session does not affect an earlier query.</b> The query uses its own copy.</p>
-  <p><b>The copy is cheap.</b> Both copies share the content until one of them changes.</p>
+  <p><b>A change to the session does not affect a DataFrame that exists already.</b> When <code>ctx.sql</code>
+    makes the DataFrame, it copies the values of all settings into it. If you then change a setting of the
+    session, this DataFrame keeps the old value. Each DataFrame that you make from the same session after the
+    change gets the new value. A new session does not get the change: it starts
+    with its own settings.</p>
+  <p><b>The engine does not copy tables.</b> The <a href="catalog.html">catalog</a> has one object for each
+    table, which knows the columns and the files. <code>ctx.sql</code> finds the tables of the query in the
+    catalog, and puts a link to each of these objects into the plan. It copies no rows and no definitions. So
+    if you <code>INSERT</code> rows into a table after <code>ctx.sql</code>, but before the DataFrame runs, the
+    DataFrame finds them.</p>
 
   <h2>Which programs can use the engine</h2>
   <p>An application uses a <b>SessionContext</b> where other databases use a connection.</p>
@@ -51,7 +65,7 @@
     <tr><th>Client</th><th>How it reaches the engine</th></tr>
     <tr><td>Rust program</td><td>calls <code>SessionContext</code> directly, with SQL or with the methods of a
       DataFrame, such as <code>filter</code></td></tr>
-    <tr><td><code>datafusion-cli</code></td><td>a small program around one
+    <tr><td><code>datafusion-cli</code></td><td>the command-line tool of DataFusion: a small program around one
       <code>SessionContext</code></td></tr>
     <tr><td>Python, Java</td><td>separate projects that wrap the library</td></tr>
     <tr><td>Programs on other machines</td><td>no support. The application must add a server, for example one
@@ -63,18 +77,35 @@ ctx.register_parquet("orders", "orders.parquet", ParquetReadOptions::default()).
 let df = ctx.sql("SELECT city, sum(amount) FROM orders GROUP BY city").await?;
 let batches = df.collect().await?;</pre>
 
-  <h2>What a change to the session does to an earlier query</h2>
-  <p>A session is one object, <b>SessionState</b>, behind a lock. Each query first takes its own copy.
-    Here <code>ctx.sql(...)</code> returned <code>df1</code> before each change.</p>
+  <h2 id="changes">What a change to the session does to a DataFrame that you already have</h2>
+  <p>This program makes the DataFrame <code>df1</code>, then changes the session, and then runs <code>df1</code>:</p>
+<pre>let df1 = ctx.sql("SELECT city, sum(amount) FROM orders GROUP BY city").await?;
+ctx.sql("SET datafusion.execution.batch_size = 1024").await?;   // the change
+let batches = df1.collect().await?;                             // runs with 8192</pre>
+  <p>The table shows two possible changes in the second line. The settings of a session are in an object,
+    <b>SessionState</b>, and <code>df1</code> has its own copy of it.</p>
   <table>
-    <tr><th>Change</th><th>The session</th><th><code>df1</code></th></tr>
-    <tr><td><code>SET datafusion.execution.batch_size = 1024</code></td><td>The next query uses
-      1024</td><td>keeps 8192, the value at the time when <code>ctx.sql</code> made it</td></tr>
-    <tr><td><code>DROP TABLE orders</code></td><td>New queries fail with "table not found"</td>
-      <td>still runs, because its plan holds the table object and not the name</td></tr>
-    <tr><td><code>ctx2 = ctx.clone()</code></td><td>A clone is the same session. Both variables see each
-      change</td><td>does not change</td></tr>
+    <tr><th>Change</th><th>Queries that you make after it</th><th><code>df1</code>, made before it</th></tr>
+    <tr><td><code>SET datafusion.execution.batch_size = 1024</code></td><td>use 1024</td><td>still uses 8192,
+      the value at the time when <code>ctx.sql</code> made it</td></tr>
+    <tr><td><code>DROP TABLE orders</code></td><td>fail with "table not found"</td>
+      <td>still runs. <code>DROP</code> removes the table from the catalog, but the plan still has its link to
+        the table object</td></tr>
   </table>
+  <h2 id="clone">One session in several tasks: why ctx.clone() exists</h2>
+  <p>In most code you use the same variable <code>ctx</code> again and need no clone. You need one if a second
+    <a href="processes.html">task</a> of your program must also use the session. In Rust, a value has one
+    owner. If you move <code>ctx</code> into a task, the code after it cannot use <code>ctx</code>. So you give
+    the task a second variable:</p>
+  <pre>let ctx2 = ctx.clone();
+tokio::spawn(async move {             // starts a task, which now owns ctx2
+    ctx2.sql("SET datafusion.execution.batch_size = 1024").await
+});
+ctx.sql("SELECT city FROM orders").await?;  // ctx is still here</pre>
+  <p>The variable <code>ctx</code> is a small object with a pointer to the session state, which holds the
+    settings and the catalog. <code>clone</code> copies the pointer and not the state. So <code>ctx</code> and
+    <code>ctx2</code> are two variables for one session. After the task changes <code>batch_size</code>, new
+    queries through <code>ctx</code> also use 1024.</p>
   <p class="mute">Source:
     <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/core/src/execution/context/mod.rs">context/mod.rs</a>,
     <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/core/src/execution/session_state.rs">session_state.rs</a>.</p>
@@ -83,41 +114,44 @@ let batches = df.collect().await?;</pre>
   <table>
     <tr><th>In the session state</th><th>Examples</th></tr>
     <tr><td>Settings</td><td><code>datafusion.execution.batch_size</code></td></tr>
-    <tr><td>Catalogs</td><td>the tables that exist. See <a href="catalog.html">how a name becomes a
-      table</a></td></tr>
+    <tr><td>Catalogs</td><td>the names of the tables, and for each one its columns and the place of its rows.
+      See <a href="catalog.html">how a name becomes a table</a></td></tr>
     <tr><td>Functions</td><td>built-in and your own. See <a href="functions.html">Functions</a></td></tr>
     <tr><td>Rules and planners</td><td>the parts that <a href="query-planning.html">make and improve a
       plan</a></td></tr>
     <tr><td><a href="#prepared">Prepared statements</a></td><td>name and plan</td></tr>
     <tr><td>Link to the <b>runtime</b>, an object with shared resources</td><td><a href="memory.html">memory
       limit</a>, temporary files, <a href="memory-caches.html">caches</a>, and
-      <a href="data-sources.html#stores">stores of files</a>. Several sessions can share one runtime</td></tr>
+      <a href="data-sources.html#stores">stores of files</a>. Several sessions <a href="#runtime">can share one
+      runtime</a></td></tr>
   </table>
 
   <h2>Three ways to change a setting</h2>
-  <p>The program can set a value with <code>SessionConfig</code>, with an environment variable or with
-    <code>SET</code>. The name of the variable is the name of the setting in capitals, with
-    <code>_</code> between the words. An example is <code>DATAFUSION_EXECUTION_BATCH_SIZE</code>.
-    DataFusion reads these variables only if the program calls <code>from_env</code>, as the
-    command-line tool does.</p>
-  <p>A change of a setting under <code>datafusion.runtime</code>, such as the memory limit, replaces the
-    runtime of the session.</p>
-
-  <h2>How to get a result that does not fit in memory</h2>
   <table>
-    <tr><th>Call</th><th>What you get</th></tr>
-    <tr><td><code>execute_stream</code></td><td>one stream of record batches. The engine computes each
-      batch on request, so the full result does not have to fit in memory</td></tr>
-    <tr><td><code>execute_stream_partitioned</code></td><td>one stream for each
-      <a href="partitioning.html">partition</a>, a part of the rows. The program can read them in parallel</td></tr>
-    <tr><td><code>collect</code></td><td>all batches together, in memory. The memory limit does not
-      count them</td></tr>
-    <tr><td><code>write_parquet</code>, <code>write_csv</code>, <code>write_json</code></td>
-      <td>files, and one batch with the number of rows</td></tr>
+    <tr><th>Way</th><th>Example</th></tr>
+    <tr><td>In the code, before the program makes the session</td>
+      <td><code>SessionConfig::new().with_batch_size(1024)</code></td></tr>
+    <tr><td>With SQL, at any time</td><td><code>SET datafusion.execution.batch_size = 1024</code></td></tr>
+    <tr><td>With an environment variable, before the program starts</td>
+      <td><code>DATAFUSION_EXECUTION_BATCH_SIZE=1024</code></td></tr>
   </table>
-  <p>The query stops if the program drops the stream before its end.</p>
+  <p>Your program does not read the environment variables automatically. It must make its settings with
+    <code>SessionConfig::from_env()</code>. The tool <code>datafusion-cli</code> reads them when it starts.</p>
+
+  <h2 id="runtime">What happens if one session changes a shared runtime</h2>
+  <p>By default each session has its own runtime. Two sessions share one only if the program gives the same
+    runtime to both, for example to have one memory limit for both.</p>
+  <p>The settings under <code>datafusion.runtime</code>, such as the memory limit, are in the runtime and not
+    in the session. <code>SET datafusion.runtime.memory_limit = '2G'</code> does not change the shared runtime.
+    The engine makes a new runtime with this limit, and only the session that ran <code>SET</code> uses it. The
+    other session keeps the old runtime and the old limit.</p>
   <p class="mute">Source:
-    <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/core/src/dataframe/mod.rs">dataframe/mod.rs</a>.</p>
+    <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/execution/src/runtime_env.rs">runtime_env.rs</a>,
+    and <code>set_runtime_variable</code> in the file context/mod.rs above.</p>
+
+  <h2>How to get the result</h2>
+  <p>The program chooses if it wants the complete result in memory, one batch at a time, or in files. It can also
+    stop a query before its end. See <a href="clients-results.html">Results and streams</a>.</p>
 
   <h2 id="prepared">Prepared statements: one plan for different values</h2>
 <pre>PREPARE big(INT) AS SELECT city FROM orders WHERE amount &gt; $1;
@@ -125,8 +159,9 @@ EXECUTE big(35);        -- Berlin, Paris
 DEALLOCATE big;</pre>
   <p>A <b>logical plan</b> says what to do, and a <b>physical plan</b> also says which code does it.
     <a href="query-planning.html#stages">Planning</a> explains both. <code>PREPARE</code> optimizes and stores
-    the logical plan. <code>EXECUTE</code> puts the values into it. The engine makes a new physical plan for
-    each <code>EXECUTE</code>. The statement belongs to the session and ends with it.</p>
+      the logical plan. <code>EXECUTE</code> puts the values into a copy, so the stored plan stays the same.
+      The engine makes a new physical plan for each <code>EXECUTE</code>. The statement belongs to the session
+      and ends with it.</p>
 
   <h2>Permissions, and how to refuse some statements</h2>
   <p>There are no users, so there are no permissions to grant. An application can accept SQL from other

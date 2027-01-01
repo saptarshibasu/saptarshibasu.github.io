@@ -17,10 +17,9 @@
   <h1>How does the database know its tables and types?</h1>
 </header>
 <main>
-  <p>The <b>catalog</b> is the list of all tables, with their columns and types. While the database is open,
-    the whole catalog is in memory. If a table changes, its entry gets a new version, so each
-    <a href="transactions.html">transaction</a>
-    sees the columns that are correct for it.</p>
+  <p>The <b>catalog</b> is the list of all tables, with their columns and types. It does not hold their rows.
+    While the database is open, the whole catalog is in memory. If a table changes, its entry gets a new
+    version, so each <a href="transactions.html">transaction</a> sees the columns that are correct for it.</p>
 
   <section class="figure" id="figure" aria-label="Interactive figure: versions of one catalog entry">
     <ol class="steps">
@@ -100,9 +99,10 @@
     committed before it started.</p>
   <p class="mute">Source:
       <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/catalog/catalog_set.cpp">catalog_set.cpp</a>.</p>
-  <p>If two transactions change the same entry at the same time, the second one gets an error. A dropped
-    table leaves an entry that marks it as deleted. Each change also increases the version number of the
-    catalog. The engine then plans <a href="clients.html">prepared statements</a> again.</p>
+  <p>If two open transactions change the same entry, the second one gets an error. It also gets the error if
+    the first has already committed, but only after the second one started. A dropped table leaves an entry
+    that marks it as deleted. Each change also increases the version number of the catalog. The engine then
+    plans <a href="clients.html">prepared statements</a> again.</p>
 
   <h2>Data types: how each type is stored</h2>
   <p>A <b>logical type</b> gives the meaning of a value. A <b>physical type</b> gives the layout of its

@@ -66,9 +66,9 @@
     <tr><td><code>*</code></td><td>all columns of the tables in <code>FROM</code></td></tr>
     <tr><td>a <a href="catalog.html">view</a>, a table that a query defines</td><td>the stored plan of the
       view, with the name of the view</td></tr>
-    <tr><td>a <code>WITH</code> name</td><td>a copy of its plan at each use. With <code>AS MATERIALIZED</code>
-      it is one shared result. This is a syntax error by default, but it works in the <code>postgres</code>
-      <a href="#dialects">dialect</a></td></tr>
+    <tr><td>a <code>WITH</code> name</td><td>a copy of its plan at each use, so the engine computes it again
+      for each use. With <code>AS MATERIALIZED</code> it is one shared result. This is a syntax error by
+      default, but it works in the <code>postgres</code> <a href="#dialects">dialect</a></td></tr>
     <tr><td><code>WITH RECURSIVE</code></td><td>a loop. See
       <a href="query-execution.html#recursive">Recursive queries</a></td></tr>
     <tr><td>a function</td><td>the function object from the <a href="clients.html#session">session</a>. See

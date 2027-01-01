@@ -111,8 +111,8 @@
       <tr><td>Add an <a href="indexes.html">index</a> with <code>CREATE INDEX</code>, or a <a
         href="indexes.html#unique"><code>UNIQUE</code> constraint</a></td><td>no. Each partition has its own
         primary key index, so a key is unique only in its partition</td></tr>
-      <tr><td>Relationships</td><td>with HASH and LIST, they connect to each partition that exists at
-        that time. With days, you name one partition</td></tr>
+      <tr><td>Relationships</td><td>with HASH and LIST, they connect to each partition that exists when you
+        create the relationship table. With days, you name one partition</td></tr>
     </table>
   </div>
   <p><a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/docs/partitioning.md">The partitioning guide</a> has all rules, and plans for later versions. One part of it is not current. It says that the engine does not yet support separate files for partitions, but the code supports them.</p>

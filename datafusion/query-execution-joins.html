@@ -17,9 +17,9 @@
   <h1>How does a join find its matches?</h1>
 </header>
 <main>
-<p>A join combines the rows of two tables that have the same value, such as the same city. DataFusion
-    usually puts one table in a <b>hash table</b> in memory. It then searches this table for each row of the
-    other one.</p>
+<p>A join combines the rows of two tables that have the same value, such as the same city. DataFusion usually
+  holds the rows of one table in memory, with a <b>hash table</b> that finds them. It then searches the hash
+  table for each row of the other one.</p>
 
   <section class="figure" id="figure" aria-label="Interactive figure: a hash join of shops and orders">
     <ol class="steps">
@@ -106,8 +106,8 @@
   <h2 id="joins">The join algorithms</h2>
   <div class="card"><table>
     <tr><th>Operator</th><th>How</th></tr>
-    <tr><td>HashJoinExec</td><td>puts one side in a hash table, then searches it for each row of the
-      other side</td></tr>
+    <tr><td>HashJoinExec</td><td>holds the rows of one side in memory, with a hash table that finds them. It
+      searches this table for each row of the other side</td></tr>
     <tr><td>SortMergeJoinExec</td><td>reads two sorted inputs together, in the order of the key</td></tr>
     <tr><td>NestedLoopJoinExec</td><td>tests every pair of rows, in batches. Without a condition, as in
       <code>CROSS JOIN</code>, it returns every pair</td></tr>

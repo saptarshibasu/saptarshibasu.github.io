@@ -17,7 +17,8 @@
   <h1>How does a name become a table?</h1>
 </header>
 <main>
-  <p>The engine has a <b>catalog</b>: a list of all tables. It completes the name in the query to a
+  <p>Each <a href="clients.html#session">session</a> has a <b>catalog</b>. For each table name, it has an
+    object that knows the columns and the place of the rows. The engine completes the name in the query to a
     full name with three parts. It then finds the table in the catalog, one part at a time.</p>
 
   <section class="figure" id="figure" aria-label="Interactive figure: how the name Orders finds a table">
@@ -82,8 +83,10 @@
     <tr><td><code>CREATE VIEW</code></td><td>a <a href="query-journey.html">logical plan</a>, the steps of its
       query</td><td>no</td></tr>
   </table>
-  <p class="mute">A view keeps the table object that it had at its creation. After <code>DROP TABLE</code> the
-    view still returns the old rows. There are no materialized views, which store their rows. Source:
+  <p class="mute">A view has no rows. It has a link to the table object that the name meant when you created
+    the view. For this reason, the view also returns rows that you <code>INSERT</code> into the table later.
+    After <code>DROP TABLE</code>, the view still has its link and returns the rows. There are no materialized
+    views, which store their rows. Source:
     <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/catalog/src/view.rs">view.rs</a>.</p>
 
   <h2>Where the engine finds the columns</h2>

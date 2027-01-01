@@ -6,7 +6,7 @@ ctx.sql("SET datafusion.execution.batch_size = 1024").await?;\n\nlet batches = d
 const states = [['8192', 0, '', 0, 's'], ['8192', 1, '', 0, 't'], ['8192', 1, '8192', 0, 'd'], ['1024', 1, '?', 0, 's'],
   ['1024', 1, '8192', 0, ''], ['1024', 1, '8192', 1, 'r']];
 const fig = steps($('figure'), {
-  names: ['Next: add a table', 'Next: make a query', 'Next: change a setting', 'Next: the old query', 'Next: get the result'],
+  names: ['Next: add a table', 'Next: make a query', 'Next: change a setting', 'Next: the query df1', 'Next: get the result'],
   draw: i => {
     const [size, table, own, result, changed] = states[i];
     panes.innerHTML = '';
@@ -19,7 +19,7 @@ const fig = steps($('figure'), {
       cells.forEach(([title, small, mark]) => el('div', {className: 'cell' + mark, innerHTML: `<b>${title}</b><small>${small}</small>`}, row));
     };
     const mark = key => changed === key ? ' changed' : '';
-    part('<b>The session</b>, <code>ctx</code>', [[size, 'batch_size', mark('s')], table ? ['orders', 'table', mark('t')] : ['no table', 'yet', ' free']]);
+    part('<b>The session</b>, <code>ctx</code>', [[size, 'batch_size', mark('s')], table ? ['orders', 'name of a file', mark('t')] : ['no table', 'in the catalog', ' free']]);
     part('<b>The query</b>, <code>df1</code>', own
       ? [[own, 'batch_size', i === 4 ? ' on' : mark('d')], ['read orders', 'plan', mark('d')]] : [['no query', 'yet', ' free']]);
     part('<b>The result</b>, <code>batches</code>', result

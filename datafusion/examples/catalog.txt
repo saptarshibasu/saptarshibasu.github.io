@@ -1,0 +1,10 @@
+# a view and a prepared statement keep a link to the table: they see later rows, and still run after DROP TABLE
+CREATE TABLE t AS VALUES (1), (2);
+CREATE VIEW v AS SELECT * FROM t;
+PREPARE p AS SELECT count(*) FROM t;
+INSERT INTO t VALUES (3);
+SELECT count(*) FROM v;
+EXECUTE p;
+DROP TABLE t;
+SELECT count(*) FROM v;
+EXECUTE p;

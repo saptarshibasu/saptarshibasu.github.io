@@ -30,7 +30,8 @@
         <code>Database</code> object. The program sends its queries through this object, one call at a time.</li>
       <li><b>The program calls <code>query</code>.</b> It asks for the people that Alice follows. There are
         three.</li>
-      <li><b>All three rows are in memory.</b> The <b>engine</b>, the part of the database that runs queries, completed
+      <li><b>All three rows are in memory.</b> The <b>engine</b>, the part of the database that runs queries,
+        completed
         the query before the call returned.</li>
       <li><b>The program reads a row.</b> <code>getNext</code> takes the next row from the result. It does not
         run more of the query.</li>
@@ -41,7 +42,8 @@
   <p><b>There is no server between the two.</b> A call to the database is a function call in the same process.
     No network carries the rows.</p>
   <p><b>A complete result has a cost.</b> A large result needs memory for all of its rows. To prevent this, use
-    <code>LIMIT</code>, or write the result to a file with <a href="data-sources.html"><code>COPY (query) TO</code></a>.</p>
+    <code>LIMIT</code>, or write the result to a file with <a href="data-sources.html"><code>COPY (query)
+      TO</code></a>.</p>
 
   <h2>The layers inside your process, and queries in parallel</h2>
   <p>LadybugDB has no network protocol, no port and no login.</p>
@@ -60,14 +62,17 @@
   </div>
   <ul>
     <li><b>One program can open several connections to one database.</b> It makes one <code>Database</code>
-      object, and then several <code>Connection</code> objects from it. All of them see the same data.</li>
+      object, and then several <code>Connection</code> objects from it. All of them read the same tables. A
+      connection sees a change of another connection after that one
+      <a href="transactions.html#commit">commits</a>.</li>
     <li><b>One program can open several databases.</b> It makes one <code>Database</code> object for each file.
       Each <code>Connection</code> object belongs to one <code>Database</code> object.</li>
     <li><b>The path decides where the data is.</b> The path of a file opens a database on disk. The path
       <code>:memory:</code>, or an empty path, makes a new database that has no file. Its data is lost when
       the program closes it.</li>
   </ul>
-  <p>One connection runs one call at a time. It has a lock: if a second thread uses the same connection, that thread waits
+  <p>One connection runs one call at a time. It has a lock: if a second thread uses the same connection, that
+    thread waits
     until the first call ends. To run queries in parallel, open one connection for each thread.</p>
 
   <h2 id="private">What is private to a connection, and what all connections share</h2>
@@ -85,14 +90,17 @@
     <table><tr><th>Private to the connection</th><th>Shared by all connections</th></tr>
       <tr><td>the open transaction, if any</td><td>the data, the list of tables (<a
         href="catalog.html">catalog</a>) and the memory for pages (<a href="memory.html">buffer pool</a>)</td></tr>
-      <tr><td><a href="clients-queries.html#prepared">prepared statements</a></td><td><a href="data-sources.html#attach">attached
+      <tr><td><a href="clients-queries.html#prepared">prepared
+        statements</a></td><td><a href="data-sources.html#attach">attached
         databases</a></td></tr>
-      <tr><td>limits for each query: the number of threads (<code>threads</code>), the <a href="clients-queries.html#stop">time</a>
+      <tr><td>limits for each query: the number of threads (<code>threads</code>), the
+        <a href="clients-queries.html#stop">time</a>
         (<code>timeout</code>) and the <a href="query-execution-paths.html">length of a path</a>
         (<code>var_length_extend_max_depth</code>)</td><td>the default database, which <code>USE</code> selects, and
           the default graph, which <code>USE GRAPH</code> selects</td></tr>
       <tr><td>settings for the plan, such as <code>enable_plan_optimizer</code>, which turns the <a
-        href="query-planning.html#rules">rewrite rules</a> on or off</td><td>settings for the storage:<br>when a <a href="writes.html">checkpoint</a> runs
+        href="query-planning.html#rules">rewrite rules</a> on or off</td><td>settings for the storage:<br>when
+        a <a href="writes.html">checkpoint</a> runs
         (<code>checkpoint_threshold</code>, <code>auto_checkpoint</code>)<br>if a bulk load can <a
         href="memory.html">use the disk</a> (<code>spill_to_disk</code>)<br>if <a
         href="transactions.html">several transactions can write</a> (<code>enable_multi_writes</code>)</td></tr>
@@ -115,7 +123,8 @@
   <h2>Who can read the data: no users and no passwords</h2>
   <p>LadybugDB has no users, passwords or permissions. Any person who can open the file can read all of
     it. The file system and your application must protect the file. An <a href="extensions.html">extension</a> can
-    add the statements <code>CREATE USER</code> and <code>CREATE ROLE</code>. Without one, they give an error. If you open the database read-only, it refuses every write.</p>
+    add the statements <code>CREATE USER</code> and <code>CREATE ROLE</code>. Without one, they give an error.
+    If you open the database read-only, it refuses every write.</p>
 </main>
 <script src="../assets/databases.js"></script>
 <script src="../assets/site.js"></script>

@@ -46,9 +46,10 @@ WHERE amount &gt; 20 LIMIT 2;</pre>
   <h2>Which operators must wait?</h2>
   <p>Some operators need all their input before they can return a row. A sort is one of them: the smallest
     value can be in the last row.</p>
-  <p>A <a href="query-execution-joins.html">hash join</a> holds one table in memory, the <b>build side</b>. It
-    then reads the other table, the <b>probe side</b>. A <b>window function</b> computes a value for a row from
-    several rows, its <b>frame</b>. These rows are in one group, the partition of the window.</p>
+  <p>A <a href="query-execution-joins.html">hash join</a> holds one input in memory, the <b>build side</b>:
+    only the rows and columns that the query needs. It then reads the other table, the <b>probe side</b>. A
+    <b>window function</b> computes a value for a row from several rows, its <b>frame</b>. These rows are in
+    one group, the partition of the window.</p>
   <table>
     <tr><th>Gives rows immediately</th><th>Needs all input first</th></tr>
     <tr><td>scan, filter, projection, limit</td><td>sort, final step of a group by</td></tr>
