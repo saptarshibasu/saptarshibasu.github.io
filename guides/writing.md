@@ -44,22 +44,27 @@ labels, buttons, and text in scripts. The footer and `disclaimer.html` are fixed
 ## Introduce it before you use it
 
 The reader knows programming and SQL. They do not know this database, and they cannot see its code. A sentence can be
-correct, short and simple, and still not clear to them. Two rules:
+correct, short and simple, and still not clear to them. Three rules:
 
 1. **Use nothing that the page has not introduced**: a term, statement, setting, object or number. At its first use on
    the page, do one of these:
    - If a page of this site explains it, link to that section. Open the section first, to see that it does.
    - If not, explain it there in one to three sentences.
-2. **Answer the next question of the reader in the same place.** Who does this? Which one exactly? How do I do it? Is it
-   one of them or both? What changes for me?
+2. **Answer the next question of the reader in the same place.** Who does this? How do I do it? What changes for me?
+3. **Leave only one way to read each sentence.** The reader must know which object you mean, whose it is, and at what moment
+   this is true. The sentence can say it, or the text directly before it. A heading, a table cell or a button has less text
+   before it, so it often must say it itself. Doubt these words first: it, its own, both, the same, other, earlier, copy,
+   share, keep, change. Then find the line of code that does this, and use the word that matches it.
 
-Both rules also apply to labels, table cells, steps of a figure, and text that a click shows.
+All three rules also apply to labels, table cells, steps of a figure, and text that a click shows.
 
 | Not clear | What is missing | Clear |
 |---|---|---|
 | The program opened a second database with `ATTACH`. The version number does not show all changes there | What are `ATTACH` and the version number? | Link `ATTACH` to its section. Before this sentence, say what the version number counts |
 | `interrupt()` sets a flag. A timeout does the same | Who calls it, if the thread waits? Which flag, which timeout? | Name the thread, the value and the part that reads it. Give the setting, its unit and one real statement |
 | Data: a file on disk, or in memory | One of them, or both? | Say which one applies, and what decides it |
+| The query uses its own copy | A copy of what, made when? The code copies only the settings | When the program makes the query, the engine copies the settings into it. It does not copy the tables |
+| A table of changes, with the cell "does not change" | What does not change? | Name the object and its state: "the query still uses the old value" |
 
 ## Text that looks generated
 
@@ -79,5 +84,5 @@ Run `python tools/prose.py <id>/<page.html>`. Correct each finding. A "look" lin
 decide with the rules. The git hook refuses a commit with findings. If a technical term causes a
 finding, add the term to `TERMS` in `tools/prose.py`.
 
-The script cannot find a thing that is used before its introduction, synonyms, two meanings of one word, or more than three nouns together. Read
+The script cannot find a thing that is used before its introduction, a sentence with two meanings, synonyms, two meanings of one word, or more than three nouns together. Read
 the page with `python tools/prose.py --text <id>/<page.html>` and check these yourself.
