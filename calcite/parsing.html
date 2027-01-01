@@ -68,7 +68,7 @@
       <td><code>amount &gt; '20'</code></td></tr>
   </table>
   <p>Calcite can also write a tree as text again, in the SQL form of another database. The
-    JDBC adapter uses this.</p>
+    <a href="data-sources-jdbc.html">JDBC adapter</a> uses this.</p>
 
   <h2 id="names">How a name gets its meaning</h2>
   <p>The same name can mean different things in different parts of a query. The validator keeps a
@@ -121,7 +121,7 @@
       grouped</code></td></tr>
   </table>
   <p>The third message also appears for a correct function that is not in the
-    set of functions that the
+    <a href="functions.html">set of functions</a> that the
     connection uses.</p>
 
   <h2 id="strict">How strict the rules are</h2>
@@ -144,7 +144,7 @@
       has less than 20 values. A longer
       list becomes a small table, and the planner can join with it.</li>
     <li><b>A subquery</b> stays inside the condition at first. The planner then
-      changes it into a join.</li>
+      <a href="query-planning.html">changes it into a join</a>.</li>
   </ul>
   <p class="mute">Source:
     <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/sql2rel/SqlToRelConverter.java">SqlToRelConverter.java</a>.</p>

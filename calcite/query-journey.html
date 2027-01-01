@@ -49,7 +49,7 @@
   <p>The separate stages also let a project use only some of them. Many projects take the plan after the
     Optimize
     stage and run it with their own engine. Others start with a plan that they built in Java, without SQL.
-    See how to use the parts separately.</p>
+    See <a href="extensions.html">how to use the parts separately</a>.</p>
 
   <h2 id="read">How to read the first plan</h2>
   <p>Read from the last line to the first.</p>
@@ -84,15 +84,15 @@
   <table>
     <tr><th>Stage</th><th>Class</th></tr>
     <tr><td>Parse</td><td><a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/sql/parser/SqlParser.java">SqlParser</a>.
-      See parsing</td></tr>
+      See <a href="parsing.html">parsing</a></td></tr>
     <tr><td>Validate</td><td><a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/sql/validate/SqlValidatorImpl.java">SqlValidatorImpl</a></td></tr>
     <tr><td>Convert</td><td><a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/sql2rel/SqlToRelConverter.java">SqlToRelConverter</a></td></tr>
     <tr><td>Optimize</td><td><a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/tools/Programs.java">Programs</a>, the
       list of planning stages, and
       <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/plan/volcano/VolcanoPlanner.java">VolcanoPlanner</a>. See
-      query planning</td></tr>
+      <a href="query-planning.html">query planning</a></td></tr>
     <tr><td>Generate</td><td><a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/adapter/enumerable/EnumerableInterpretable.java">EnumerableInterpretable</a>.
-      See query execution</td></tr>
+      See <a href="query-execution.html">query execution</a></td></tr>
     <tr><td>Run</td><td><a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/jdbc/CalciteMetaImpl.java">CalciteMetaImpl</a>,
       which gives the program an iterator over the rows</td></tr>
   </table>
@@ -118,7 +118,7 @@
     output in the figure comes from there. Its comment says that hooks are for tests and for the search for errors, not for end users.</p>
 
   <h2 id="when">When the stages run</h2>
-  <p>A program calls <code>executeQuery</code> on its connection. All stages
+  <p>A program calls <code>executeQuery</code> on its <a href="clients.html">connection</a>. All stages
     up to the compiled
     class happen inside this call. Calcite then reads the file as the program asks for rows. In this
       query, the
@@ -127,7 +127,7 @@
     statement avoids this: it keeps its compiled class, and the program can run it again.</p>
   <p>A statement such as <code>CREATE TABLE</code> is different. Calcite runs it immediately after the
     Parse stage, if
-    the program added support for it.</p>
+    the program <a href="catalog.html">added support for it</a>.</p>
 </main>
 <script src="../assets/databases.js"></script>
 <script src="../assets/site.js"></script>

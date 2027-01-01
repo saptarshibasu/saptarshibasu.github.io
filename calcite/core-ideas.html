@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en" data-db="calcite">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Which ideas make Calcite different? - Apache Calcite internals</title>
+<meta name="description" content="The ideas that set Apache Calcite apart: an optimizer without a database, calling conventions, rules as a library, relational algebra back to SQL, and lattices.">
+<link rel="icon" href="../assets/icon.svg">
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/theme.js"></script>
+</head>
+<body>
+<noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All databases</a></p></noscript>
+<nav aria-label="Topics"><div id="tabs"></div></nav>
+<header>
+  <h1>Which ideas make Calcite different?</h1>
+</header>
+<main>
+  <p>Calcite does the work between a SQL text and the data, and other projects build on it. Five ideas
+    make it different from most
+    databases. Each one links to the page that explains it.</p>
+  <div class="two">
+    <div class="card"><h3>Optimizer without a database</h3>
+      <p>Calcite reads SQL, checks it and finds a good plan, but it has no storage, transactions or
+        server. A program can use only the
+        parser or only the planner, and run the plan in its own engine.</p>
+      <a href="extensions.html#parts">Use the parts separately</a></div>
+    <div class="card"><h3>Conventions</h3>
+      <p>Each step of a plan has a mark, its convention, that says which engine runs it. So one plan can
+        have steps for several systems, and the
+        planner compares the cost of a step in each of them.</p>
+      <a href="query-planning.html#traits">Where a step runs, and in which order</a></div>
+    <div class="card"><h3>Rules as a library</h3>
+      <p>The planner itself knows no way to improve a plan. Each way is a separate rule, and a program
+        selects the rules that it wants. An adapter adds
+        rules for what its system can do, such as a filter inside MongoDB.</p>
+      <a href="data-sources.html#adapters">What each adapter pushes down</a></div>
+    <div class="card"><h3>Relational algebra back to SQL</h3>
+      <p>Calcite can write a part of a plan as SQL again, in the form that another database understands.
+        So the other database does as much
+        of the work as it can, and only its answer moves.</p>
+      <a href="data-sources-jdbc.html#dialect">SQL for each database</a></div>
+    <div class="card"><h3>Lattices</h3>
+      <p>A lattice describes one large table and the tables that it is joined with. From this one
+        description, the planner can answer many
+        different queries with stored totals, and not with the large table.</p>
+      <a href="query-planning-views.html#lattice">One definition for many totals</a></div>
+  </div>
+
+  <h2>What Calcite has in common with databases</h2>
+  <p>Its own engine is small: it <a href="query-execution.html#code">makes Java code for each query</a>,
+    passes
+    <a href="query-execution.html">one row at a time</a> and runs <a href="query-execution.html#one">in
+      one thread</a>. The planner keeps
+    <a href="query-planning.html">equal plans in groups</a>, as other planners with costs do.</p>
+</main>
+<script src="../assets/databases.js"></script>
+<script src="../assets/site.js"></script>
+</body>
+</html>

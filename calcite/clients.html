@@ -52,7 +52,7 @@
   <table>
     <tr><th>What</th><th>How long it lasts</th></tr>
     <tr><td>The tree of schemas, with the descriptions of tables, views and functions. See
-      the catalog</td><td>until the program closes the connection</td></tr>
+      <a href="catalog.html">the catalog</a></td><td>until the program closes the connection</td></tr>
     <tr><td>The default schema, <code>SHOP</code> in the examples, where Calcite first searches for a
       table</td>
       <td>the same. The model names it</td></tr>
@@ -82,7 +82,7 @@
         <code>orders</code>, and Calcite does not
       find the table. With <code>MYSQL</code> small and capital letters are equal</td></tr>
     <tr><td><code>fun</code></td><td><code>standard</code></td><td>Which
-      functions exist in
+      <a href="functions.html">functions</a> exist in
       addition to the standard ones, for example <code>oracle</code> or <code>spark</code></td></tr>
     <tr><td><code>conformance</code></td><td><code>DEFAULT</code></td><td>Which forms of SQL are
       permitted when databases
@@ -114,7 +114,7 @@
     continues to its end.</p>
   <p>The same is true for <code>setQueryTimeout</code>. Calcite gives the limit only to queries that it
     sends to
-    another database through JDBC.</p>
+    <a href="data-sources-jdbc.html">another database through JDBC</a>.</p>
   <p class="mute">Source:
     <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/runtime/ResultSetEnumerable.java">ResultSetEnumerable.java</a>,
     <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/file/src/main/java/org/apache/calcite/adapter/file/CsvEnumerator.java">CsvEnumerator.java</a>.</p>
@@ -146,7 +146,7 @@
       passes each request to a
     Calcite connection there. The repository uses this in a
     <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/plus/src/main/java/org/apache/calcite/chinook/ChinookAvaticaServer.java">test server</a>.</p>
-  <p>A program can also work without JDBC. It can call the parser and the planner directly.</p>
+  <p>A program can also work without JDBC. It can call the parser and the planner <a href="extensions.html">directly</a>.</p>
 </main>
 <script src="../assets/databases.js"></script>
 <script src="../assets/site.js"></script>

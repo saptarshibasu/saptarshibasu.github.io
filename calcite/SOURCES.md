@@ -217,8 +217,6 @@ No source file recorded.
 - `site/_docs/howto.md`
 - `.github/pull_request_template.md`
 
-## Not written yet: where to start
+## core-ideas.html
 
-Found by name with the scout script in tools/, so check them. "Nothing found" may mean the topic does not apply.
-
-- `core-ideas.html`: nothing found by name
+A summary: see the pages it links to.

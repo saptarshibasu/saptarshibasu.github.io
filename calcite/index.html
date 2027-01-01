@@ -42,15 +42,15 @@
   <table>
     <tr><th>Need</th><th>Who does it</th></tr>
     <tr><td>Read SQL, and check its names and types</td><td>Calcite:
-      parsing</td></tr>
-    <tr><td>Choose a good plan</td><td>Calcite: query planning. You can add
+      <a href="parsing.html">parsing</a></td></tr>
+    <tr><td>Choose a good plan</td><td>Calcite: <a href="query-planning.html">query planning</a>. You can add
       rules and costs of your own</td></tr>
     <tr><td>Run the plan</td><td>Calcite, in one thread and in memory, or another engine:
-      query execution</td></tr>
+      <a href="query-execution.html">query execution</a></td></tr>
     <tr><td>Store the rows, and find them through an index</td><td>The system behind the adapter</td></tr>
     <tr><td>Say which tables exist</td><td>You, in a configuration file or in Java code, each time the
       program starts.
-      Calcite holds the descriptions only in memory</td></tr>
+      Calcite holds the <a href="catalog.html">descriptions</a> only in memory</td></tr>
     <tr><td>Transactions, and repair after a crash</td><td>The system behind the adapter. Calcite cannot
       commit
       or undo a group of changes</td></tr>
@@ -70,7 +70,7 @@
       The project's <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/site/_docs/powered_by.md">list of users</a> names Apache Hive, Apache Flink
       and others that do this.</li>
     <li><b>As one SQL entrance to several systems.</b> Each system has an adapter. One query can
-      join a table of each.</li>
+      <a href="data-sources.html">join a table of each</a>.</li>
     <li><b>As a small engine.</b> A Java program gives Calcite its files or its objects in memory, and asks
       questions in SQL. The examples on these pages work like this.</li>
   </ul>
@@ -84,7 +84,7 @@
       separately</td></tr>
     <tr><th>Data model</th><td>Tables with typed columns. A column can also hold lists, maps and
       rows</td></tr>
-    <tr><th>Query language</th><td>SQL, or <code>RelBuilder</code>, which
+    <tr><th>Query language</th><td>SQL, or <a href="extensions.html"><code>RelBuilder</code></a>, which
       builds a
       query with function calls in Java</td></tr>
     <tr><th>Runs as</th><td>A library inside your Java program. Programs can use it through JDBC, the standard

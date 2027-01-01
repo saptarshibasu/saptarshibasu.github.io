@@ -44,7 +44,7 @@
     that starts threads would compete with them. The cost is that Calcite's own engine uses one
       processor core for each
     query.</p>
-  <p>If the work is large, give it to a system behind an adapter. Such a
+  <p>If the work is large, give it to a system behind an <a href="data-sources.html">adapter</a>. Such a
     system can use all its
     threads for its part of the plan, while the thread of your program waits for the rows.</p>
 
@@ -59,7 +59,7 @@
       thread makes it, uses it and drops it</td></tr>
     <tr><td>The compiled class of a query</td><td>each statement</td><td>Not shared, except when you
       enable its
-      cache</td></tr>
+      <a href="memory.html#caches">cache</a></td></tr>
     <tr><td>Caches of types, and of generated code that estimates row counts</td><td>the
       process</td><td>Safe for many
       threads</td></tr>

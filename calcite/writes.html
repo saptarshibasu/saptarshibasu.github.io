@@ -120,7 +120,7 @@ SELECT * FROM t;                      -- one row: 5</pre>
     The system behind the adapter does it for its own data. A table in memory has no statistics, so the
       planner expects
     <a href="catalog.html#table">100 rows</a>, also after you insert a million.</p>
-  <p>If a materialized view stores a result from the table, a
+  <p>If a <a href="query-planning-views.html">materialized view</a> stores a result from the table, a
     change does not update it. The
     planner can continue to use the old result.</p>
 </main>

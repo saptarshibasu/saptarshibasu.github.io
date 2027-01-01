@@ -59,7 +59,7 @@
       <code>VIEW</code>, for example</td></tr>
   </table>
   <p>None of them returns rows. A table implements one more interface for this, and there is a
-    choice of several. The planner trusts the statistics. If a table
+    <a href="data-sources.html">choice of several</a>. The planner trusts the statistics. If a table
       says that a column is unique and it
     is not, the planner can make a plan with a wrong result.</p>
   <p class="mute">Source:
@@ -80,7 +80,7 @@
     "operand": {"directory": "data"} } ] }</pre>
       The adapter gets the <code>operand</code>. It makes a table from each CSV and JSON file in the
         folder. A model can also contain
-      views, functions, types and materialized views.</li>
+      views, functions, types and <a href="query-planning-views.html">materialized views</a>.</li>
     <li><b>Java code.</b> The program calls <code>add</code> on a schema of the connection.</li>
     <li><b>SQL.</b> <code>CREATE TABLE</code> gives an error in the core of Calcite. The module
       <code>server</code> adds it, with

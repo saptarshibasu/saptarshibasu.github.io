@@ -157,10 +157,16 @@ const DATABASES = [
     version: '1.44.0-SNAPSHOT',
     source: 'https://github.com/apache/calcite/tree/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b',
     date: '2027-01-01', // of that commit
+    deep: [
+      ['query-planning.html#traits', 'Traits and conventions'],
+      ['query-planning.html#cost', 'Cost model'],
+      ['query-planning-views.html#lattice', 'Lattices'],
+      ['query-execution.html#code', 'Code generation'],
+      ['query-execution-joins.html#subquery', 'Decorrelation'],
+      ['data-sources-jdbc.html', 'Push down to JDBC'],
+      ['extensions.html#parts', 'Planner and RelBuilder']
+    ],
     pages: pagesFor({
-      planned: [
-        'core-ideas.html'
-      ],
       omit: ['storage.html', 'indexes.html', 'transactions.html', 'recovery.html',
         'partitioning.html', 'replication.html', 'distributed-queries.html']
     }),

@@ -54,7 +54,7 @@
       different row, in a hash
       map</td></tr>
     <tr><td>Sort</td><td>all rows, in a <code>TreeMap</code>, the sorted map of Java</td></tr>
-    <tr><td>Hash join</td><td>all rows of the right input, in a
+    <tr><td>Hash <a href="query-execution-joins.html">join</a></td><td>all rows of the right input, in a
       hash map. It reads the
       left input row by row</td></tr>
     <tr><td>Merge join</td><td>the rows of the current key. Each input needs a sort first, if it has no
@@ -84,7 +84,7 @@
     needs, three in the figure, and drops the last one when a better row arrives. The list of standard
       planner rules does not
     contain its rule, <code>ENUMERABLE_LIMIT_SORT_RULE</code>. A program that builds its own planner can
-    add the rule.</p>
+    <a href="query-planning.html">add the rule</a>.</p>
   <p class="mute">Source:
     <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/adapter/enumerable/EnumerableRules.java">EnumerableRules.java</a>,
     <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/adapter/enumerable/EnumerableLimitSort.java">EnumerableLimitSort.java</a>.</p>
