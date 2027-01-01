@@ -143,12 +143,30 @@ No source file recorded.
 - `core/src/main/java/org/apache/calcite/rel/rules/AggregateStarTableRule.java`
 - `core/src/main/java/org/apache/calcite/model/JsonLattice.java`
 
+## query-execution.html
+
+- `core/src/main/java/org/apache/calcite/adapter/enumerable/EnumerableInterpretable.java`
+- `core/src/main/java/org/apache/calcite/adapter/enumerable/EnumerableCalc.java`
+- `linq4j/src/main/java/org/apache/calcite/linq4j/Enumerator.java`
+- `core/src/main/java/org/apache/calcite/adapter/enumerable/EnumerableRules.java`
+- `core/src/main/java/org/apache/calcite/interpreter/Interpreter.java`
+- `core/src/main/java/org/apache/calcite/interpreter/Bindables.java`
+
+## query-execution-joins.html
+
+- `linq4j/src/main/java/org/apache/calcite/linq4j/EnumerableDefaults.java`
+- `core/src/main/java/org/apache/calcite/adapter/enumerable/EnumerableJoinRule.java`
+- `core/src/main/java/org/apache/calcite/adapter/enumerable/EnumerableIEJoin.java`
+- `core/src/main/java/org/apache/calcite/adapter/enumerable/EnumerableAsofJoin.java`
+- `core/src/main/java/org/apache/calcite/adapter/enumerable/EnumerableAggregate.java`
+- `core/src/main/java/org/apache/calcite/adapter/enumerable/EnumerableWindow.java`
+- `core/src/main/java/org/apache/calcite/sql2rel/RelDecorrelator.java`
+
 ## Not written yet: where to start
 
 Found by name with the scout script in tools/, so check them. "Nothing found" may mean the topic does not apply.
 
 - `core-ideas.html`: nothing found by name
-- `query-execution.html`: `server/src/main/java/org/apache/calcite/server/ServerDdlExecutor.java`, `core/src/main/java/org/apache/calcite/rel/core/Exchange.java`, `core/src/main/java/org/apache/calcite/sql/fun/SqlLibraryOperators.java`, `core/src/main/java/org/apache/calcite/sql/SqlOperator.java`, `core/src/main/java/org/apache/calcite/sql/SqlExplain.java`, `core/src/main/java/org/apache/calcite/sql/fun/SqlStdOperatorTable.java`, `core/src/main/java/org/apache/calcite/rex/RexExecutorImpl.java`, `core/src/main/java/org/apache/calcite/rel/core/SortExchange.java`
 - `functions.html`: `linq4j/src/main/java/org/apache/calcite/linq4j/tree/Expressions.java`, `core/src/main/java/org/apache/calcite/sql/fun/SqlCastFunction.java`, `core/src/main/java/org/apache/calcite/rel/core/Aggregate.java`, `core/src/main/java/org/apache/calcite/rel/rules/AggregateReduceFunctionsRule.java`, `linq4j/src/main/java/org/apache/calcite/linq4j/tree/FunctionExpression.java`, `core/src/main/java/org/apache/calcite/runtime/SqlFunctions.java`, `core/src/main/java/org/apache/calcite/rel/rules/ReduceExpressionsRule.java`, `linq4j/src/main/java/org/apache/calcite/linq4j/function/Functions.java`
 - `data-sources.html`: `file/src/main/java/org/apache/calcite/adapter/file/CsvEnumerator.java`, `file/src/main/java/org/apache/calcite/adapter/file/CsvStreamReader.java`, `file/src/main/java/org/apache/calcite/adapter/file/CsvTableScan.java`, `core/src/main/java/org/apache/calcite/prepare/CalciteCatalogReader.java`, `core/src/main/java/org/apache/calcite/rel/externalize/RelJsonReader.java`, `core/src/main/java/org/apache/calcite/adapter/enumerable/EnumerableTableScan.java`, `core/src/main/java/org/apache/calcite/sql/ddl/SqlCreateForeignSchema.java`, `core/src/main/java/org/apache/calcite/interpreter/TableScanNode.java`
 - `extensions.html`: `core/src/main/java/org/apache/calcite/runtime/Hook.java`, `linq4j/src/main/java/org/apache/calcite/linq4j/Extensions.java`, `testkit/src/main/kotlin/org/apache/calcite/testlib/WithLocaleExtension.kt`, `buildSrc/subprojects/fmpp/src/main/kotlin/org/apache/calcite/buildtools/fmpp/FmppPlugin.kt`, `buildSrc/subprojects/javacc/src/main/kotlin/org/apache/calcite/buildtools/javacc/JavaCCPlugin.kt`, `buildSrc/subprojects/asmchecker/src/main/kotlin/org/apache/calcite/buildtools/asmchecker/AsmCheckerPlugin.kt`, `buildSrc/subprojects/buildext/src/main/kotlin/org/apache/calcite/buildtools/buildext/BuildExtPlugin.kt`

@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en" data-db="calcite">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How does Calcite run a plan? - Apache Calcite internals</title>
+<meta name="description" content="How Apache Calcite's own engine runs a plan: one generated Java class, rows that each step asks for one at a time, one thread, and the second engine that needs no compiler.">
+<link rel="icon" href="../assets/icon.svg">
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/theme.js"></script>
+</head>
+<body>
+<noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All databases</a></p></noscript>
+<nav aria-label="Topics"><div id="tabs"></div></nav>
+<header>
+  <h1>How does Calcite run a plan?</h1>
+</header>
+<main>
+  <p>Calcite writes a Java class for each query, compiles it, and runs it. In this class, each step of
+    the plan is an
+    <b>iterator</b>: an object that gives one row each time somebody asks. Your program asks the top
+      step, and each step asks the
+    step below it. This engine is named <code>enumerable</code>, and many projects replace it with their
+      own.</p>
+
+  <section class="figure" id="figure" aria-label="Interactive figure: how one call of next() moves through the steps of a plan">
+    <ol class="steps">
+      <li><b>The plan is ready.</b> No step has read a row. The plan has two: a scan of
+        <code>ORDERS</code>, and a filter above it.
+        The query wants the cities of the orders above 20.</li>
+      <li><b>The program asks for a row.</b> The filter asks the scan. The scan gives Berlin with 30.
+        This is above 20, so the filter
+        gives Berlin to the program.</li>
+      <li><b>The program asks again.</b> The scan gives Paris with 10, and the filter drops it. The
+        filter asks again, gets Rome
+        with 25, and passes it on.</li>
+      <li><b>With a sort, the first answer needs all rows.</b> Now the query also has <code>ORDER BY
+        amount</code>. The sort reads
+        every row below it before it can give the first.</li>
+    </ol>
+  </section>
+
+  <h2>Why it works this way</h2>
+  <p>An iterator keeps only the current row, and it stops when nobody asks. It also connects different
+    systems well. Rows from a file,
+    from another database and from a sort all have the same interface. The cost is one method call for
+      each row and
+    step. Engines for large analyses avoid it with groups of rows.</p>
+
+  <h2 id="code">What the generated code does</h2>
+  <p>A general engine must look at the plan again for each row: which operator, which column, which
+    type? The generated class has
+    these answers in its code. This is the filter of the figure, with shorter names:</p>
+  <pre>public boolean moveNext() {
+  while (input.moveNext()) {
+    Integer amount = (Integer) ((Object[]) input.current())[1];
+    if (amount != null &amp;&amp; amount.intValue() &gt; 20) {
+      return true;
+    }
+  }
+  return false;
+}</pre>
+  <p><code>moveNext</code> goes to the next row and says if there is one. <code>current</code> returns
+    it. These two methods are the
+    interface <code>Enumerator</code> of Linq4j, a part of Calcite. The simple steps are in the
+      generated class. The large ones, such as
+    a join or a sort, are normal methods of the class <code>EnumerableDefaults</code>, which the
+      generated class calls.</p>
+  <p>A small compiler named Janino compiles the class in the memory of the process. This happens for
+    each new statement, so
+    <a href="clients.html">prepare a statement</a> that you use often.</p>
+  <p class="mute">Source:
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/adapter/enumerable/EnumerableInterpretable.java">EnumerableInterpretable.java</a>,
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/adapter/enumerable/EnumerableCalc.java">EnumerableCalc.java</a>,
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/linq4j/src/main/java/org/apache/calcite/linq4j/Enumerator.java">Enumerator.java</a>.</p>
+
+  <h2 id="when">When the work happens</h2>
+  <p>A test table printed a line for each row that somebody read. It has three orders: Berlin, Paris and
+    Rome.</p>
+  <table>
+    <tr><th>Query</th><th>Rows read inside <code>executeQuery</code></th><th>Rows read later</th></tr>
+    <tr><td><code>WHERE amount &gt; 20</code></td><td>1</td><td>2</td></tr>
+    <tr><td><code>... ORDER BY amount</code></td><td>3</td><td>none</td></tr>
+    <tr><td><code>LIMIT 1</code></td><td>1</td><td>1. The third row is never read</td></tr>
+  </table>
+  <p>So <code>executeQuery</code> already finds the first row of the result. For a sort, a sum or a hash
+    join, this call can take most
+    of the time of the query. The engine also reads one row more than your program asked for.</p>
+
+  <h2 id="steps">The steps of this engine</h2>
+  <table>
+    <tr><th>Step in the plan</th><th>What it does</th></tr>
+    <tr><td><code>EnumerableTableScan</code></td><td>gives the rows of a table</td></tr>
+    <tr><td><code>EnumerableCalc</code></td><td>drops rows, selects columns and computes new ones, all
+      in one step</td></tr>
+    <tr><td><code>EnumerableAggregate</code></td><td><code>GROUP BY</code> and <code>DISTINCT</code></td></tr>
+    <tr><td><code>EnumerableHashJoin</code> and
+      others</td><td>joins</td></tr>
+    <tr><td><code>EnumerableWindow</code></td><td>functions with <code>OVER</code></td></tr>
+    <tr><td><code>EnumerableSort</code>, <code>EnumerableLimit</code></td><td><code>ORDER BY</code> and
+      <code>LIMIT</code></td></tr>
+    <tr><td><code>JdbcToEnumerableConverter</code></td><td>sends SQL to another database and gives the
+      rows of its answer</td></tr>
+    <tr><td><code>EnumerableInterpreter</code></td><td>runs the steps below it with the second
+      engine</td></tr>
+  </table>
+  <p>In a plan, <code>$t0</code> is a value with a number. Look at
+    <code>EnumerableCalc(expr#0..1=[{inputs}], expr#2=[20], expr#3=[&gt;($t1, $t2)], CITY=[$t0],
+      $condition=[$t3])</code>. Values 0
+    and 1 are the input columns, value 2 is the number 20, and value 3 is the comparison. The step keeps
+      a row if value 3 is true.</p>
+  <p class="mute">Source:
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/adapter/enumerable/EnumerableRules.java">EnumerableRules.java</a>.</p>
+
+  <h2 id="one">One thread, no temporary files</h2>
+  <p>A query runs in the <a href="processes.html#thread">thread of your program</a>. The engine does not
+    divide a query between
+    processor cores. It has no step for this. It keeps its rows <a href="memory.html">in memory</a>, and
+      it fails if the memory is
+    full.</p>
+
+  <h2 id="interpreter">A second engine without a compiler</h2>
+  <p>The package <code>interpreter</code> has a second, simple engine. It does not generate a class for
+    the query. A Java object runs
+    each step, and a queue between two steps holds the rows. Calcite uses it for some scans: if a table
+      can filter its own rows, a
+    <code>BindableTableScan</code> gives it the conditions. It is also useful when you test a new plan.</p>
+  <p class="mute">Source:
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/interpreter/Interpreter.java">Interpreter.java</a>,
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/interpreter/Bindables.java">Bindables.java</a>.</p>
+
+  <h2 id="measure">How to find a slow step</h2>
+  <p><code>EXPLAIN PLAN FOR</code> shows the plan with the numbers that the planner expects. No form of
+    <code>EXPLAIN</code> shows the real
+    numbers or the time of each step. Use these instead:</p>
+  <ul>
+    <li>Start Java with <code>-Dcalcite.debug=true</code>. Calcite prints the generated class.</li>
+    <li>Use a normal Java profiler. The generated code calls methods with clear names, such as
+      <code>hashJoin</code> and
+      <code>orderBy</code>.</li>
+    <li>Find the steps that run in Calcite but could run in the other system. A filter above a
+      <code>JdbcToEnumerableConverter</code> means that all rows came to your process first.</li>
+  </ul>
+</main>
+<script src="../assets/databases.js"></script>
+<script src="../assets/site.js"></script>
+<script src="../assets/lesson.js"></script>
+<script>
+/* two iterators, and the rows that move through them */
+const label = (text, box) => el('p', {className: 'label', innerHTML: `<b>${text}</b>`}, box);
+const rows = [['Berlin', 30], ['Paris', 10], ['Rome', 25]];
+/* rows that the scan has given, rows that the program has, and the note of each step */
+const state = [[0, [], ''], [1, ['Berlin'], ''], [3, ['Berlin', 'Rome'], ''], [3, ['Rome'], '']];
+const line = (box, items) => {
+  const cells = el('div', {className: 'cells'}, box);
+  if (items.length) items.forEach(([text, kind]) => el('div', {className: 'cell' + kind, textContent: text}, cells));
+  else el('div', {className: 'cell free', textContent: 'nothing yet'}, cells);
+};
+const fig = steps($('figure'), {
+  names: ['Next: the first row', 'Next: ask again', 'Next: with a sort'],
+  draw: i => {
+    picture.innerHTML = '';
+    const [read, got] = state[i];
+    label('Your program has', picture);
+    line(picture, got.map((c, n) => [c, n === got.length - 1 ? ' on' : '']));
+    if (i === 3) {
+      label('EnumerableSort keeps, in order of the amount', picture);
+      line(picture, [['Rome 25', ' on'], ['Berlin 30', '']]);
+    }
+    label('EnumerableCalc: amount > 20', picture);
+    line(picture, rows.slice(0, read).map(([c, a]) => [`${c} ${a}: ${a > 20 ? 'keep' : 'drop'}`, a > 20 ? ' on' : '']));
+    label('EnumerableTableScan: ORDERS', picture);
+    line(picture, rows.map(([c, a], n) => [`${c} ${a}`, n < read ? ' on' : ' free']));
+  }
+});
+const picture = el('div', {}, fig.picture);
+fig.show(0);
+</script>
+</body>
+</html>

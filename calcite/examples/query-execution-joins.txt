@@ -1,0 +1,20 @@
+# the join that the planner chooses for each condition
+EXPLAIN PLAN FOR SELECT o.order_id, c.name FROM orders o JOIN cities c ON o.city = c.name;
+EXPLAIN PLAN FOR SELECT o.order_id, c.name FROM orders o JOIN cities c ON o.city < c.name;
+EXPLAIN PLAN FOR SELECT a.order_id, b.order_id FROM orders a JOIN orders b ON a.amount < b.amount AND a.order_id > b.order_id;
+EXPLAIN PLAN FOR SELECT o.order_id FROM orders o WHERE o.city IN (SELECT name FROM cities);
+
+# the nearest row
+EXPLAIN PLAN FOR SELECT a.order_id, b.order_id FROM orders a LEFT ASOF JOIN orders b MATCH_CONDITION b.amount < a.amount ON a.city = b.city;
+SELECT a.order_id, a.amount, b.amount FROM orders a LEFT ASOF JOIN orders b MATCH_CONDITION b.amount < a.amount ON a.city = b.city ORDER BY 1;
+
+# two ways to write the same question
+EXPLAIN PLAN FOR SELECT o.order_id FROM orders o WHERE NOT EXISTS (SELECT 1 FROM cities c WHERE c.name = o.city);
+EXPLAIN PLAN FOR SELECT o.order_id FROM orders o WHERE o.city NOT IN (SELECT name FROM cities);
+
+# groups, windows and recursion
+EXPLAIN PLAN FOR SELECT city, sum(amount) FROM orders GROUP BY ROLLUP(city);
+SELECT city, sum(amount) FROM orders GROUP BY ROLLUP(city);
+EXPLAIN PLAN FOR SELECT city, amount, rank() OVER (PARTITION BY city ORDER BY amount) FROM orders;
+EXPLAIN PLAN FOR WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 3) SELECT * FROM n;
+WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 3) SELECT * FROM n;

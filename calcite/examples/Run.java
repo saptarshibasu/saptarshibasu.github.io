@@ -428,4 +428,53 @@ public class Run {
     out.print(plan(hep.findBestExp()));
   }
 
+
+  // A table that prints each row when a step reads it
+  static class Loud extends AbstractTable implements ScannableTable {
+    final String name;
+    final Object[][] rows;
+    Loud(String name, Object[][] rows) {
+      this.name = name;
+      this.rows = rows;
+    }
+    @Override public RelDataType getRowType(RelDataTypeFactory f) {
+      return f.builder().add("CITY", SqlTypeName.VARCHAR, 20).add(name.equals("ORDERS") ? "AMOUNT" : "COUNTRY",
+          name.equals("ORDERS") ? SqlTypeName.INTEGER : SqlTypeName.VARCHAR).build();
+    }
+    @Override public Statistic getStatistic() {
+      return Statistics.of((double) rows.length, List.of());
+    }
+    @Override public Enumerable<Object[]> scan(DataContext context) {
+      return Linq4j.asEnumerable(rows).where(r -> {
+        out.println("  " + name + " gives " + r[0]);
+        return true;
+      });
+    }
+  }
+
+  // Which step reads which row, and when the program gets a result
+  static void pull() throws Exception {
+    try (Connection c = DriverManager.getConnection("jdbc:calcite:")) {
+      SchemaPlus root = c.unwrap(CalciteConnection.class).getRootSchema();
+      root.add("ORDERS", new Loud("ORDERS", new Object[][] {{"Berlin", 30}, {"Paris", 10}, {"Rome", 25}}));
+      root.add("CITIES", new Loud("CITIES", new Object[][] {{"Paris", "France"}, {"Berlin", "Germany"}}));
+      for (String sql : new String[] {
+          "SELECT city FROM orders WHERE amount > 20",
+          "SELECT city FROM orders WHERE amount > 20 ORDER BY amount",
+          "SELECT o.city, c.country FROM orders o JOIN cities c ON o.city = c.city",
+          "SELECT city FROM orders LIMIT 1"}) {
+        out.println("-- " + sql);
+        try (Statement s = c.createStatement(); ResultSet r = s.executeQuery("EXPLAIN PLAN FOR " + sql)) {
+          r.next();
+          out.print(r.getString(1));
+        }
+        try (Statement s = c.createStatement(); ResultSet r = s.executeQuery(sql)) {
+          out.println("executeQuery returned");
+          while (r.next()) {
+            out.println("the program gets " + r.getString(1));
+          }
+        }
+      }
+    }
+  }
 }

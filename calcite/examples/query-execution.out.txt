@@ -1,0 +1,88 @@
+# when each step reads its rows
+> !demo pull
+-- SELECT city FROM orders WHERE amount > 20
+EnumerableCalc(expr#0..1=[{inputs}], expr#2=[20], expr#3=[>($t1, $t2)], CITY=[$t0], $condition=[$t3])
+  EnumerableTableScan(table=[[ORDERS]])
+  ORDERS gives Berlin
+executeQuery returned
+  ORDERS gives Paris
+  ORDERS gives Rome
+the program gets Berlin
+the program gets Rome
+-- SELECT city FROM orders WHERE amount > 20 ORDER BY amount
+EnumerableSort(sort0=[$1], dir0=[ASC])
+  EnumerableCalc(expr#0..1=[{inputs}], expr#2=[20], expr#3=[>($t1, $t2)], proj#0..1=[{exprs}], $condition=[$t3])
+    EnumerableTableScan(table=[[ORDERS]])
+  ORDERS gives Berlin
+  ORDERS gives Paris
+  ORDERS gives Rome
+executeQuery returned
+the program gets Rome
+the program gets Berlin
+-- SELECT o.city, c.country FROM orders o JOIN cities c ON o.city = c.city
+EnumerableCalc(expr#0..2=[{inputs}], CITY=[$t2], COUNTRY=[$t1])
+  EnumerableHashJoin(condition=[=($0, $2)], joinType=[inner])
+    EnumerableTableScan(table=[[CITIES]])
+    EnumerableCalc(expr#0..1=[{inputs}], CITY=[$t0])
+      EnumerableTableScan(table=[[ORDERS]])
+  ORDERS gives Berlin
+  ORDERS gives Paris
+  ORDERS gives Rome
+  CITIES gives Paris
+executeQuery returned
+  CITIES gives Berlin
+the program gets Paris
+the program gets Berlin
+-- SELECT city FROM orders LIMIT 1
+EnumerableCalc(expr#0..1=[{inputs}], CITY=[$t0])
+  EnumerableLimit(fetch=[1])
+    EnumerableTableScan(table=[[ORDERS]])
+  ORDERS gives Berlin
+executeQuery returned
+  ORDERS gives Paris
+... 1 more lines
+
+# the Java code of a filter
+> !java
+> SELECT city FROM orders WHERE amount > 20;
+-- java
+public org.apache.calcite.linq4j.Enumerable bind(final org.apache.calcite.DataContext root) {
+  final org.apache.calcite.linq4j.Enumerable _inputEnumerable = ((org.apache.calcite.adapter.file.CsvTranslatableTable) root.getRootSchema().getSubSchema("SHOP").getTable("ORDERS")).project(root, new int[] {
+    1,
+    2});
+  return new org.apache.calcite.linq4j.AbstractEnumerable(){
+      public org.apache.calcite.linq4j.Enumerator enumerator() {
+        return new org.apache.calcite.linq4j.Enumerator(){
+            public final org.apache.calcite.linq4j.Enumerator inputEnumerator = _inputEnumerable.enumerator();
+            public void reset() {
+              inputEnumerator.reset();
+            }
+            public boolean moveNext() {
+              while (inputEnumerator.moveNext()) {
+                final Integer input_value = (Integer) ((Object[]) inputEnumerator.current())[1];
+                final Boolean binary_call_value = input_value == null ? null : Boolean.valueOf(input_value.intValue() > 20);
+                if (binary_call_value != null && org.apache.calcite.runtime.SqlFunctions.toBoolean(binary_call_value)) {
+                  return true;
+                }
+              }
+              return false;
+            }
+            public void close() {
+              inputEnumerator.close();
+            }
+            public Object current() {
+              final Object[] current = (Object[]) inputEnumerator.current();
+              return current[0] == null ? null : current[0].toString();
+            }
+          };
+      }
+    };
+}
+public Class getElementType() {
+  return java.lang.String.class;
+}
+CITY
+Berlin
+Berlin
+Rome
+... 2 more lines

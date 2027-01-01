@@ -1,0 +1,6 @@
+# when each step reads its rows
+!demo pull
+
+# the Java code of a filter
+!java
+SELECT city FROM orders WHERE amount > 20;
