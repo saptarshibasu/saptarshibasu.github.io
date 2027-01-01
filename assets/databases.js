@@ -165,6 +165,12 @@ const DATABASES = [
       ],
       omit: ['storage.html', 'indexes.html', 'transactions.html', 'recovery.html',
         'partitioning.html', 'replication.html', 'distributed-queries.html']
-    })
+    }),
+    parts: {
+      'query-planning.html': [
+        ['query-planning.html', 'Rules and costs'],
+        ['query-planning-views.html', 'Materialized views']
+      ]
+    }
   }
 ];

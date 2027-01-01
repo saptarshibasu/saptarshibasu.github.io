@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en" data-db="calcite">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Can Calcite use a stored result? - Apache Calcite internals</title>
+<meta name="description" content="How Apache Calcite replaces a part of a query with a materialized view, what a lattice is, when it stores the rows, and why they can be old.">
+<link rel="icon" href="../assets/icon.svg">
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/theme.js"></script>
+</head>
+<body>
+<noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All databases</a></p></noscript>
+<nav aria-label="Topics"><div id="tabs"></div></nav>
+<header>
+  <h1>Can Calcite use a stored result?</h1>
+</header>
+<main>
+  <p>A <b>materialized view</b> is a query with a stored result. If a new query needs the same rows or a
+    part of them, the
+    <a href="query-planning.html">planner</a> can read the stored result and skip the work. You do not
+      name the materialized view in
+    your query: Calcite finds it. But Calcite does not notice when the stored result becomes old.</p>
+
+  <section class="figure" id="figure" aria-label="Interactive figure: a stored result answers a query, and later gives an old answer">
+    <ol class="steps">
+      <li><b>The model lists a query.</b> The table <code>SALES</code> is in another database. Calcite
+        sends the query there before the
+        first statement, and stores the result in its own memory.</li>
+      <li><b>A query fits.</b> It wants the total of one city. The stored table has the total of each
+        city, so the planner reads this
+        table and adds a filter. The other database has no work.</li>
+      <li><b>A query does not fit.</b> The stored table has no single amounts, so it cannot answer which
+        was the largest. Calcite
+        asks the other database.</li>
+      <li><b>The data changes.</b> Somebody adds 1000 for Rome in the other database. The stored table
+        does not change, and
+        Calcite still answers 25.</li>
+    </ol>
+  </section>
+
+  <h2>Why it works this way</h2>
+  <p>A short result replaces a large scan, and the program does not change its queries. This is useful
+    if an answer from an hour ago is
+    acceptable, as in many reports. To keep the stored rows correct is the task of the program.</p>
+
+  <h2 id="match">How the planner finds a match</h2>
+  <p>The planner compares the plan of your query with the plan of each materialized view, from the
+    tables upward. The two do not have to
+    be equal. If the view has more rows or columns than necessary, the planner adds steps above it:</p>
+  <table>
+    <tr><th>Query on <code>SALES</code></th><th>Plan</th></tr>
+    <tr><td>Total for each city</td><td>read the stored table</td></tr>
+    <tr><td>Total for all cities</td><td>read it, and add the totals</td></tr>
+    <tr><td>Total for Rome</td><td>read it, and filter</td></tr>
+    <tr><td>Largest amount for each city</td><td>ask the other database</td></tr>
+    <tr><td>Total for each city, only amounts above 20</td><td>ask the other database. The stored totals
+      contain the small
+      amounts too</td></tr>
+  </table>
+  <p>The plan with the stored table is one more plan in the <a href="query-planning.html#figure">groups
+    of the planner</a>. The
+    planner uses it only if its cost is the lowest.</p>
+  <p class="mute">Source:
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/plan/SubstitutionVisitor.java">SubstitutionVisitor.java</a>,
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/plan/RelOptMaterializations.java">RelOptMaterializations.java</a>.</p>
+
+  <h2 id="make">Make one</h2>
+  <p>Add it to a schema in the <a href="catalog.html#fill">model</a>:</p>
+  <pre>"materializations": [ {
+  "view": "CITY_TOTALS_VIEW",
+  "table": "CITY_TOTALS",
+  "sql": "SELECT city, sum(amount) AS total, count(*) AS n
+          FROM db.sales GROUP BY city" } ]</pre>
+  <p>If the schema already has a table with the name in <code>table</code>, Calcite uses that one and
+    does not run the query.
+    The program can then fill this table itself, in any system. In the other case, Calcite keeps the
+      rows in memory.</p>
+  <p>The module <code>server</code> also has the statement <code>CREATE MATERIALIZED VIEW</code>.</p>
+
+  <h2 id="old">When the stored rows are old</h2>
+  <p>Calcite has no command to refresh a materialized view of a model. A new connection loads the rows
+    again. In the test of the figure,
+    the old connection continued to answer 25, and a new one answered 1025.</p>
+  <p>The setting <code>materializationsEnabled=false</code> makes the planner ignore all materialized
+    views. Calcite still fills them for the
+    new connection, so the start of a connection takes the same time.</p>
+  <p>The list of materialized views belongs to the Java thread that made it. If a program makes a
+    connection in one thread and
+    uses it in another, the planner does not find the views there. The comment in the code says that the
+      list is for the whole
+    program, but the code makes one for each thread.</p>
+  <p class="mute">Source:
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/materialize/MaterializationService.java">MaterializationService.java</a>.</p>
+
+  <h2 id="lattice">A lattice: one definition for many totals</h2>
+  <p>Reports often ask for totals of the same joined tables: for each city, for each country, for each
+    month. A
+    <b>lattice</b> describes this join once. Each stored total is a <b>tile</b>, with the columns that
+      it groups by and
+    its sums.</p>
+  <p>In a test, a lattice joined <code>SALES</code> with <code>CITIES</code>. It had one tile, with the
+    sum for each city and country.
+    The query asked for the sum for each country. The planner read the tile and added the cities of each
+      country. It did not
+    read <code>SALES</code>, and it did not join.</p>
+  <p>There are three ways to get tiles:</p>
+  <ul>
+    <li>The model lists them.</li>
+    <li>With <code>auto</code>, which is the default, Calcite makes a tile when a query needs one that
+      does not exist. This first query
+      waits for it.</li>
+    <li>With <code>algorithm</code>, Calcite chooses a set of tiles at the start. It estimates how many
+      rows each would have.</li>
+  </ul>
+  <p class="mute">Source:
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/materialize/Lattice.java">Lattice.java</a>,
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/rel/rules/AggregateStarTableRule.java">AggregateStarTableRule.java</a>,
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/model/JsonLattice.java">JsonLattice.java</a>.</p>
+</main>
+<script src="../assets/databases.js"></script>
+<script src="../assets/site.js"></script>
+<script src="../assets/lesson.js"></script>
+<script src="data.js"></script>
+<script>
+/* a stored result, the queries that it can answer, and a change that it does not see */
+const label = (text, box) => el('p', {className: 'label', innerHTML: `<b>${text}</b>`}, box);
+const sales = [['Berlin', 30], ['Paris', 10], ['Munich', 50], ['Rome', 25]];
+const totals = [['Berlin', 30, 1], ['Munich', 50, 1], ['Paris', 10, 1], ['Rome', 25, 1]];
+const asked = [
+  ['SELECT city, sum(amount) AS total,\n  count(*) AS n\nFROM sales GROUP BY city', 'stores the result'],
+  ["SELECT sum(amount) FROM sales\nWHERE city = 'Rome'\nGROUP BY city", '25, from the stored table'],
+  ["SELECT max(amount) FROM sales\nWHERE city = 'Rome'\nGROUP BY city", '25, from the other database'],
+  ["SELECT sum(amount) FROM sales\nWHERE city = 'Rome'\nGROUP BY city", '25, but 1025 is correct']
+];
+const fig = steps($('figure'), {
+  names: ['Next: a query that fits', 'Next: one that does not', 'Next: a change'],
+  draw: i => {
+    left.innerHTML = right.innerHTML = '';
+    label(i ? 'The query' : 'The query in the model', left);
+    el('pre', {textContent: asked[i][0]}, left);
+    label(i ? 'The answer' : 'What Calcite does', left);
+    el('p', {textContent: asked[i][1]}, left);
+    label('SALES, in the other database', right);
+    const rows = i === 3 ? sales.concat([['Rome', 1000]]) : sales;
+    grid(el('div', {}, right), ['CITY', 'AMOUNT'], rows, {hi: r => i === 0 || (i === 2 && r === 3) || r === 4});
+    label('CITY_TOTALS, in the memory of Calcite', right);
+    grid(el('div', {}, right), ['CITY', 'TOTAL', 'N'], totals, {hi: r => i === 0 || (i !== 2 && r === 3)});
+  }
+});
+const panes = el('div', {className: 'panes'}, fig.picture);
+const left = el('div', {}, panes), right = el('div', {}, panes);
+fig.show(0);
+</script>
+</body>
+</html>

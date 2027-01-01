@@ -1,0 +1,23 @@
+# a materialized view, then a change of its table, then a lattice
+!other CREATE TABLE sales (city VARCHAR(20), amount INTEGER)
+!other INSERT INTO sales VALUES ('Berlin', 30), ('Paris', 10), ('Munich', 50), ('Rome', 25)
+!other CREATE TABLE cities (name VARCHAR(20) PRIMARY KEY, country VARCHAR(20))
+!other INSERT INTO cities VALUES ('Berlin', 'Germany'), ('Munich', 'Germany'), ('Paris', 'France'), ('Rome', 'Italy')
+!sent
+!set model={examples}/views.json
+EXPLAIN PLAN FOR SELECT city, sum(amount) AS total FROM sales GROUP BY city;
+EXPLAIN PLAN FOR SELECT sum(amount) AS total FROM sales;
+EXPLAIN PLAN FOR SELECT city, sum(amount) AS total FROM sales WHERE city = 'Rome' GROUP BY city;
+EXPLAIN PLAN FOR SELECT city, max(amount) FROM sales GROUP BY city;
+EXPLAIN PLAN FOR SELECT city, sum(amount) AS total FROM sales WHERE amount > 20 GROUP BY city;
+!other INSERT INTO sales VALUES ('Rome', 1000)
+SELECT city, sum(amount) AS total FROM sales WHERE city = 'Rome' GROUP BY city;
+!connect
+SELECT city, sum(amount) AS total FROM sales WHERE city = 'Rome' GROUP BY city;
+!set materializationsEnabled=false
+SELECT city, sum(amount) AS total FROM sales WHERE city = 'Rome' GROUP BY city;
+!set materializationsEnabled=true
+!set model={examples}/lattice.json
+EXPLAIN PLAN FOR SELECT c.country, sum(s.amount) FROM sales s JOIN cities c ON s.city = c.name GROUP BY c.country;
+SELECT c.country, sum(s.amount) FROM sales s JOIN cities c ON s.city = c.name GROUP BY c.country;
+EXPLAIN PLAN FOR SELECT s.city, max(s.amount) FROM sales s JOIN cities c ON s.city = c.name GROUP BY s.city;

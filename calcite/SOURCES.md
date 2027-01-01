@@ -134,6 +134,15 @@ No source file recorded.
 - `core/src/main/java/org/apache/calcite/rel/rules/JoinPushThroughJoinRule.java`
 - `core/src/main/java/org/apache/calcite/rel/rules/LoptOptimizeJoinRule.java`
 
+## query-planning-views.html
+
+- `core/src/main/java/org/apache/calcite/materialize/MaterializationService.java`
+- `core/src/main/java/org/apache/calcite/plan/SubstitutionVisitor.java`
+- `core/src/main/java/org/apache/calcite/plan/RelOptMaterializations.java`
+- `core/src/main/java/org/apache/calcite/materialize/Lattice.java`
+- `core/src/main/java/org/apache/calcite/rel/rules/AggregateStarTableRule.java`
+- `core/src/main/java/org/apache/calcite/model/JsonLattice.java`
+
 ## Not written yet: where to start
 
 Found by name with the scout script in tools/, so check them. "Nothing found" may mean the topic does not apply.

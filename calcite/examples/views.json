@@ -1,0 +1,24 @@
+{
+  "version": "1.0",
+  "defaultSchema": "DB",
+  "schemas": [
+    {
+      "name": "DB",
+      "type": "jdbc",
+      "jdbcDriver": "org.hsqldb.jdbcDriver",
+      "jdbcUrl": "jdbc:hsqldb:mem:shop",
+      "jdbcUser": "SA",
+      "jdbcSchema": "PUBLIC"
+    },
+    {
+      "name": "FAST",
+      "materializations": [
+        {
+          "view": "CITY_TOTALS_VIEW",
+          "table": "CITY_TOTALS",
+          "sql": "SELECT city, sum(amount) AS total, count(*) AS n FROM db.sales GROUP BY city"
+        }
+      ]
+    }
+  ]
+}

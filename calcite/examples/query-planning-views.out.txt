@@ -1,0 +1,64 @@
+# a materialized view, then a change of its table, then a lattice
+> !other CREATE TABLE sales (city VARCHAR(20), amount INTEGER)
+> !other INSERT INTO sales VALUES ('Berlin', 30), ('Paris', 10), ('Munich', 50), ('Rome', 25)
+> !other CREATE TABLE cities (name VARCHAR(20) PRIMARY KEY, country VARCHAR(20))
+> !other INSERT INTO cities VALUES ('Berlin', 'Germany'), ('Munich', 'Germany'), ('Paris', 'France'), ('Rome', 'Italy')
+> !sent
+> !set model={examples}/views.json
+> EXPLAIN PLAN FOR SELECT city, sum(amount) AS total FROM sales GROUP BY city;
+> EXPLAIN PLAN FOR SELECT sum(amount) AS total FROM sales;
+> EXPLAIN PLAN FOR SELECT city, sum(amount) AS total FROM sales WHERE city = 'Rome' GROUP BY city;
+> EXPLAIN PLAN FOR SELECT city, max(amount) FROM sales GROUP BY city;
+> EXPLAIN PLAN FOR SELECT city, sum(amount) AS total FROM sales WHERE amount > 20 GROUP BY city;
+> !other INSERT INTO sales VALUES ('Rome', 1000)
+> SELECT city, sum(amount) AS total FROM sales WHERE city = 'Rome' GROUP BY city;
+> !connect
+> SELECT city, sum(amount) AS total FROM sales WHERE city = 'Rome' GROUP BY city;
+> !set materializationsEnabled=false
+> SELECT city, sum(amount) AS total FROM sales WHERE city = 'Rome' GROUP BY city;
+> !set materializationsEnabled=true
+> !set model={examples}/lattice.json
+> EXPLAIN PLAN FOR SELECT c.country, sum(s.amount) FROM sales s JOIN cities c ON s.city = c.name GROUP BY c.country;
+> SELECT c.country, sum(s.amount) FROM sales s JOIN cities c ON s.city = c.name GROUP BY c.country;
+> EXPLAIN PLAN FOR SELECT s.city, max(s.amount) FROM sales s JOIN cities c ON s.city = c.name GROUP BY s.city;
+-- sent
+SELECT "CITY", SUM("AMOUNT") AS "TOTAL", COUNT(*) AS "N"
+FROM "PUBLIC"."SALES"
+GROUP BY "CITY"
+PLAN
+EnumerableCalc(expr#0..2=[{inputs}], proj#0..1=[{exprs}])
+  EnumerableTableScan(table=[[FAST, CITY_TOTALS]])
+PLAN
+EnumerableAggregate(group=[{}], TOTAL=[SUM($1)])
+  EnumerableTableScan(table=[[FAST, CITY_TOTALS]])
+PLAN
+EnumerableCalc(expr#0..2=[{inputs}], expr#3=['Rome':VARCHAR(20)], expr#4=[=($t0, $t3)], proj#0..1=[{exprs}], $condition=[$t4])
+  EnumerableTableScan(table=[[FAST, CITY_TOTALS]])
+PLAN
+JdbcToEnumerableConverter
+  JdbcAggregate(group=[{0}], EXPR$1=[MAX($1)])
+    JdbcTableScan(table=[[DB, SALES]])
+PLAN
+JdbcToEnumerableConverter
+  JdbcAggregate(group=[{0}], TOTAL=[SUM($1)])
+    JdbcFilter(condition=[>($1, 20)])
+      JdbcTableScan(table=[[DB, SALES]])
+CITY | TOTAL
+Rome | 25
+-- sent
+SELECT "CITY", SUM("AMOUNT") AS "TOTAL", COUNT(*) AS "N"
+FROM "PUBLIC"."SALES"
+GROUP BY "CITY"
+CITY | TOTAL
+Rome | 1025
+-- sent
+SELECT "CITY", SUM("AMOUNT") AS "TOTAL", COUNT(*) AS "N"
+FROM "PUBLIC"."SALES"
+GROUP BY "CITY"
+-- sent
+SELECT "CITY", SUM("AMOUNT") AS "TOTAL"
+FROM "PUBLIC"."SALES"
+WHERE "CITY" = 'Rome'
+GROUP BY "CITY"
+CITY | TOTAL
+... 20 more lines
