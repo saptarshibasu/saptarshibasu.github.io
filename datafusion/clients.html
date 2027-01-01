@@ -43,8 +43,10 @@
   <p><b>The engine has no process of its own.</b> It has no network protocol, no login and no user account.
     An application that needs these parts must add them.</p>
   <p><b>A change to the session does not affect a DataFrame that exists already.</b> When <code>ctx.sql</code>
-    makes the DataFrame, it copies the tables and the values of all settings into it. If you change a setting
-    later, only the session gets the new value.</p>
+    makes the DataFrame, it copies the tables and the values of all settings into it. If you then change a
+    setting of the session, this DataFrame keeps the old value. Each DataFrame that you make from the same
+    session after the change gets the new value. You do not need a new session. A new session does not get the
+    change: it starts with its own settings.</p>
   <p><b>The copy is cheap.</b> The session and the DataFrame share the same data in memory until one of them
     changes.</p>
 
