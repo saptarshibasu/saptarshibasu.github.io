@@ -127,6 +127,10 @@ const DATABASES = [
       ['catalog.html#view', 'String views']
     ],
     parts: {
+      'clients.html': [
+        ['clients.html', 'Sessions and settings'],
+        ['clients-results.html', 'Results and streams']
+      ],
       'memory.html': [
         ['memory.html', 'Limits and spills'],
         ['memory-caches.html', 'File caches']

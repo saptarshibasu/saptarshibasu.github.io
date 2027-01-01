@@ -97,7 +97,7 @@
   <p class="mute">Source:
     <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/physical-plan/src/coop.rs">coop.rs</a>.</p>
 
-  <h2>How to cancel a query</h2>
+  <h2 id="cancel">How to cancel a query</h2>
   <p>There is no cancel command. A program drops the stream of results, and this drops every operator.
     When an operator drops a background task, the task stops at its next pause, and not immediately. In
     <code>datafusion-cli</code>, Ctrl+C does this.</p>

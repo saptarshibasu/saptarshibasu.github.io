@@ -47,7 +47,17 @@ The crate folders and the files listed in `source-map.js`, all checked to exist.
 
 - `datafusion/core/src/execution/context/mod.rs`
 - `datafusion/core/src/execution/session_state.rs`
+- `datafusion/execution/src/config.rs`
+- `datafusion/execution/src/runtime_env.rs`
+
+## clients-results.html
+
 - `datafusion/core/src/dataframe/mod.rs`
+- `datafusion/physical-plan/src/execution_plan.rs`
+- `datafusion/physical-plan/src/coalesce_partitions.rs`
+- `datafusion/physical-plan/src/common.rs`
+- `datafusion/datasource/src/sink.rs`
+- `datafusion-cli/src/exec.rs`
 
 ## processes.html
 

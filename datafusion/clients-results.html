@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en" data-db="datafusion">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How does a program read a result? - Apache DataFusion internals</title>
+<meta name="description" content="Streams, collect and files in Apache DataFusion, and how a program stops a query.">
+<link rel="icon" href="../assets/icon.svg">
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/theme.js"></script>
+</head>
+<body>
+<noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All
+  databases</a></p></noscript>
+<nav aria-label="Topics"><div id="tabs"></div></nav>
+<header>
+  <h1>How does a program read a result?</h1>
+</header>
+<main>
+  <p>A query returns its rows in groups, the <b>batches</b>. A program can read one batch after another from a
+    <b>stream</b>, an object that gives the next batch each time the program asks. It can stop at any time.</p>
+
+  <section class="figure" id="figure" aria-label="Interactive figure: a program reads two of four batches and stops the query">
+    <ol class="steps">
+      <li><b>The program makes the stream.</b> The result of this query has four batches. The engine has computed
+        none of them.</li>
+      <li><b>The program asks for a batch.</b> The engine computes the first one, and the call to <code>next</code>
+        returns it.</li>
+      <li><b>The program works with this batch.</b> The query here has only one partition, which is one stream of
+        rows. So the engine does nothing until the next request.</li>
+      <li><b>The program asks again.</b> The engine computes the second batch.</li>
+      <li><b>The program has enough rows and drops the stream.</b> To <b>drop</b> an object is the Rust word for its
+        removal. The query stops, and the engine never computes the other two batches.</li>
+    </ol>
+  </section>
+
+  <h2>Why does it work this way?</h2>
+  <p><b>The program gets control after each batch.</b> The query does not run to its end in one call. Each
+    <code>next</code> returns after one batch, and the program decides what to do.</p>
+  <p><b>A large result does not fill the memory.</b> The program can forget a batch before it asks for the next
+    one.</p>
+
+  <h2 id="results">How to get a result that does not fit in memory</h2>
+  <p>These are methods of a <a href="clients.html">DataFrame</a>, the object that holds a query. Each one runs the
+    query.</p>
+  <table>
+    <tr><th>Call</th><th>What the program gets</th></tr>
+    <tr><td><code>execute_stream</code></td><td>one stream. The full result does not have to fit in memory</td></tr>
+    <tr><td><code>execute_stream_partitioned</code></td><td>one stream for each
+      <a href="partitioning.html">partition</a>, a part of the rows. The program can read them in parallel</td></tr>
+    <tr><td><code>collect</code></td><td>a list with all batches of the result, in memory</td></tr>
+    <tr><td><code>write_parquet</code>, <code>write_csv</code>, <code>write_json</code></td><td>the number of rows
+      that the engine wrote. All rows of the result go to the files</td></tr>
+  </table>
+
+  <h2>Why collect can use more memory than the limit</h2>
+  <p>The <a href="memory.html">memory limit</a> counts what the operators hold during the query, such as the rows of a
+    sort. It does not count the list that <code>collect</code> makes, because this list belongs to your program. With a
+    limit of 1 GB, a result of 5 GB still needs 5 GB. Use <code>execute_stream</code> for a large result.</p>
+
+  <h2>One call writes the complete result to files</h2>
+<pre>let answer = df.write_parquet("out/", DataFrameWriteOptions::new(), None).await?;</pre>
+  <p>You do not write batch after batch. The engine computes a batch, writes it, and continues until the last one.
+    Then <code>answer</code> holds one batch with one number in the column <code>count</code>: the number of rows in
+    the files. This batch is only the answer to your program. It is not in the files.
+    <a href="writes.html">Writes</a> explains how many files the engine makes.</p>
+
+  <h2 id="stop">How to stop a query before its end</h2>
+<pre>let mut stream = df.execute_stream().await?;
+while let Some(batch) = stream.next().await {   // ask for one batch
+  show(batch?);
+  if enough { break; }
+}
+drop(stream);                                   // the query stops here</pre>
+  <p>Rust also drops the stream automatically at the end of the block that contains the variable. The query then
+    stops and frees its memory. Work in the background stops at its next pause. See
+    <a href="processes.html#cancel">how to cancel a query</a>.</p>
+  <p>One <code>next</code> can take long, for example if a sort must first read all rows. The thread can still do
+    <a href="processes.html">other tasks</a>, because <code>await</code> gives it back while the program waits. So
+    another part of the program can end the wait and drop the stream, for example after a time limit. In
+    <code>datafusion-cli</code>, the command-line tool, Ctrl+C does this.</p>
+
+  <h2>What happens if the program never reads the stream</h2>
+  <table>
+    <tr><th>Case</th><th>What the engine does</th></tr>
+    <tr><td>All steps of the query have one partition</td><td>nothing, until the first request</td></tr>
+    <tr><td>A step joins several partitions into one stream</td><td>it starts one task for each partition
+      immediately, before the first request. The tasks compute a few batches. Then they wait until the program reads
+      one</td></tr>
+    <tr><td>The program keeps the stream but does not read it</td><td>the query waits and does not end. It keeps the
+      memory that it uses</td></tr>
+    <tr><td>The program drops the stream</td><td>the query stops</td></tr>
+  </table>
+  <p>No thread is blocked in these cases. A task that waits gives its thread to another task.</p>
+  <p class="mute">Source:
+    <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/core/src/dataframe/mod.rs">dataframe/mod.rs</a>,
+    <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/physical-plan/src/execution_plan.rs">execution_plan.rs</a>,
+    <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/physical-plan/src/coalesce_partitions.rs">coalesce_partitions.rs</a>,
+    <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/physical-plan/src/common.rs">common.rs</a>,
+    <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/datasource/src/sink.rs">sink.rs</a>,
+    <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion-cli/src/exec.rs">exec.rs</a>.</p>
+</main>
+<script src="../assets/databases.js"></script>
+<script src="../assets/site.js"></script>
+<script src="../assets/lesson.js"></script>
+<script src="clients-results.js"></script>
+</body>
+</html>
