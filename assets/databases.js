@@ -159,8 +159,7 @@ const DATABASES = [
     date: '2027-01-01', // of that commit
     pages: pagesFor({
       planned: [
-        'core-ideas.html',
-        'contribute.html'
+        'core-ideas.html'
       ],
       omit: ['storage.html', 'indexes.html', 'transactions.html', 'recovery.html',
         'partitioning.html', 'replication.html', 'distributed-queries.html']

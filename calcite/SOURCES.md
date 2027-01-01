@@ -207,9 +207,18 @@ No source file recorded.
 - `core/src/main/java/org/apache/calcite/model/ClassNameFilter.java`
 - `core/src/main/java/org/apache/calcite/config/CalciteSystemProperty.java`
 
+## contribute.html
+
+- `core/src/test/resources/sql/offset.iq`
+- `testkit/src/main/java/org/apache/calcite/test/QuidemTest.java`
+- `core/src/test/java/org/apache/calcite/test/RelOptRulesTest.java`
+- `testkit/src/main/java/org/apache/calcite/test/DiffRepository.java`
+- `site/develop/index.md`
+- `site/_docs/howto.md`
+- `.github/pull_request_template.md`
+
 ## Not written yet: where to start
 
 Found by name with the scout script in tools/, so check them. "Nothing found" may mean the topic does not apply.
 
 - `core-ideas.html`: nothing found by name
-- `contribute.html`: `.github/workflows/main.yml`
