@@ -1,0 +1,140 @@
+# the alternatives that the cost-based planner keeps, with their cost
+> !sets SELECT city FROM orders WHERE amount > 20
+EnumerableCalc(expr#0..1=[{inputs}], expr#2=[20], expr#3=[>($t1, $t2)], CITY=[$t0], $condition=[$t3])
+  CsvTableScan(table=[[SHOP, ORDERS]], fields=[[1, 2]])
+-- rules that made a new step, and how often
+6  EnumerableProjectRule(in:NONE,out:ENUMERABLE)
+1  CsvProjectTableScanRule
+1  FilterProjectTransposeRule
+2  EnumerableFilterRule(in:NONE,out:ENUMERABLE)
+1  CsvFilterTableScanRule
+2  ProjectMergeRule
+2  ProjectFilterTransposeRule
+2  CsvProjectFilterTableScanRule
+-- sets
+Sets:
+Set#0, type: RecordType(INTEGER ORDER_ID, VARCHAR CITY, INTEGER AMOUNT)
+	rel#20:RelSubset#0.ENUMERABLE.[], best=rel#1
+		rel#1:CsvTableScan.ENUMERABLE.[](table=[SHOP, ORDERS],fields=[0, 1, 2]), rowcount=100.0, cumulative cost={100.0 rows, 101.0 cpu, 0.0 io}
+Set#1, type: RecordType(VARCHAR CITY, INTEGER AMOUNT)
+	rel#22:RelSubset#1.NONE.[], best=null
+		rel#21:LogicalProject.NONE.[](input=RelSubset#20,exprs=[$1, $2]), rowcount=100.0, cumulative cost={inf}
+	rel#33:RelSubset#1.ENUMERABLE.[], best=rel#34
+		rel#32:EnumerableProject.ENUMERABLE.[](input=RelSubset#20,exprs=[$1, $2]), rowcount=100.0, cumulative cost={200.0 rows, 301.0 cpu, 0.0 io}
+		rel#34:CsvTableScan.ENUMERABLE.[](table=[SHOP, ORDERS],fields=[1, 2]), rowcount=100.0, cumulative cost={80.0 rows, 80.80000000000001 cpu, 0.0 io}
+Set#2, type: RecordType(VARCHAR CITY, INTEGER AMOUNT)
+	rel#24:RelSubset#2.NONE.[], best=null
+		rel#23:LogicalFilter.NONE.[](input=RelSubset#22,condition=>($1, 20)), rowcount=50.0, cumulative cost={inf}
+		rel#38:LogicalProject.NONE.[](input=RelSubset#37,exprs=[$1, $2]), rowcount=50.0, cumulative cost={inf}
+		rel#53:LogicalProject.NONE.[](input=RelSubset#52,inputs=0..1), rowcount=100.0, cumulative cost={inf}
+	rel#40:RelSubset#2.ENUMERABLE.[], best=rel#39
+		rel#39:EnumerableFilter.ENUMERABLE.[](input=RelSubset#33,condition=>($1, 20)), rowcount=50.0, cumulative cost={130.0 rows, 180.8 cpu, 0.0 io}
+		rel#49:EnumerableProject.ENUMERABLE.[](input=RelSubset#43,exprs=[$1, $2]), rowcount=100.0, cumulative cost={200.0 rows, 301.0 cpu, 0.0 io}
+		rel#64:EnumerableProject.ENUMERABLE.[](input=RelSubset#52,inputs=0..1), rowcount=100.0, cumulative cost={180.0 rows, 280.8 cpu, 0.0 io}
+Set#3, type: RecordType(VARCHAR CITY)
+	rel#26:RelSubset#3.NONE.[], best=null
+		rel#25:LogicalProject.NONE.[](input=RelSubset#24,inputs=0), rowcount=50.0, cumulative cost={inf}
+		rel#45:LogicalProject.NONE.[](input=RelSubset#37,exprs=[$1]), rowcount=50.0, cumulative cost={inf}
+		rel#62:LogicalProject.NONE.[](input=RelSubset#52,inputs=0), rowcount=100.0, cumulative cost={inf}
+	rel#30:RelSubset#3.ENUMERABLE.[], best=rel#41
+		rel#31:AbstractConverter.ENUMERABLE.[](input=RelSubset#26,convention=ENUMERABLE,sort=[]), rowcount=50.0, cumulative cost={inf}
+		rel#41:EnumerableProject.ENUMERABLE.[](input=RelSubset#40,inputs=0), rowcount=50.0, cumulative cost={180.0 rows, 230.8 cpu, 0.0 io}
+		rel#59:EnumerableProject.ENUMERABLE.[](input=RelSubset#43,exprs=[$1]), rowcount=100.0, cumulative cost={200.0 rows, 201.0 cpu, 0.0 io}
+... 10 more lines
+
+# the cost in EXPLAIN
+> EXPLAIN PLAN INCLUDING ALL ATTRIBUTES FOR SELECT city FROM orders WHERE amount > 20;
+PLAN
+EnumerableCalc(expr#0..1=[{inputs}], expr#2=[20], expr#3=[>($t1, $t2)], CITY=[$t0], $condition=[$t3]): rowcount = 50.0, cumulative cost = {130.0 rows, 680.8 cpu, 0.0 io}, id = 77
+  CsvTableScan(table=[[SHOP, ORDERS]], fields=[[1, 2]]): rowcount = 100.0, cumulative cost = {80.0 rows, 80.80000000000001 cpu, 0.0 io}, id = 34
+
+# three tables with a known number of rows, written in different orders
+> !demo sizes
+-- FROM big b, middle m, small s WHERE b.next_id = m.id AND m.next_id = s.id
+EnumerableCalc(expr#0..4=[{inputs}], ID=[$t3], ID0=[$t1], ID1=[$t0])
+  EnumerableHashJoin(condition=[=($1, $4)], joinType=[inner])
+    EnumerableHashJoin(condition=[=($0, $2)], joinType=[inner])
+      EnumerableCalc(expr#0..1=[{inputs}], ID=[$t0])
+        EnumerableTableScan(table=[[SMALL]])
+      EnumerableTableScan(table=[[MIDDLE]])
+    EnumerableTableScan(table=[[BIG]])
+-- rules that made a new step, and how often
+3  BindableTableScanRule
+3  EnumerableTableScanRule(in:NONE,out:ENUMERABLE)
+12  JoinCommuteRule
+12  EnumerableJoinRule(in:NONE,out:ENUMERABLE)
+25  EnumerableProjectRule(in:NONE,out:ENUMERABLE)
+4  FilterIntoJoinRule
+4  EnumerableFilterRule(in:NONE,out:ENUMERABLE)
+3  EnumerableInterpreterRule(in:BINDABLE,out:ENUMERABLE)
+4  FilterProjectTransposeRule
+8  EnumerableMergeJoinRule(in:NONE,out:ENUMERABLE)
+56  ProjectMergeRule
+2  JoinPushThroughJoinRule:left
+6  ExpandConversionRule
+6  SortRemoveRule
+6  EnumerableSortRule(in:NONE,out:ENUMERABLE)
+-- FROM small s, middle m, big b WHERE b.next_id = m.id AND m.next_id = s.id
+EnumerableCalc(expr#0..4=[{inputs}], ID=[$t3], ID0=[$t1], ID1=[$t0])
+  EnumerableHashJoin(condition=[=($1, $4)], joinType=[inner])
+    EnumerableHashJoin(condition=[=($0, $2)], joinType=[inner])
+      EnumerableCalc(expr#0..1=[{inputs}], ID=[$t0])
+        EnumerableTableScan(table=[[SMALL]])
+      EnumerableTableScan(table=[[MIDDLE]])
+    EnumerableTableScan(table=[[BIG]])
+-- rules that made a new step, and how often
+3  BindableTableScanRule
+3  EnumerableTableScanRule(in:NONE,out:ENUMERABLE)
+25  EnumerableProjectRule(in:NONE,out:ENUMERABLE)
+12  JoinCommuteRule
+12  EnumerableJoinRule(in:NONE,out:ENUMERABLE)
+4  FilterIntoJoinRule
+4  EnumerableFilterRule(in:NONE,out:ENUMERABLE)
+... 50 more lines
+
+# one rule in the other planner
+> !demo hep
+-- before
+LogicalFilter(condition=[>($1, 20)])
+  LogicalProject(CITY=[$1], AMOUNT=[$2])
+    CsvTableScan(table=[[SHOP, ORDERS]], fields=[[0, 1, 2]])
+-- after FILTER_PROJECT_TRANSPOSE
+LogicalProject(CITY=[$1], AMOUNT=[$2])
+  LogicalFilter(condition=[>($2, 20)])
+    CsvTableScan(table=[[SHOP, ORDERS]], fields=[[0, 1, 2]])
+
+# a subquery becomes a join
+> !stages
+> SELECT o.city FROM orders o WHERE o.amount > (SELECT avg(i.amount) FROM orders i WHERE i.city = o.city);
+-- converted
+LogicalProject(CITY=[$1])
+  LogicalFilter(condition=[>($2, $SCALAR_QUERY({
+LogicalAggregate(group=[{}], EXPR$0=[AVG($0)])
+  LogicalProject(AMOUNT=[$2])
+    LogicalFilter(condition=[=($1, $cor0.CITY)])
+      CsvTableScan(table=[[SHOP, ORDERS]], fields=[[0, 1, 2]])
+}))], variablesSet=[[$cor0]])
+    CsvTableScan(table=[[SHOP, ORDERS]], fields=[[0, 1, 2]])
+-- trimmed
+LogicalProject(CITY=[$0])
+  LogicalFilter(condition=[>($1, $SCALAR_QUERY({
+LogicalAggregate(group=[{}], EXPR$0=[AVG($0)])
+  LogicalProject(AMOUNT=[$1])
+    LogicalFilter(condition=[=($0, $cor0.CITY)])
+      LogicalProject(CITY=[$1], AMOUNT=[$2])
+        CsvTableScan(table=[[SHOP, ORDERS]], fields=[[0, 1, 2]])
+}))], variablesSet=[[$cor0]])
+    LogicalProject(CITY=[$1], AMOUNT=[$2])
+      CsvTableScan(table=[[SHOP, ORDERS]], fields=[[0, 1, 2]])
+-- best
+EnumerableCalc(expr#0..1=[{inputs}], CITY=[$t0])
+  EnumerableHashJoin(condition=[AND(=($0, $2), >($1, $3))], joinType=[semi])
+    CsvTableScan(table=[[SHOP, ORDERS]], fields=[[1, 2]])
+    EnumerableCalc(expr#0..2=[{inputs}], expr#3=[0], expr#4=[=($t2, $t3)], expr#5=[null:INTEGER], expr#6=[CASE($t4, $t5, $t1)], expr#7=[/($t6, $t2)], expr#8=[CAST($t7):INTEGER], CITY=[$t0], EXPR$0=[$t8])
+      EnumerableAggregate(group=[{0}], agg#0=[$SUM0($1)], agg#1=[COUNT($1)])
+        CsvTableScan(table=[[SHOP, ORDERS]], fields=[[1, 2]], condition=[IS NOT NULL($0)])
+CITY
+Berlin
+Rome
+Paris
+Paris

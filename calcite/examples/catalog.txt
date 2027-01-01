@@ -1,0 +1,25 @@
+# the tables that describe the tables
+SELECT "tableSchem", "tableName", "tableType" FROM "metadata".TABLES;
+SELECT "columnName", "typeName", "nullable" FROM "metadata".COLUMNS WHERE "tableName" = 'ORDERS';
+
+# who sees a change of the files
+!demo files
+
+# types, and the limits of the standard type system
+EXPLAIN PLAN WITH TYPE FOR SELECT CAST(1 AS DECIMAL(30,2)) AS a, CAST(NULL AS TIMESTAMP(9)) AS b, 1.5 AS c, 1e0 AS d, 5000000000 AS e, order_id FROM orders;
+SELECT TIMESTAMP '2020-01-02 03:04:05.123456' AS t;
+SELECT ARRAY[1,2,3] AS a, MAP['k', 1] AS m, ROW(1,'x') AS r;
+
+# a view in a model
+!set model=inline:{version: '1.0', defaultSchema: 'S', schemas: [{name: 'S', tables: [{name: 'V', type: 'view', sql: 'SELECT * FROM (VALUES (1, 30), (2, 10)) AS t(id, amount) WHERE amount > 20'}]}]}
+SELECT * FROM v;
+EXPLAIN PLAN FOR SELECT id FROM v;
+
+# tables from SQL
+!set parserFactory=org.apache.calcite.server.ServerDdlExecutor#PARSER_FACTORY
+!connect empty
+CREATE TABLE t (a INTEGER, b VARCHAR(10));
+CREATE VIEW v AS SELECT a FROM t;
+SELECT "tableName", "tableType" FROM "metadata".TABLES;
+!connect empty
+SELECT * FROM t;

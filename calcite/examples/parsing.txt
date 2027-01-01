@@ -1,0 +1,31 @@
+# the tree of the parser, and the same tree after the checks
+!tree SELECT city, amount * 2 AS twice FROM orders WHERE amount > '20'
+
+# shorter forms that the checks replace
+!tree SELECT coalesce(city, 'x'), nullif(amount, 3) FROM orders
+
+# errors of the parser
+SELECT city, FROM orders;
+SELECT value FROM orders;
+
+# errors of the checks
+SELECT town FROM orders;
+SELECT amount FROM orders o JOIN orders p ON o.order_id = p.order_id;
+SELECT city FROM orders WHERE amount;
+SELECT nosuch(city) FROM orders;
+SELECT city FROM orders WHERE amount + DATE '2020-01-01' > 3;
+SELECT city, amount FROM orders GROUP BY city;
+
+# a conversion that Calcite adds, and the same text with a wrong value
+SELECT city FROM orders WHERE amount > '20' AND city = 'Rome';
+SELECT city FROM orders WHERE amount > 'twenty';
+
+# how strict the checks are
+SELECT city AS a, count(*) FROM orders GROUP BY a;
+!set conformance=LENIENT
+SELECT city AS a, count(*) FROM orders GROUP BY a;
+
+# from tree to first plan: a short list, a long list, a subquery
+EXPLAIN PLAN WITHOUT IMPLEMENTATION FOR SELECT city FROM orders WHERE amount IN (1,2,3);
+EXPLAIN PLAN WITHOUT IMPLEMENTATION FOR SELECT city FROM orders WHERE amount IN (1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20);
+EXPLAIN PLAN WITHOUT IMPLEMENTATION FOR SELECT o.city FROM orders o WHERE o.amount > (SELECT avg(i.amount) FROM orders i WHERE i.city = o.city);

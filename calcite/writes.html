@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en" data-db="calcite">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What happens when you change data? - Apache Calcite internals</title>
+<meta name="description" content="How Apache Calcite handles INSERT, UPDATE and DELETE: it sends them to another database, changes a list in memory, or refuses. What is not atomic, and which limits exist.">
+<link rel="icon" href="../assets/icon.svg">
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/theme.js"></script>
+</head>
+<body>
+<noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All databases</a></p></noscript>
+<nav aria-label="Topics"><div id="tabs"></div></nav>
+<header>
+  <h1>What happens when you change data?</h1>
+</header>
+<main>
+  <p>Calcite reads <code>INSERT</code>, <code>UPDATE</code> and <code>DELETE</code>, and makes a plan
+    for them as for a query. It has no
+    storage, so the table must do the change. Many tables cannot. The figure shows three kinds.</p>
+
+  <section class="figure" id="figure" aria-label="Interactive figure: one INSERT for three kinds of table">
+    <ol class="steps">
+      <li><b>Calcite makes a plan.</b> The top step is <code>TableModify</code>. The step below it makes
+        the new rows. The rest
+        depends on what the table permits.</li>
+      <li><b>A CSV table permits nothing.</b> Its class has no method for changes. The planner finds no
+        way to run
+        <code>TableModify</code>, and the statement fails before it starts.</li>
+      <li><b>A table of another database.</b> The JDBC adapter writes the whole plan as one SQL
+        statement and sends it. That
+        database changes its own rows, with its own locks and rules.</li>
+      <li><b>A table in memory.</b> <code>CREATE TABLE</code> of the module <code>server</code> makes
+        it. Its rows are in a Java
+        list. Calcite's own engine adds each new row at the end of the list.</li>
+    </ol>
+  </section>
+
+  <h2>Why it works this way</h2>
+  <p>Safe changes need locks, a log and checks, and these belong to the storage. Calcite leaves them to
+    the system that has the data. Its
+    own way to change a table is small, and the comment of the interface <code>ModifiableTable</code> calls it
+    experimental.</p>
+
+  <h2 id="jdbc">Changes in another database</h2>
+  <p>Each statement becomes one statement of the other database, for example:</p>
+  <table>
+    <tr><th>You write</th><th>The adapter sends</th></tr>
+    <tr><td><code>UPDATE db.sales SET amount = 0 WHERE city = 'Rome'</code></td>
+      <td><code>UPDATE "PUBLIC"."SALES" SET "AMOUNT" = 0 WHERE "CITY" = 'Rome'</code></td></tr>
+    <tr><td><code>INSERT INTO db.sales SELECT city, amount + 1 FROM db.sales</code></td>
+      <td><code>INSERT INTO "PUBLIC"."SALES" ("CITY", "AMOUNT") SELECT "CITY", "AMOUNT" + 1 AS "AMOUNT" FROM
+        "PUBLIC"."SALES"</code></td></tr>
+  </table>
+  <p>The other database makes each statement complete or undoes it, as it does for its other clients.
+    Calcite cannot
+    combine two statements into one <a href="clients.html#checks">transaction</a>.</p>
+  <p><b>The new rows must come from the same database.</b> The statement
+    <code>INSERT INTO db.sales SELECT city, amount FROM orders</code> reads the CSV file. No single SQL
+      statement of the other
+    database can do this. Calcite then chooses its own engine, which expects a list in memory, and the
+      statement fails with a
+    message about a <code>null</code> value. Read the rows in your program and insert them there instead.</p>
+  <p class="mute">Source: <code>JdbcTableModify</code> in
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/adapter/jdbc/JdbcRules.java">JdbcRules.java</a>,
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/adapter/jdbc/JdbcTable.java">JdbcTable.java</a>.</p>
+
+  <h2 id="memory">Changes of a list in memory</h2>
+  <table>
+    <tr><th>Statement</th><th>What the engine does</th></tr>
+    <tr><td><code>INSERT</code></td><td>adds each row to the list when the step below makes it</td></tr>
+    <tr><td><code>UPDATE</code></td><td>first finds all rows that match, with their old and new values.
+      It then reads the list
+      and replaces each row that has the old values</td></tr>
+    <tr><td><code>DELETE</code></td><td>finds the rows that match, and then removes rows with the same
+      values from the
+      list</td></tr>
+    <tr><td><code>MERGE</code></td><td>fails: <code>unsupported operation: MERGE</code></td></tr>
+  </table>
+  <p>A row has no number or key of its own, so the engine finds it again by its values. Two equal rows
+    cannot be told apart. This does
+    no harm, because every row that matches the <code>WHERE</code> part also has equal copies that match.</p>
+  <p class="mute">Source:
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/adapter/enumerable/EnumerableTableModify.java">EnumerableTableModify.java</a>,
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/server/src/main/java/org/apache/calcite/server/MutableArrayTable.java">MutableArrayTable.java</a>,
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/schema/ModifiableTable.java">ModifiableTable.java</a>.</p>
+
+  <h2 id="atomic">An error can leave half of the change</h2>
+  <p>In a database, a statement that fails changes nothing. This is not true for a list in memory. In
+    this test, the table
+    <code>s</code> has the numbers 2, 0 and 1:</p>
+  <pre>INSERT INTO t SELECT 10 / a FROM s;   -- error: / by zero
+SELECT * FROM t;                      -- one row: 5</pre>
+  <p>The engine inserted 10 / 2 before it read the 0. Nothing removes this row after the error.</p>
+  <p><b>A table cannot insert from itself.</b> With a list in memory, <code>INSERT INTO t SELECT a + 10
+    FROM t</code> never ends. The
+    engine adds a row at the end of the list, and later reads the same row as input. It continues until
+      the memory is
+    full.</p>
+
+  <h2 id="checks">What Calcite checks, and what it does not</h2>
+  <table>
+    <tr><th>Rule of the column</th><th>For a table in memory</th></tr>
+    <tr><td><code>NOT NULL</code></td><td>checked by the validator: <code>Column 'A' has no default
+      value and does not allow
+      NULLs</code></td></tr>
+    <tr><td><code>DEFAULT</code>, and columns that Calcite computes from others</td><td>Calcite adds the
+      value to the plan</td></tr>
+    <tr><td>The length, such as <code>VARCHAR(3)</code></td><td>not checked. The table accepts
+      <code>'too long'</code></td></tr>
+    <tr><td>Unique keys</td><td>do not exist. The parser does not accept <code>PRIMARY KEY</code> after a column, and
+      <code>PRIMARY KEY (a)</code> as a separate line fails with an <code>AssertionError</code></td></tr>
+  </table>
+  <p>For a table of another database, the rules of that database also apply.</p>
+
+  <h2 id="maintain">Nothing to maintain</h2>
+  <p>Databases do regular work after changes: they collect free space, compact files and count rows for
+    the planner. Calcite does none of this.
+    The system behind the adapter does it for its own data. A table in memory has no statistics, so the
+      planner expects
+    <a href="catalog.html#table">100 rows</a>, also after you insert a million.</p>
+  <p>If a <a href="query-planning-views.html">materialized view</a> stores a result from the table, a
+    change does not update it. The
+    planner can continue to use the old result.</p>
+</main>
+<script src="../assets/databases.js"></script>
+<script src="../assets/site.js"></script>
+<script src="../assets/lesson.js"></script>
+<script src="data.js"></script>
+<script>
+/* one INSERT, and what it becomes for each kind of table */
+const label = (text, box) => el('p', {className: 'label', innerHTML: `<b>${text}</b>`}, box);
+const row = [9, 'Oslo', 5];
+const plans = ['TableModify(INSERT)\n  Values(9, Oslo, 5)', 'TableModify(INSERT)\n  Values(9, Oslo, 5)',
+  'JdbcTableModify(INSERT)\n  JdbcValues(9, Oslo, 5)', 'EnumerableTableModify(INSERT)\n  EnumerableValues(9, Oslo, 5)'];
+const ends = [
+  box => { label('The table', box); el('p', {textContent: 'Not known yet'}, box); },
+  box => { label('A CSV file', box); el('pre', {textContent: 'error: There are not enough rules\nto produce a node with desired\nproperties'}, box); },
+  box => { label('Another database gets', box); el('pre', {textContent: 'INSERT INTO "ORDERS"\n  ("ORDER_ID", "CITY", "AMOUNT")\nVALUES (9, \'Oslo\', 5)'}, box); },
+  box => { label('A Java list', box); const cells = el('div', {className: 'cells'}, box);
+    orders.slice(5).concat([row]).forEach(o => orderCell(cells, o, o === row ? ' on' : '')); }
+];
+const fig = steps($('figure'), {
+  names: ['Next: a CSV file', 'Next: a database', 'Next: in memory'],
+  draw: i => {
+    left.innerHTML = right.innerHTML = '';
+    label('The statement', left);
+    el('pre', {textContent: "INSERT INTO orders\nVALUES (9, 'Oslo', 5)"}, left);
+    label(i > 1 ? 'The plan after optimization' : 'The plan', left);
+    el('pre', {textContent: plans[i]}, left);
+    ends[i](right);
+  }
+});
+const panes = el('div', {className: 'panes'}, fig.picture);
+const left = el('div', {}, panes), right = el('div', {}, panes);
+fig.show(0);
+</script>
+</body>
+</html>

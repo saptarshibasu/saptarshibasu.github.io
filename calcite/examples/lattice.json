@@ -1,0 +1,49 @@
+{
+  "version": "1.0",
+  "defaultSchema": "DB",
+  "schemas": [
+    {
+      "name": "DB",
+      "type": "jdbc",
+      "jdbcDriver": "org.hsqldb.jdbcDriver",
+      "jdbcUrl": "jdbc:hsqldb:mem:shop",
+      "jdbcUser": "SA",
+      "jdbcSchema": "PUBLIC"
+    },
+    {
+      "name": "FAST",
+      "lattices": [
+        {
+          "name": "SALES_STAR",
+          "sql": "SELECT 1 FROM db.sales AS s JOIN db.cities AS c ON s.city = c.name",
+          "auto": false,
+          "tiles": [
+            {
+              "dimensions": [
+                [
+                  "C",
+                  "COUNTRY"
+                ],
+                [
+                  "S",
+                  "CITY"
+                ]
+              ],
+              "measures": [
+                {
+                  "agg": "sum",
+                  "args": [
+                    "AMOUNT"
+                  ]
+                },
+                {
+                  "agg": "count"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

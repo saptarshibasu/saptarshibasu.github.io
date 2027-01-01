@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en" data-db="calcite">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How does Calcite join and group rows? - Apache Calcite internals</title>
+<meta name="description" content="The joins of Apache Calcite's own engine and when the planner chooses each: hash, merge, nested loop, range and nearest row. Also groups, window functions, subqueries and recursion.">
+<link rel="icon" href="../assets/icon.svg">
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/theme.js"></script>
+</head>
+<body>
+<noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All databases</a></p></noscript>
+<nav aria-label="Topics"><div id="tabs"></div></nav>
+<header>
+  <h1>How does Calcite join and group rows?</h1>
+</header>
+<main>
+  <p>A <b>join</b> connects each row of one input with the rows of another input that fit. Calcite's own
+    engine has several ways to do this.
+    The condition decides which ones are possible, and the planner chooses between them by cost. All of
+      them keep at least a part
+    of their input in the memory of your process.</p>
+
+  <section class="figure" id="figure" aria-label="Interactive figure: a hash join of orders and cities, step by step">
+    <ol class="steps">
+      <li><b>Two inputs.</b> The query joins <code>ORDERS</code> with <code>CITIES</code> where the city
+        has the same name. In the plan,
+        <code>ORDERS</code> is the left input and <code>CITIES</code> is the right input.</li>
+      <li><b>Read the right input.</b> The join reads all rows of the right input first. It puts them
+        into a hash map, with the name of
+        the city as the key.</li>
+      <li><b>Take one left row.</b> The join gets one order and searches for its city in the map. This
+        is one fast step, also for a map
+        with many cities.</li>
+      <li><b>Continue with the next.</b> The join does not keep the orders. So the left input can be
+        large, but the right input must
+        fit in memory.</li>
+    </ol>
+  </section>
+
+  <h2>Why it works this way</h2>
+  <p>A comparison of each row with each other row is slow: 1,000 orders and 1,000 cities need a million
+    comparisons. A hash map or a
+    sort avoids most of them. But both need a condition with <code>=</code>, so Calcite needs other ways
+      too.</p>
+
+  <h2 id="which">Which join for which condition</h2>
+  <table>
+    <tr><th>Condition</th><th>Step in the plan</th><th>How it works</th></tr>
+    <tr><td rowspan="2"><code>a = b</code></td><td><code>EnumerableHashJoin</code></td><td>the hash map
+      of the figure</td></tr>
+    <tr><td><code>EnumerableMergeJoin</code></td><td>both inputs are sorted. The join moves through both
+      at the same time</td></tr>
+    <tr><td>two comparisons, such as <code>a &lt; b AND c &gt;
+      d</code></td><td><code>EnumerableIEJoin</code></td><td>sorts all rows by
+      each comparison, and finds the pairs from their places. Only for inner joins</td></tr>
+    <tr><td>any other, such as <code>a &lt;
+      b</code></td><td><code>EnumerableNestedLoopJoin</code></td><td>compares each row with each
+      other row</td></tr>
+  </table>
+  <p>If a condition has an <code>=</code> and another part, the join uses the <code>=</code> to find
+    pairs. It then tests the other part
+    for each pair. So add an <code>=</code> to a join if the data permits it.</p>
+  <p>Without statistics, both inputs have the same <a href="query-planning.html#cost">expected size</a>,
+    100 rows. In the examples on
+    this site, the planner then chose the merge join with two sorts for <code>ORDERS</code> and
+      <code>CITIES</code>.</p>
+  <p class="mute">Source:
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/linq4j/src/main/java/org/apache/calcite/linq4j/EnumerableDefaults.java">EnumerableDefaults.java</a>,
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/adapter/enumerable/EnumerableJoinRule.java">EnumerableJoinRule.java</a>,
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/adapter/enumerable/EnumerableIEJoin.java">EnumerableIEJoin.java</a>.</p>
+
+  <h2 id="asof">The nearest row: ASOF JOIN</h2>
+  <p>Sometimes you want one match and not all, for example the last price before each sale. This query
+    finds, for each order, the
+    largest smaller order of the same city:</p>
+  <pre>SELECT a.order_id, a.amount, b.amount
+FROM orders a LEFT ASOF JOIN orders b
+  MATCH_CONDITION b.amount &lt; a.amount
+  ON a.city = b.city</pre>
+  <p>For the order of 50 in Berlin, the result is 30, and not also 20. The step
+    <code>EnumerableAsofJoin</code> keeps all left rows in a
+    hash map. It reads the right rows one time, and remembers the best one for each left row.</p>
+
+  <h2 id="subquery">Subqueries become joins</h2>
+  <p>A condition such as <code>city IN (SELECT name FROM cities)</code> becomes a <b>semi join</b>. This
+    is a hash join that gives each left
+    row at most once. It gives no columns of the right input.</p>
+  <p><code>NOT IN</code> and <code>NOT EXISTS</code> look similar, but their plans are different. If the
+    subquery of <code>NOT IN</code>
+    returns a <code>NULL</code>, the answer changes, so the plan must count the rows and the
+      <code>NULL</code> values first. In the
+    examples, <code>NOT IN</code> reads <code>CITIES</code> twice and <code>NOT EXISTS</code> reads it
+      once. Use
+    <code>NOT EXISTS</code> if you can.</p>
+  <p>A subquery can also use a column of the query around it. The planner then tries to
+    <a href="query-planning.html#two">change it into
+    a normal join</a>. If this is not possible, the step <code>EnumerableCorrelate</code> runs the
+      subquery again for each left
+    row.</p>
+
+  <h2 id="groups">Groups</h2>
+  <p>For <code>GROUP BY</code>, the step <code>EnumerableAggregate</code> has a hash map with one entry
+    for each group. Each row changes the
+    entry of its group: a sum adds, a count adds one. The result has no order, so add <code>ORDER
+      BY</code> if you need one.</p>
+  <p><code>ROLLUP</code> and <code>CUBE</code> want totals on several levels. One step does all levels:
+    it puts each row into one group of
+    each level. <code>count(DISTINCT amount)</code> uses two steps, where the first removes equal amounts.</p>
+  <p class="mute">Source:
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/adapter/enumerable/EnumerableAggregate.java">EnumerableAggregate.java</a>.</p>
+
+  <h2 id="window">Window functions</h2>
+  <p>A function with <code>OVER</code>, such as <code>rank() OVER (PARTITION BY city ORDER BY
+    amount)</code>, gives a value for each row
+    and does not join the rows together. The step <code>EnumerableWindow</code> collects all rows,
+      divides them by city, and sorts each
+    part. It then moves through each part and computes the value.</p>
+  <p class="mute">Source:
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/adapter/enumerable/EnumerableWindow.java">EnumerableWindow.java</a>.</p>
+
+  <h2 id="recursion">Recursion</h2>
+  <p><code>WITH RECURSIVE</code> repeats a query until it gives no new rows. The step
+    <code>EnumerableRepeatUnion</code> runs the first part
+    once. It then runs the second part again and again. Between two turns, the last rows are in a table
+      in memory, and the second part
+    reads this table.</p>
+</main>
+<script src="../assets/databases.js"></script>
+<script src="../assets/site.js"></script>
+<script src="../assets/lesson.js"></script>
+<script src="data.js"></script>
+<script>
+/* a hash join: the map of the right input, and one left row after another */
+const label = (text, box) => el('p', {className: 'label', innerHTML: `<b>${text}</b>`}, box);
+const cities = [['Berlin', 'DE'], ['Paris', 'FR'], ['Rome', 'IT']];
+const few = orders.slice(0, 4);
+const fig = steps($('figure'), {
+  names: ['Next: the map', 'Next: one order', 'Next: all orders'],
+  draw: i => {
+    left.innerHTML = right.innerHTML = '';
+    const done = [0, 0, 1, 4][i];
+    label('Left: ORDERS', left);
+    grid(el('div', {}, left), ['ORDER_ID', 'CITY', 'AMOUNT'], few, {hi: r => i > 1 && r === done - 1});
+    label('Result', left);
+    if (done) grid(el('div', {}, left), ['ORDER_ID', 'COUNTRY'], few.slice(0, done).map(o => [o[0], cities.find(c => c[0] === o[1])[1]]), {hi: r => r === done - 1});
+    else el('p', {textContent: 'nothing yet'}, left);
+    label(i ? 'Hash map of CITIES, in memory' : 'Right: CITIES', right);
+    const now = done ? few[done - 1][1] : '';
+    grid(el('div', {}, right), i ? ['Key', 'Row'] : ['NAME', 'COUNTRY'], i ? cities.map(c => [c[0], c.join(', ')]) : cities, {hi: r => i === 1 || cities[r][0] === now});
+  }
+});
+const panes = el('div', {className: 'panes'}, fig.picture);
+const left = el('div', {}, panes), right = el('div', {}, panes);
+fig.show(0);
+</script>
+</body>
+</html>

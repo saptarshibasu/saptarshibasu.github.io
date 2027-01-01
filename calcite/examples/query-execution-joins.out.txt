@@ -1,0 +1,99 @@
+# the join that the planner chooses for each condition
+> EXPLAIN PLAN FOR SELECT o.order_id, c.name FROM orders o JOIN cities c ON o.city = c.name;
+> EXPLAIN PLAN FOR SELECT o.order_id, c.name FROM orders o JOIN cities c ON o.city < c.name;
+> EXPLAIN PLAN FOR SELECT a.order_id, b.order_id FROM orders a JOIN orders b ON a.amount < b.amount AND a.order_id > b.order_id;
+> EXPLAIN PLAN FOR SELECT o.order_id FROM orders o WHERE o.city IN (SELECT name FROM cities);
+PLAN
+EnumerableCalc(expr#0..2=[{inputs}], ORDER_ID=[$t0], NAME=[$t2])
+  EnumerableMergeJoin(condition=[=($1, $2)], joinType=[inner])
+    EnumerableSort(sort0=[$1], dir0=[ASC])
+      CsvTableScan(table=[[SHOP, ORDERS]], fields=[[0, 1]])
+    EnumerableSort(sort0=[$0], dir0=[ASC])
+      CsvTableScan(table=[[SHOP, CITIES]], fields=[[0]])
+PLAN
+EnumerableCalc(expr#0..2=[{inputs}], ORDER_ID=[$t0], NAME=[$t2])
+  EnumerableNestedLoopJoin(condition=[<($1, $2)], joinType=[inner])
+    CsvTableScan(table=[[SHOP, ORDERS]], fields=[[0, 1]])
+    CsvTableScan(table=[[SHOP, CITIES]], fields=[[0]])
+PLAN
+EnumerableCalc(expr#0..3=[{inputs}], ORDER_ID=[$t0], ORDER_ID0=[$t2])
+  EnumerableIEJoin(condition=[AND(<($1, $3), >($0, $2))], joinType=[inner])
+    CsvTableScan(table=[[SHOP, ORDERS]], fields=[[0, 2]])
+    CsvTableScan(table=[[SHOP, ORDERS]], fields=[[0, 2]])
+PLAN
+EnumerableCalc(expr#0..1=[{inputs}], ORDER_ID=[$t0])
+  EnumerableHashJoin(condition=[=($1, $2)], joinType=[semi])
+    CsvTableScan(table=[[SHOP, ORDERS]], fields=[[0, 1]])
+    CsvTableScan(table=[[SHOP, CITIES]], fields=[[0]])
+
+# the nearest row
+> EXPLAIN PLAN FOR SELECT a.order_id, b.order_id FROM orders a LEFT ASOF JOIN orders b MATCH_CONDITION b.amount < a.amount ON a.city = b.city;
+> SELECT a.order_id, a.amount, b.amount FROM orders a LEFT ASOF JOIN orders b MATCH_CONDITION b.amount < a.amount ON a.city = b.city ORDER BY 1;
+PLAN
+EnumerableCalc(expr#0..5=[{inputs}], ORDER_ID=[$t0], ORDER_ID0=[$t3])
+  EnumerableAsofJoin(condition=[=($1, $4)], joinType=[left_asof], matchCondition=[<($5, $2)])
+    CsvTableScan(table=[[SHOP, ORDERS]], fields=[[0, 1, 2]])
+    CsvTableScan(table=[[SHOP, ORDERS]], fields=[[0, 1, 2]])
+ORDER_ID | AMOUNT | AMOUNT
+1 | 30 | 20
+2 | 10 | null
+3 | 50 | 30
+4 | 25 | 15
+5 | 40 | 35
+6 | 15 | null
+7 | 20 | null
+8 | 35 | 10
+
+# two ways to write the same question
+> EXPLAIN PLAN FOR SELECT o.order_id FROM orders o WHERE NOT EXISTS (SELECT 1 FROM cities c WHERE c.name = o.city);
+> EXPLAIN PLAN FOR SELECT o.order_id FROM orders o WHERE o.city NOT IN (SELECT name FROM cities);
+PLAN
+EnumerableCalc(expr#0..3=[{inputs}], expr#4=[IS NULL($t3)], ORDER_ID=[$t0], $condition=[$t4])
+  EnumerableMergeJoin(condition=[=($1, $2)], joinType=[left])
+    EnumerableSort(sort0=[$1], dir0=[ASC])
+      CsvTableScan(table=[[SHOP, ORDERS]], fields=[[0, 1]])
+    EnumerableSort(sort0=[$0], dir0=[ASC])
+      EnumerableCalc(expr#0=[{inputs}], expr#1=[true], proj#0..1=[{exprs}])
+        EnumerableAggregate(group=[{0}])
+          CsvTableScan(table=[[SHOP, CITIES]], fields=[[0]], condition=[IS NOT NULL($0)])
+PLAN
+EnumerableCalc(expr#0..5=[{inputs}], expr#6=[0], expr#7=[=($t2, $t6)], expr#8=[IS NULL($t5)], expr#9=[>=($t3, $t2)], expr#10=[IS NOT NULL($t1)], expr#11=[AND($t8, $t9, $t10)], expr#12=[OR($t7, $t11)], ORDER_ID=[$t0], $condition=[$t12])
+  EnumerableMergeJoin(condition=[=($1, $4)], joinType=[left])
+    EnumerableSort(sort0=[$1], dir0=[ASC])
+      EnumerableNestedLoopJoin(condition=[true], joinType=[inner])
+        CsvTableScan(table=[[SHOP, ORDERS]], fields=[[0, 1]])
+        EnumerableAggregate(group=[{}], c=[COUNT()], ck=[COUNT($0)])
+          CsvTableScan(table=[[SHOP, CITIES]], fields=[[0]])
+    EnumerableSort(sort0=[$0], dir0=[ASC])
+      EnumerableAggregate(group=[{0}], i=[LITERAL_AGG(true)])
+        CsvTableScan(table=[[SHOP, CITIES]], fields=[[0]])
+
+# groups, windows and recursion
+> EXPLAIN PLAN FOR SELECT city, sum(amount) FROM orders GROUP BY ROLLUP(city);
+> SELECT city, sum(amount) FROM orders GROUP BY ROLLUP(city);
+> EXPLAIN PLAN FOR SELECT city, amount, rank() OVER (PARTITION BY city ORDER BY amount) FROM orders;
+> EXPLAIN PLAN FOR WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 3) SELECT * FROM n;
+> WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 3) SELECT * FROM n;
+PLAN
+EnumerableAggregate(group=[{0}], groups=[[{0}, {}]], EXPR$1=[SUM($1)])
+  CsvTableScan(table=[[SHOP, ORDERS]], fields=[[1, 2]])
+CITY | EXPR$1
+null | 225
+Rome | 40
+Berlin | 100
+Paris | 85
+PLAN
+EnumerableWindow(window#0=[window(partition {0} order by [1] aggs [RANK()])])
+  CsvTableScan(table=[[SHOP, ORDERS]], fields=[[1, 2]])
+PLAN
+EnumerableRepeatUnion(all=[true])
+  EnumerableTableSpool(readType=[LAZY], writeType=[LAZY], table=[[N]])
+    EnumerableValues(tuples=[[{ 1 }]])
+  EnumerableTableSpool(readType=[LAZY], writeType=[LAZY], table=[[N]])
+    EnumerableCalc(expr#0=[{inputs}], expr#1=[1], expr#2=[+($t0, $t1)], expr#3=[3], expr#4=[<($t0, $t3)], EXPR$0=[$t2], $condition=[$t4])
+      EnumerableInterpreter
+        BindableTableScan(table=[[N]])
+I
+1
+2
+3

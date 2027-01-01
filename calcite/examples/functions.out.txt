@@ -1,0 +1,112 @@
+# the set of functions
+> SELECT nvl(city, 'x') AS c FROM orders WHERE order_id = 1;
+> !set fun=standard,oracle
+> SELECT nvl(city, 'x') AS c FROM orders WHERE order_id = 1;
+error SQLException: Error while executing SQL "SELECT nvl(city, 'x') AS c FROM orders WHERE order_id = 1": From line 1, column 8 to line 1, column 21: No match found for function signature NVL(<CHARACTER>, <CHARACTER>)
+C
+Berlin
+
+# results that surprise
+> SELECT avg(amount) AS a, avg(CAST(amount AS DOUBLE)) AS b, 7 / 2 AS c, 7 / 2.0 AS d FROM orders;
+> SELECT 2147483647 + 1 AS x;
+> SELECT 'a' = 'a  ' AS fixed, CAST('a' AS VARCHAR) = CAST('a  ' AS VARCHAR) AS variable;
+> SELECT 0.1 + 0.2 = 0.3 AS exact, 0.1e0 + 0.2e0 = 0.3e0 AS approximate;
+> !set conformance=BIG_QUERY
+> SELECT 2147483647 + 1 AS x;
+A | B | C | D
+28 | 28.125 | 3 | 3.5
+X
+-2147483648
+FIXED | VARIABLE
+true | false
+EXACT | APPROXIMATE
+true | false
+error ExceptionInInitializerError: null
+error ArithmeticException: integer overflow
+
+# NULL
+> SELECT city || NULL AS x, coalesce(NULL, 'b') AS y, NULL = NULL AS z FROM orders WHERE order_id = 1;
+X | Y | Z
+null | b | null
+
+# division by zero, and a test that should prevent it
+> SELECT amount FROM orders WHERE amount <> 30 AND 10 / (amount - 30) > 1;
+> SELECT amount FROM orders WHERE CASE WHEN amount = 30 THEN FALSE ELSE 100 / (amount - 30) > 5 END;
+> SELECT CASE WHEN amount > 1000 THEN 1 / 0 ELSE 1 END AS x FROM orders WHERE order_id = 1;
+error SQLException: Error while executing SQL "SELECT amount FROM orders WHERE amount <> 30 AND 10 / (amount - 30) > 1": / by zero
+AMOUNT
+40
+35
+error ExceptionInInitializerError: null
+error ArithmeticException: / by zero
+
+# what the planner computes before the query runs
+> EXPLAIN PLAN FOR SELECT city FROM orders WHERE 1 = 1 AND amount > 10 + 10 AND (city = 'Rome' OR city = 'Rome');
+> EXPLAIN PLAN FOR SELECT city FROM orders WHERE amount > 20 AND amount < 10;
+> EXPLAIN PLAN FOR SELECT avg(amount) AS a FROM orders;
+PLAN
+EnumerableCalc(expr#0..1=[{inputs}], expr#2=[20], expr#3=[>($t1, $t2)], expr#4=['Rome':VARCHAR], expr#5=[=($t0, $t4)], expr#6=[AND($t3, $t5)], CITY=[$t0], $condition=[$t6])
+  CsvTableScan(table=[[SHOP, ORDERS]], fields=[[1, 2]])
+PLAN
+EnumerableValues(tuples=[[]])
+PLAN
+EnumerableCalc(expr#0..1=[{inputs}], expr#2=[0], expr#3=[=($t1, $t2)], expr#4=[null:INTEGER], expr#5=[CASE($t3, $t4, $t0)], expr#6=[/($t5, $t1)], expr#7=[CAST($t6):INTEGER], A=[$t7])
+  EnumerableAggregate(group=[{}], agg#0=[$SUM0($0)], agg#1=[COUNT($0)])
+    CsvTableScan(table=[[SHOP, ORDERS]], fields=[[2]])
+
+# functions that a program adds
+> !demo functions
+AMOUNT | B
+30 | 4
+10 | 2
+NAME | U
+Berlin | \QBerlin\E
+Paris | \QParis\E
+Rome | \QRome\E
+error ExceptionInInitializerError: null
+error NullPointerException: Cannot invoke "java.lang.Integer.intValue()" because "null" is null
+
+# an expression in the Java code
+> !java
+> SELECT char_length(city) + amount AS n FROM orders WHERE order_id = 1;
+-- java
+public org.apache.calcite.linq4j.Enumerable bind(final org.apache.calcite.DataContext root) {
+  final org.apache.calcite.linq4j.Enumerable _inputEnumerable = ((org.apache.calcite.adapter.file.CsvTranslatableTable) root.getRootSchema().getSubSchema("SHOP").getTable("ORDERS")).project(root, new int[] {
+    0,
+    1,
+    2});
+  final org.apache.calcite.linq4j.AbstractEnumerable _inputEnumerable0 = new org.apache.calcite.linq4j.AbstractEnumerable(){
+    public org.apache.calcite.linq4j.Enumerator enumerator() {
+      return new org.apache.calcite.linq4j.Enumerator(){
+          public final org.apache.calcite.linq4j.Enumerator inputEnumerator = _inputEnumerable.enumerator();
+          public void reset() {
+            inputEnumerator.reset();
+          }
+          public boolean moveNext() {
+            while (inputEnumerator.moveNext()) {
+              final Integer input_value = (Integer) ((Object[]) inputEnumerator.current())[0];
+              final Boolean binary_call_value = input_value == null ? null : Boolean.valueOf(input_value.intValue() == 1);
+              if (binary_call_value != null && org.apache.calcite.runtime.SqlFunctions.toBoolean(binary_call_value)) {
+                return true;
+              }
+            }
+            return false;
+          }
+          public void close() {
+            inputEnumerator.close();
+          }
+          public Object current() {
+            final Object[] current = (Object[]) inputEnumerator.current();
+            final Object input_value = current[0];
+            final Object input_value0 = current[1];
+            final Object input_value1 = current[2];
+            return new Object[] {
+                input_value,
+                input_value0,
+                input_value1};
+          }
+        };
+    }
+  };
+  return new org.apache.calcite.linq4j.AbstractEnumerable(){
+... 28 more lines

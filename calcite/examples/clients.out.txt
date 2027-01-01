@@ -1,0 +1,59 @@
+# a table that one connection gets, and another does not
+> !demo two
+connection A
+ORDER_ID | AMOUNT
+3 | 50
+5 | 40
+8 | 35
+connection B
+error SQLException: Error while executing SQL "SELECT order_id, amount FROM big": From line 1, column 30 to line 1, column 32: Object 'BIG' not found
+
+# a prepared statement keeps its compiled class
+> !demo prepared
+classes after prepare: 1
+above 35
+ORDER_ID | AMOUNT
+3 | 50
+5 | 40
+above 45
+ORDER_ID | AMOUNT
+3 | 50
+classes after two runs: 1
+classes after the same text twice: 3
+
+# a cancel between two rows
+> !demo cancel
+SELECT city FROM orders: 0 more rows after cancel, then Statement canceled
+SELECT * FROM (VALUES 1, 2, 3): 0 more rows after cancel, then Statement canceled
+
+# no transactions, and one fixed user
+> !demo transaction
+> SELECT CURRENT_USER;
+auto commit: false
+isolation: 0 (none is 0)
+commit: java.lang.UnsupportedOperationException
+rollback: java.lang.UnsupportedOperationException
+CURRENT_USER
+sa
+
+# SQL cannot change a setting. The connection string can
+> ALTER SESSION SET lex = 'JAVA';
+> !set lex=JAVA
+> SELECT city FROM orders WHERE amount > 40;
+> SELECT CITY FROM ORDERS WHERE AMOUNT > 40;
+> !set lex=MYSQL
+> SELECT city, `amount` FROM orders WHERE amount > 40;
+error SQLException: Error while executing SQL "ALTER SESSION SET lex = 'JAVA'": DDL not supported: ALTER SESSION SET `LEX` = 'JAVA'
+error SQLException: Error while executing SQL "SELECT city FROM orders WHERE amount > 40": From line 1, column 18 to line 1, column 23: Object 'orders' not found within 'SHOP'; did you mean 'ORDERS'?
+CITY
+Berlin
+city | amount
+Berlin | 50
+
+# a connection without a model
+> !connect empty
+> SELECT 1 + 1 AS two;
+> SELECT * FROM orders;
+TWO
+2
+error SQLException: Error while executing SQL "SELECT * FROM orders": From line 1, column 15 to line 1, column 20: Object 'ORDERS' not found

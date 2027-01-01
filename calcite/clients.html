@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en" data-db="calcite">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How does a program connect to Calcite? - Apache Calcite internals</title>
+<meta name="description" content="A connection to Apache Calcite is an object in your own Java process. What it holds, how prepared statements and results work, and what Calcite does not check.">
+<link rel="icon" href="../assets/icon.svg">
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/theme.js"></script>
+</head>
+<body>
+<noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All databases</a></p></noscript>
+<nav aria-label="Topics"><div id="tabs"></div></nav>
+<header>
+  <h1>How does a program connect to Calcite?</h1>
+</header>
+<main>
+  <p>There is no server. Your Java program opens a <b>connection</b>, and the connection is an object
+    inside the same
+    process. It holds the list of tables and the settings. Each connection starts with an empty list and
+      fills it from a
+    file that you name.</p>
+
+  <section class="figure" id="figure" aria-label="Interactive figure: one Java process with two connections to Calcite">
+    <ol class="steps">
+      <li><b>The program opens a connection.</b> It uses <b>JDBC</b>, the standard Java interface for
+        databases. The text
+        after <code>jdbc:calcite:</code> gives the settings. The setting <code>model</code> names a file.</li>
+      <li><b>Calcite reads the model.</b> A <b>model</b> is a JSON or YAML file that lists schemas, and
+        a <b>schema</b> is a
+        named group of tables. The connection now holds a description of <code>ORDERS</code>. The rows
+          stay in the
+        CSV file.</li>
+      <li><b>A second connection has its own list.</b> The program adds the view <code>BIG</code> to
+        connection A. A
+        query for <code>BIG</code> in connection B gives the error <code>Object 'BIG' not found</code>.</li>
+      <li><b>The program prepares a statement.</b> Calcite does all the work up to a compiled Java class. The
+        statement keeps the class. The sign <code>?</code> is a place for a value that comes later.</li>
+      <li><b>The program runs the statement twice.</b> The value is 35 in the first run and 45 in the
+        second. Calcite uses the same class for both.
+        It reads the file again for each run.</li>
+    </ol>
+  </section>
+
+  <h2>Why it works this way</h2>
+  <p>Calcite keeps no data, so it needs no process of its own that outlives your program. The cost is
+    that each
+    connection reads the model again. If the model changes, an open connection does not see it.</p>
+
+  <h2 id="session">What a connection holds</h2>
+  <table>
+    <tr><th>What</th><th>How long it lasts</th></tr>
+    <tr><td>The tree of schemas, with the descriptions of tables, views and functions. See
+      <a href="catalog.html">the catalog</a></td><td>until the program closes the connection</td></tr>
+    <tr><td>The default schema, <code>SHOP</code> in the examples, where Calcite first searches for a
+      table</td>
+      <td>the same. The model names it</td></tr>
+    <tr><td>The settings from the connection string</td><td>the same</td></tr>
+    <tr><td>Its open statements. A prepared statement has its compiled class</td><td>until the program
+      closes the
+      statement</td></tr>
+  </table>
+  <p>The list of materialized views is an exception. It belongs to a
+    <a href="processes.html#thread">thread</a>, not to a connection.</p>
+  <p class="mute">Source:
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/jdbc/Driver.java">Driver.java</a>,
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/jdbc/CalciteConnectionImpl.java">CalciteConnectionImpl.java</a>,
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/model/ModelHandler.java">ModelHandler.java</a>.</p>
+
+  <h2 id="settings">Settings that change the meaning of a query</h2>
+  <p>You write a setting in the connection string, for example
+    <code>jdbc:calcite:model=shop.json;lex=MYSQL</code>, or in a Java <code>Properties</code> object.
+      SQL cannot
+    change it: <code>ALTER SESSION SET</code> gives the error <code>DDL not supported</code>. Calcite
+      ignores a setting
+    that it does not know, so a spelling mistake gives no message.</p>
+  <table>
+    <tr><th>Setting</th><th>Default</th><th>What it decides</th></tr>
+    <tr><td><code>lex</code></td><td><code>ORACLE</code></td><td>How to read names. With this default,
+      <code>orders</code> becomes <code>ORDERS</code>. With <code>JAVA</code> it stays
+        <code>orders</code>, and Calcite does not
+      find the table. With <code>MYSQL</code> small and capital letters are equal</td></tr>
+    <tr><td><code>fun</code></td><td><code>standard</code></td><td>Which
+      <a href="functions.html">functions</a> exist in
+      addition to the standard ones, for example <code>oracle</code> or <code>spark</code></td></tr>
+    <tr><td><code>conformance</code></td><td><code>DEFAULT</code></td><td>Which forms of SQL are
+      permitted when databases
+      differ</td></tr>
+    <tr><td><code>timeZone</code></td><td>that of the Java process</td><td>The local time for
+      <code>CURRENT_TIMESTAMP</code> and similar functions</td></tr>
+    <tr><td><code>defaultNullCollation</code></td><td><code>HIGH</code></td><td>Where <code>ORDER
+      BY</code> puts empty values. With
+      <code>HIGH</code> they count as the highest value, so they come last, or first with
+        <code>DESC</code></td></tr>
+  </table>
+  <p class="mute">Source:
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/config/CalciteConnectionProperty.java">CalciteConnectionProperty.java</a>,
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/config/Lex.java">Lex.java</a>.</p>
+
+  <h2 id="results">How the rows reach the program</h2>
+  <p>The program calls <code>next()</code> for each row. Each call asks the compiled class for one row,
+    and the class asks the
+    table for as many as it needs. A query that only filters a large CSV file therefore uses little memory.</p>
+  <p>Some steps must see every row first, for example a sort or a sum. They do this work inside the call of
+    <code>executeQuery</code>, before the program gets the first row.</p>
+
+  <h2 id="cancel">Why a cancel can come late</h2>
+  <p>Another thread can call <code>cancel()</code> on the statement. This sets a flag. The next call of
+    <code>next()</code> sees it and fails with <code>Statement canceled</code>. The steps of Calcite's
+      engine do not test
+    the flag. Some tables do, such as those of the CSV adapter. A long sort or join over other tables
+      therefore
+    continues to its end.</p>
+  <p>The same is true for <code>setQueryTimeout</code>. Calcite gives the limit only to queries that it
+    sends to
+    <a href="data-sources-jdbc.html">another database through JDBC</a>.</p>
+  <p class="mute">Source:
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/runtime/ResultSetEnumerable.java">ResultSetEnumerable.java</a>,
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/file/src/main/java/org/apache/calcite/adapter/file/CsvEnumerator.java">CsvEnumerator.java</a>.</p>
+
+  <h2 id="checks">What Calcite does not check</h2>
+  <ul>
+    <li><b>Users.</b> Calcite's connection has no password check. <code>CURRENT_USER</code> always returns
+      <code>sa</code>. Your program must decide who can open a connection.</li>
+    <li><b>Permissions.</b> The validator asks each table which kinds of access it permits. The standard
+      answer is
+      all of them. A project can replace this answer in its own table class.</li>
+    <li><b>Transactions.</b> <code>commit()</code> and <code>rollback()</code> fail with
+      <code>UnsupportedOperationException</code>. A change is final when its statement ends.</li>
+  </ul>
+  <p>One check exists, because a model can name Java classes to load. By default, Calcite loads none of
+    them. The Java process
+    must permit them with the setting <code>calcite.model.classes.allowed</code>, for example
+    <code>org.apache.calcite.</code> for the adapters of the project. This protects a program that opens
+      a model of unknown origin.</p>
+  <p class="mute">Source:
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/model/ClassNameFilter.java">ClassNameFilter.java</a>,
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/jdbc/CalciteMetaImpl.java">CalciteMetaImpl.java</a>,
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/prepare/RelOptTableImpl.java">RelOptTableImpl.java</a>.</p>
+
+  <h2 id="remote">How a program on another computer connects</h2>
+  <p>Calcite's JDBC classes extend those of <b>Avatica</b>, a separate project. Avatica also has an HTTP
+    server and
+    a JDBC driver. You start the server in a Java process that has Calcite, and it
+      passes each request to a
+    Calcite connection there. The repository uses this in a
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/plus/src/main/java/org/apache/calcite/chinook/ChinookAvaticaServer.java">test server</a>.</p>
+  <p>A program can also work without JDBC. It can call the parser and the planner <a href="extensions.html">directly</a>.</p>
+</main>
+<script src="../assets/databases.js"></script>
+<script src="../assets/site.js"></script>
+<script src="../assets/lesson.js"></script>
+<script src="data.js"></script>
+<script>
+/* one Java process, what it holds, and which call it makes */
+const calls = [
+    'url = "jdbc:calcite:"\n  + "model=shop.json"\na = getConnection(url)',
+  'url = "jdbc:calcite:"\n  + "model=shop.json"\na = getConnection(url)',
+  'b = getConnection(url)\na: add the view BIG',
+  's = a.prepareStatement(\n  "SELECT order_id, amount\n   FROM orders\n   WHERE amount > ?")',
+  's.setInt(1, 35); s.executeQuery()\ns.setInt(1, 45); s.executeQuery()'
+];
+const label = (text, box) => el('p', {className: 'label', innerHTML: `<b>${text}</b>`}, box);
+function connection(box, name, tables, statement, fresh) {
+  const c = el('div', {className: 'card'}, box);
+  label(`Connection ${name}`, c);
+  if (!tables) { el('p', {textContent: 'No tables yet'}, c); return; }
+  el('p', {textContent: 'Schema SHOP:'}, c);
+  const row = el('div', {className: 'cells'}, c);
+  tables.forEach(t => el('div', {className: 'cell' + (fresh.includes(t) ? ' on' : ''), innerHTML: `<b>${t}</b>`}, row));
+  if (statement) el('p', {innerHTML: 'Statement <code>s</code>: one compiled class'}, c);
+}
+const fig = steps($('figure'), {
+  names: ['Next: read the model', 'Next: connection B', 'Next: prepare', 'Next: run twice'],
+  draw: i => {
+    left.innerHTML = right.innerHTML = '';
+    label('The program calls', left);
+    el('pre', {textContent: calls[i]}, left);
+    if (i === 4) {
+      label('The results', left);
+      grid(el('div', {}, left), ['?', 'ORDER_ID', 'AMOUNT'], [[35, 3, 50], [35, 5, 40], [45, 3, 50]], {hi: r => r === 2});
+    }
+    label('Objects in the same Java process', right);
+    connection(right, 'A', i ? ['ORDERS', 'CITIES'].concat(i > 1 ? 'BIG' : []) : null, i > 2, i === 1 ? ['ORDERS', 'CITIES'] : i === 2 ? ['BIG'] : []);
+    if (i > 1) connection(right, 'B', ['ORDERS', 'CITIES'], false, []);
+  }
+});
+const panes = el('div', {className: 'panes'}, fig.picture);
+const left = el('div', {}, panes), right = el('div', {}, panes);
+fig.show(0);
+</script>
+</body>
+</html>

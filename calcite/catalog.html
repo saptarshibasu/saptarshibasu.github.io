@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en" data-db="calcite">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How does Calcite know which tables exist? - Apache Calcite internals</title>
+<meta name="description" content="The catalog of Apache Calcite is a tree of schemas in memory. How Calcite finds a table, what a table must answer, who sees a change, and how each type is stored in Java.">
+<link rel="icon" href="../assets/icon.svg">
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/theme.js"></script>
+</head>
+<body>
+<noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All databases</a></p></noscript>
+<nav aria-label="Topics"><div id="tabs"></div></nav>
+<header>
+  <h1>How does Calcite know which tables exist?</h1>
+</header>
+<main>
+  <p>Calcite stores no list of tables on disk. Each <a href="clients.html">connection</a> has a tree of
+    <b>schemas</b>, which are
+    named groups of tables, in memory. A schema is a Java object from an adapter. When a query needs a
+      table, Calcite asks these
+    objects for it.</p>
+
+  <section class="figure" id="figure" aria-label="Interactive figure: how Calcite finds the table ORDERS and its columns">
+    <ol class="steps">
+      <li><b>The connection has a tree.</b> The <b>root schema</b> is at the top and has no name. The
+        model added the schema
+        <code>SHOP</code>. Calcite added <code>metadata</code>, which describes all tables.</li>
+      <li><b>A query names <code>orders</code>.</b> Calcite first searches the default schema,
+        <code>SHOP</code>. It searches the
+        root schema only if <code>SHOP</code> has no such table.</li>
+      <li><b>Calcite asks the table for its columns.</b> The table object of the CSV adapter reads the
+        first line of the file. Each
+        name there has its type after a colon.</li>
+      <li><b>The planner asks for statistics.</b> This table does not know how many rows it has. The
+        planner then uses 100. The
+        correct number is 8.</li>
+    </ol>
+  </section>
+
+  <h2>Why it works this way</h2>
+  <p>The system behind an adapter already has a list of its tables. A second list on disk would become
+    wrong when that system
+    changes. The cost is that the program must build the tree again after each start.</p>
+
+  <h2 id="table">What a table must answer</h2>
+  <p>A table is a Java object of the interface <code>Table</code>. These are its important answers:</p>
+  <table>
+    <tr><th>Question</th><th>Method</th><th>Answer for <code>ORDERS</code></th></tr>
+    <tr><td>Which columns do you have?</td><td><code>getRowType</code></td><td><code>ORDER_ID</code>,
+      <code>CITY</code>,
+      <code>AMOUNT</code>, each with a type</td></tr>
+    <tr><td>What do you know about your rows?</td><td><code>getStatistic</code></td><td>nothing. Other
+      tables can give the number of
+      rows, unique columns, references to other tables, and the order of the rows</td></tr>
+    <tr><td>What kind of table are
+      you?</td><td><code>getJdbcTableType</code></td><td><code>TABLE</code>. It can also be a
+      <code>VIEW</code>, for example</td></tr>
+  </table>
+  <p>None of them returns rows. A table implements one more interface for this, and there is a
+    <a href="data-sources.html">choice of several</a>. The planner trusts the statistics. If a table
+      says that a column is unique and it
+    is not, the planner can make a plan with a wrong result.</p>
+  <p class="mute">Source:
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/schema/Table.java">Table.java</a>,
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/schema/Statistic.java">Statistic.java</a>,
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/prepare/RelOptTableImpl.java">RelOptTableImpl.java</a>.</p>
+
+  <h2 id="fill">Three ways to fill the tree</h2>
+  <ul>
+    <li><b>A model file.</b> It lists schemas, and for each one the Java class that makes it. This is
+      the model of the
+      examples:
+      <pre>{ "version": "1.0",
+  "defaultSchema": "SHOP",
+  "schemas": [ {
+    "name": "SHOP", "type": "custom",
+    "factory": "org.apache.calcite.adapter.file.FileSchemaFactory",
+    "operand": {"directory": "data"} } ] }</pre>
+      The adapter gets the <code>operand</code>. It makes a table from each CSV and JSON file in the
+        folder. A model can also contain
+      views, functions, types and <a href="query-planning-views.html">materialized views</a>.</li>
+    <li><b>Java code.</b> The program calls <code>add</code> on a schema of the connection.</li>
+    <li><b>SQL.</b> <code>CREATE TABLE</code> gives an error in the core of Calcite. The module
+      <code>server</code> adds it, with
+      statements for schemas, views, types and functions. Its tables are lists in memory. Both the table
+        and its rows
+      disappear when the connection closes.</li>
+  </ul>
+  <p class="mute">Source:
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/model/ModelHandler.java">ModelHandler.java</a>,
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/file/src/main/java/org/apache/calcite/adapter/file/FileSchema.java">FileSchema.java</a>,
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/server/src/main/java/org/apache/calcite/server/ServerDdlExecutor.java">ServerDdlExecutor.java</a>.</p>
+
+  <h2 id="view">A view is text</h2>
+  <p>A <b>view</b> is a table whose rows come from a query. Calcite stores the SQL text of this query.
+    When another query reads the
+    view, Calcite converts the text to a plan and replaces the view with this plan. The planner then
+      optimizes both
+    together. A query can therefore skip columns that only the view has.</p>
+  <p class="mute">Source:
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/schema/impl/ViewTable.java">ViewTable.java</a>.</p>
+
+  <h2 id="changes">Who sees a change</h2>
+  <p>This depends on the adapter, because Calcite asks it for the table in each new statement. A test
+    with the CSV adapter
+    and one open connection gave this:</p>
+  <table>
+    <tr><th>Change in the folder</th><th>Next query of the same connection</th></tr>
+    <tr><td>A new line in a file</td><td>sees the new row</td></tr>
+    <tr><td>A new file</td><td>finds the new table</td></tr>
+    <tr><td>A new column in a file</td><td>sees the new column</td></tr>
+  </table>
+  <p>An adapter that remembers what it found does not see such changes immediately. A prepared statement
+    also keeps the columns
+    that the table had when the program prepared it.</p>
+
+  <h2 id="metadata">Ask the catalog with SQL</h2>
+  <p>The schema <code>metadata</code> has two tables, <code>TABLES</code> and <code>COLUMNS</code>.
+    Their column names contain small
+    letters, so put them in quotes: <code>SELECT "tableName" FROM "metadata".TABLES</code>. Tables that
+      are directly in the
+    root schema, without a schema of their own, are not in its list.</p>
+
+  <h2 id="types">How a value of each type looks in Java</h2>
+  <p>Calcite's own engine stores a value in the Java type of this table. An adapter must supply this type.</p>
+  <table>
+    <tr><th>SQL type</th><th>Java value</th></tr>
+    <tr><td><code>INTEGER</code>, <code>BIGINT</code></td><td><code>int</code>, <code>long</code>. If
+      the value can be empty,
+      <code>Integer</code> or <code>Long</code>, which can be <code>null</code></td></tr>
+    <tr><td><code>DECIMAL</code></td><td><code>BigDecimal</code></td></tr>
+    <tr><td><code>REAL</code></td><td><code>float</code></td></tr>
+    <tr><td><code>FLOAT</code>, <code>DOUBLE</code></td><td><code>double</code> for both</td></tr>
+    <tr><td><code>CHAR</code>, <code>VARCHAR</code></td><td><code>String</code></td></tr>
+    <tr><td><code>DATE</code></td><td><code>int</code>: days since 1 January 1970</td></tr>
+    <tr><td><code>TIME</code>, <code>TIMESTAMP</code></td><td><code>int</code> and <code>long</code>:
+      milliseconds, since midnight or
+      since 1 January 1970</td></tr>
+    <tr><td><code>ARRAY</code>, <code>MAP</code></td><td><code>List</code>, <code>Map</code></td></tr>
+  </table>
+  <p>A <b>type system</b> sets the limits. With the standard one, <code>DECIMAL</code> has at most 19
+    digits, and a request for 30
+    gives 19 without an error. Times have at most three digits after the second, so <code>.123456</code>
+      becomes <code>.123</code>. A
+    project can supply other limits with the setting <code>typeSystem</code>.</p>
+  <p class="mute">Source:
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/jdbc/JavaTypeFactoryImpl.java">JavaTypeFactoryImpl.java</a>,
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/rel/type/RelDataTypeSystemImpl.java">RelDataTypeSystemImpl.java</a>.</p>
+</main>
+<script src="../assets/databases.js"></script>
+<script src="../assets/site.js"></script>
+<script src="../assets/lesson.js"></script>
+<script src="data.js"></script>
+<script>
+/* the tree of schemas, and what Calcite asks in each step */
+const tree = [['root schema', ''], ['SHOP', 'root'], ['ORDERS', 'SHOP'], ['CITIES', 'SHOP'], ['metadata', 'root'], ['TABLES', 'metadata'], ['COLUMNS', 'metadata']];
+const marks = [[], ['SHOP', 'ORDERS'], ['ORDERS'], ['ORDERS']];
+const label = (text, box) => el('p', {className: 'label', innerHTML: `<b>${text}</b>`}, box);
+const asked = [
+  box => { label('What is here', box); el('p', {textContent: 'A schema has tables, functions, types and other schemas.'}, box); },
+  box => { label('The query', box); el('pre', {textContent: 'SELECT city FROM orders'}, box); label('Where Calcite searches', box);
+    grid(el('div', {}, box), ['', 'Schema', 'Has ORDERS'], [[1, 'SHOP', 'yes'], [2, 'root schema', 'not asked']], {hi: r => !r}); },
+  box => { label('The first line of ORDERS.csv', box); el('pre', {textContent: 'ORDER_ID:int,CITY:string,\nAMOUNT:int'}, box); label('The answer', box);
+    grid(el('div', {}, box), ['Column', 'Type'], [['ORDER_ID', 'INTEGER'], ['CITY', 'VARCHAR'], ['AMOUNT', 'INTEGER']], {hi: () => true}); },
+  box => { label('The answers of the table', box);
+    grid(el('div', {}, box), ['Question', 'Answer'], [['Number of rows', 'not known, so 100'], ['Unique columns', 'not known'], ['Order of the rows', 'not known']], {hi: r => !r}); }
+];
+const fig = steps($('figure'), {
+  names: ['Next: find a table', 'Next: its columns', 'Next: its statistics'],
+  draw: i => {
+    left.innerHTML = right.innerHTML = '';
+    label('The tree of this connection', left);
+    const branch = (parent, box) => tree.filter(([, p]) => p === parent).forEach(([name]) => {
+      const key = name === 'root schema' ? 'root' : name;
+      const b = el('div', {}, box);
+      el('div', {className: 'cell' + (marks[i].includes(name) ? ' on' : ''), textContent: name, style: 'display:inline-block'}, b);
+      branch(key, el('div', {style: 'padding-left:22px'}, b));
+    });
+    branch('', left);
+    asked[i](right);
+  }
+});
+const panes = el('div', {className: 'panes'}, fig.picture);
+const left = el('div', {}, panes), right = el('div', {}, panes);
+fig.show(0);
+</script>
+</body>
+</html>

@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en" data-db="calcite">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What does Calcite keep in memory? - Apache Calcite internals</title>
+<meta name="description" content="Which steps of a query keep rows in memory in Apache Calcite, why there is no limit, and what the caches hold.">
+<link rel="icon" href="../assets/icon.svg">
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/theme.js"></script>
+</head>
+<body>
+<noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All databases</a></p></noscript>
+<nav aria-label="Topics"><div id="tabs"></div></nav>
+<header>
+  <h1>What does Calcite keep in memory?</h1>
+</header>
+<main>
+  <p>Calcite has no <b>buffer pool</b>, the part of a database that keeps pages of its files in memory.
+    It has no files. What
+    uses memory is the work of a query: some steps must keep rows until they have seen all of them. They
+      keep them as
+    ordinary Java objects, and Calcite sets no limit.</p>
+
+  <section class="figure" id="figure" aria-label="Interactive figure: four queries, and the rows that each keeps in memory">
+    <ol class="steps">
+      <li><b>A filter keeps nothing.</b> The engine reads an order, tests it, and gives it to your
+        program. It then reads the
+        next order. The size of the file does not matter.</li>
+      <li><b>A sum for each city keeps one entry for each city.</b> A <b>hash map</b> finds the entry of
+        a city quickly. The
+        engine adds the amount to the entry and does not keep the order.</li>
+      <li><b>A sort keeps every row.</b> The last order of the file can be the first of the result. The
+        engine puts all orders
+        into a tree that is sorted by amount, and only then returns the first.</li>
+      <li><b>A limit does not help by default.</b> This query needs only three orders. The plan still
+        sorts all of them and
+        then takes the first three.</li>
+    </ol>
+  </section>
+
+  <h2>Why it works this way</h2>
+  <p>Calcite's own engine is the simple answer for a program without another engine, and for joins
+    between two systems.
+    An adapter gives the heavy part of a query to the system that has the data. Only the rows of its
+      answer use memory in
+    your process.</p>
+
+  <h2 id="steps">Which steps keep rows</h2>
+  <table>
+    <tr><th>Step</th><th>What it keeps</th></tr>
+    <tr><td>Scan, filter, select columns, limit</td><td>the current row</td></tr>
+    <tr><td><code>GROUP BY</code>, <code>DISTINCT</code></td><td>one entry for each group, or for each
+      different row, in a hash
+      map</td></tr>
+    <tr><td>Sort</td><td>all rows, in a <code>TreeMap</code>, the sorted map of Java</td></tr>
+    <tr><td>Hash <a href="query-execution-joins.html">join</a></td><td>all rows of the right input, in a
+      hash map. It reads the
+      left input row by row</td></tr>
+    <tr><td>Merge join</td><td>the rows of the current key. Each input needs a sort first, if it has no
+      order, and the sort
+      keeps all rows</td></tr>
+    <tr><td>Window function, such as <code>sum(amount) OVER (...)</code></td><td>all rows, grouped by
+      the value of <code>PARTITION BY</code></td></tr>
+  </table>
+  <p class="mute">Source:
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/linq4j/src/main/java/org/apache/calcite/linq4j/EnumerableDefaults.java">EnumerableDefaults.java</a>,
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/adapter/enumerable/EnumerableWindow.java">EnumerableWindow.java</a>.</p>
+
+  <h2 id="limit">What happens when the memory is not enough</h2>
+  <p>The query fails with the <code>OutOfMemoryError</code> of Java. Many databases write rows to
+    temporary files at this
+    point. Calcite's engine has no code for this. The only limit is the size of the Java
+    <b>heap</b>, the memory for all objects of the process. You set it when you start Java, with
+      <code>-Xmx</code>. All
+    queries and your own program share it.</p>
+  <p>For this reason, do not sort or join large tables in Calcite's own engine. Use an adapter that
+    sends this work to its
+    system, or run the plan with another engine.</p>
+
+  <h2 id="top">A better sort exists, but you must add it</h2>
+  <p>The class <code>EnumerableLimitSort</code> does the sort and the limit together. It keeps only as
+    many rows as the query
+    needs, three in the figure, and drops the last one when a better row arrives. The list of standard
+      planner rules does not
+    contain its rule, <code>ENUMERABLE_LIMIT_SORT_RULE</code>. A program that builds its own planner can
+    <a href="query-planning.html">add the rule</a>.</p>
+  <p class="mute">Source:
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/adapter/enumerable/EnumerableRules.java">EnumerableRules.java</a>,
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/adapter/enumerable/EnumerableLimitSort.java">EnumerableLimitSort.java</a>.</p>
+
+  <h2 id="rows">How one row looks in memory</h2>
+  <p>In most plans, a row is a Java array, <code>Object[]</code>. Each value in it is a separate object,
+    for example an
+    <code>Integer</code> for 30. This is easy to generate code for, but it needs much more memory than
+      the number alone. A row
+    with one column is only the value, without an array.</p>
+  <p>The same row object can pass through several steps. A sort does not copy the values: its tree
+    points to the row objects
+    that the scan made.</p>
+  <p class="mute">Source:
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/adapter/enumerable/JavaRowFormat.java">JavaRowFormat.java</a>.</p>
+
+  <h2 id="clone">Tables that live in memory</h2>
+  <p>A schema can also copy its tables into memory. <code>CloneSchema</code> does
+    this for the tables of
+    another schema, for example of another database. When a query uses a table, Calcite reads
+    all its rows and stores each column separately. A column with few different values stores each value once, and a small number for
+      each row. </p>
+  <p>The copy does not stay for the next query. In a test,
+    each query copied the table again and saw the new rows, also with the setting <code>cache</code> of the schema. So a copy does not save work for a slow database.</p>
+  <p class="mute">Source:
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/adapter/clone/CloneSchema.java">CloneSchema.java</a>,
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/adapter/clone/ArrayTable.java">ArrayTable.java</a>.</p>
+
+  <h2 id="caches">The caches</h2>
+  <p>Calcite keeps no rows between queries, except those of tables and <a href="query-planning-views.html">materialized views</a> in its memory. Its caches hold generated code and small results, to save
+    time.</p>
+  <table>
+    <tr><th>Cache</th><th>Size</th><th>Why it exists</th></tr>
+    <tr><td>Compiled classes of queries</td><td>0, so it does nothing by default. Change it with
+      <code>calcite.bindable.cache.maxSize</code></td><td>to avoid the compiler when two plans give the
+        same Java text. The stages
+      before the compiler still run</td></tr>
+    <tr><td>Compiled code for facts about plans, such as row counts</td><td>1,000 classes, in
+      <code>calcite.metadata.handler.cache.maximum.size</code></td><td>the planner asks for these facts
+        many times for each query</td></tr>
+    <tr><td>Patterns of functions such as <code>RLIKE</code></td><td>1,000 for each use of a function, in
+      <code>calcite.function.cache.maxSize</code></td><td>the same pattern usually comes with each row.
+        This cache ends with
+      the query</td></tr>
+  </table>
+  <p>You set these values when you start Java, for example
+    <code>-Dcalcite.bindable.cache.maxSize=1000</code>.</p>
+  <p class="mute">Source:
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/config/CalciteSystemProperty.java">CalciteSystemProperty.java</a>.</p>
+</main>
+<script src="../assets/databases.js"></script>
+<script src="../assets/site.js"></script>
+<script src="../assets/lesson.js"></script>
+<script src="data.js"></script>
+<script>
+/* four queries over the same eight orders, and what the heap holds when the engine has read the whole file */
+const byAmount = [...orders].sort((a, b) => b[2] - a[2]);
+const sums = {};
+orders.forEach(([, city, amount]) => { sums[city] = (sums[city] || 0) + amount; });
+const cases = [
+  ['SELECT * FROM orders\nWHERE amount > 20', 'One row at a time', [orders[7]]],
+  ['SELECT city, sum(amount)\nFROM orders GROUP BY city', 'A hash map with one entry for each city', null],
+  ['SELECT * FROM orders\nORDER BY amount DESC', 'A sorted tree with all orders', byAmount],
+  ['SELECT * FROM orders\nORDER BY amount DESC LIMIT 3', 'The same tree. The result uses three orders', byAmount]
+];
+const fig = steps($('figure'), {
+  names: ['Next: a sum', 'Next: a sort', 'Next: a limit'],
+  draw: i => {
+    left.innerHTML = right.innerHTML = '';
+    const [sql, text, rows] = cases[i];
+    el('p', {className: 'label', innerHTML: '<b>The query</b>'}, left);
+    el('pre', {textContent: sql}, left);
+    el('p', {className: 'mute', textContent: 'The file has eight orders. The engine is at the last one.'}, left);
+    el('p', {className: 'label', innerHTML: `<b>In memory.</b> ${text}`}, right);
+    const box = el('div', {className: 'cells'}, right);
+    if (rows) rows.forEach((o, n) => orderCell(box, o, i === 3 && n > 2 ? ' free' : ' on'));
+    else Object.entries(sums).forEach(([city, sum]) => el('div', {className: 'cell on', innerHTML: `<b>${city}</b> ${sum}`}, box));
+  }
+});
+const panes = el('div', {className: 'panes'}, fig.picture);
+const left = el('div', {}, panes), right = el('div', {}, panes);
+fig.show(0);
+</script>
+</body>
+</html>

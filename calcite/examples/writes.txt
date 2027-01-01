@@ -1,0 +1,40 @@
+# a CSV table cannot change
+INSERT INTO orders VALUES (9, 'Oslo', 5);
+
+# a table of another database: Calcite sends the whole statement
+!set model={examples}/two-systems.json
+!other CREATE TABLE sales (city VARCHAR(20), amount INTEGER)
+!sent
+INSERT INTO db.sales VALUES ('Rome', 7), ('Berlin', 30);
+UPDATE db.sales SET amount = 0 WHERE city = 'Rome';
+INSERT INTO db.sales SELECT city, amount + 1 FROM db.sales;
+DELETE FROM db.sales WHERE amount > 30;
+!other SELECT * FROM sales
+
+# rows from one system cannot go into a table of another
+!set model={examples}/two-systems.json
+!other CREATE TABLE sales (city VARCHAR(20), amount INTEGER)
+EXPLAIN PLAN FOR INSERT INTO db.sales SELECT city, amount FROM orders;
+INSERT INTO db.sales SELECT city, amount FROM orders;
+
+# a table in memory
+!set parserFactory=org.apache.calcite.server.ServerDdlExecutor#PARSER_FACTORY
+!connect empty
+CREATE TABLE t (a INTEGER NOT NULL, b VARCHAR(3) DEFAULT 'z');
+INSERT INTO t (a) VALUES (1), (2);
+INSERT INTO t VALUES (3, 'too long');
+INSERT INTO t (b) VALUES ('x');
+UPDATE t SET b = 'q' WHERE a = 2;
+DELETE FROM t WHERE a = 1;
+SELECT * FROM t;
+EXPLAIN PLAN FOR UPDATE t SET b = 'q' WHERE a = 2;
+MERGE INTO t USING (VALUES (2, 'm')) AS s(a, b) ON t.a = s.a WHEN MATCHED THEN UPDATE SET b = s.b;
+
+# an error after the first row
+!set parserFactory=org.apache.calcite.server.ServerDdlExecutor#PARSER_FACTORY
+!connect empty
+CREATE TABLE t (a INTEGER);
+CREATE TABLE s (a INTEGER);
+INSERT INTO s VALUES (2), (0), (1);
+INSERT INTO t SELECT 10 / a FROM s;
+SELECT * FROM t;

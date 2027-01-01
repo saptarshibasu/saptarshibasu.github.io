@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en" data-db="calcite">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What is Apache Calcite? - Apache Calcite internals</title>
+<meta name="description" content="Apache Calcite in one figure: a file, the description of a table, a query and its plan. With key facts, and what your program must supply.">
+<link rel="icon" href="../assets/icon.svg">
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/theme.js"></script>
+</head>
+<body>
+<noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All databases</a></p></noscript>
+<nav aria-label="Topics"><div id="tabs"></div></nav>
+<header>
+  <h1>What is Apache Calcite?</h1>
+</header>
+<main>
+  <p>Calcite is a <b>framework</b>: a set of Java parts from which other projects build a database or a query
+    tool. It understands SQL and decides how to run each query. It is not a complete database, because it
+    keeps no data.</p>
+
+  <section class="figure" id="figure" aria-label="Interactive figure: a file with eight orders, and what Calcite adds to it">
+    <ol class="steps">
+      <li><b>The data is not in Calcite.</b> Eight orders are in <code>ORDERS.csv</code>, a text file on your
+        disk. Calcite knows nothing about them yet.</li>
+      <li><b>An adapter describes the data to Calcite.</b> An <b>adapter</b> is Java code for one kind
+        of data.
+        This one tells Calcite the name of the table, its columns, and how to get its rows. The rows stay in
+        the file.</li>
+      <li><b>Calcite turns SQL into a plan.</b> The <b>plan</b> is the list of steps that compute the result.
+        Read it from the bottom. Calcite moved the filter into the step that reads the file.</li>
+      <li><b>Something must run the plan.</b> Calcite can do it: it writes a small Java program for this query
+        and runs it. The result has three rows. Many projects stop after the plan instead, and run it with
+        an engine of their own.</li>
+    </ol>
+  </section>
+
+  <h2 id="split">What Calcite does, and what you must supply</h2>
+  <p>A complete database has more parts than Calcite. The program that uses Calcite must supply the
+    others, or connect a system that has them. An adapter can do this for the data.</p>
+  <table>
+    <tr><th>Need</th><th>Who does it</th></tr>
+    <tr><td>Read SQL, and check its names and types</td><td>Calcite:
+      <a href="parsing.html">parsing</a></td></tr>
+    <tr><td>Choose a good plan</td><td>Calcite: <a href="query-planning.html">query planning</a>. You can add
+      rules and costs of your own</td></tr>
+    <tr><td>Run the plan</td><td>Calcite, in one thread and in memory, or another engine:
+      <a href="query-execution.html">query execution</a></td></tr>
+    <tr><td>Store the rows, and find them through an index</td><td>The system behind the adapter</td></tr>
+    <tr><td>Say which tables exist</td><td>You, in a configuration file or in Java code, each time the
+      program starts.
+      Calcite holds the <a href="catalog.html">descriptions</a> only in memory</td></tr>
+    <tr><td>Transactions, and repair after a crash</td><td>The system behind the adapter. Calcite cannot
+      commit
+      or undo a group of changes</td></tr>
+    <tr><td>Accept connections from a network</td><td>Your program, or <b>Avatica</b>, a separate project that
+      Calcite uses for its connections</td></tr>
+    <tr><td>Check users and their permissions</td><td>Your program</td></tr>
+    <tr><td>Divide one query among several machines</td><td>The engine that runs the plan. A Calcite plan can
+      say how rows are divided, but Calcite's own engine has no step that moves them</td></tr>
+  </table>
+  <p class="mute">Source: <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/README.md">README.md</a>,
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/site/_docs/index.md">index.md</a>,
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/jdbc/CalciteMetaImpl.java">CalciteMetaImpl.java</a>.</p>
+
+  <h2 id="uses">Three ways to use it</h2>
+  <ul>
+    <li><b>As a planner.</b> Your database gives Calcite a query and gets a plan. Your own engine runs it.
+      The project's <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/site/_docs/powered_by.md">list of users</a> names Apache Hive, Apache Flink
+      and others that do this.</li>
+    <li><b>As one SQL entrance to several systems.</b> Each system has an adapter. One query can
+      <a href="data-sources.html">join a table of each</a>.</li>
+    <li><b>As a small engine.</b> A Java program gives Calcite its files or its objects in memory, and asks
+      questions in SQL. The examples on these pages work like this.</li>
+  </ul>
+
+  <h2>What happens to a request?</h2>
+  <div id="map"></div>
+
+  <h2>Key facts in one table</h2>
+  <table class="facts">
+    <tr><th>What it is</th><td>A framework: a parser, a planner, an engine and adapters, which you can use
+      separately</td></tr>
+    <tr><th>Data model</th><td>Tables with typed columns. A column can also hold lists, maps and
+      rows</td></tr>
+    <tr><th>Query language</th><td>SQL, or <a href="extensions.html"><code>RelBuilder</code></a>, which
+      builds a
+      query with function calls in Java</td></tr>
+    <tr><th>Runs as</th><td>A library inside your Java program. Programs can use it through JDBC, the standard
+      Java interface for databases</td></tr>
+    <tr><th>Written in</th><td>Java. Version 8 or newer can run it</td></tr>
+    <tr><th>Storage</th><td>None. Adapters read files, other databases and Java objects</td></tr>
+    <tr><th>Transactions</th><td>None. <code>commit</code> gives an error</td></tr>
+    <tr><th>Durability</th><td>None of its own. The system behind the adapter keeps the data</td></tr>
+    <tr><th>Execution</th><td>Java code written for each query. It handles one row at a time, in the thread
+      that asks for the rows</td></tr>
+    <tr><th>Indexes</th><td>None. An adapter can use those of its system</td></tr>
+    <tr><th>License</th><td>Apache License 2.0</td></tr>
+  </table>
+  <p class="mute">Source: <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/build.gradle.kts">build.gradle.kts</a>,
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/settings.gradle.kts">settings.gradle.kts</a>,
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/jdbc/CalciteConnectionImpl.java">CalciteConnectionImpl.java</a>,
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/adapter/enumerable/EnumerableInterpretable.java">EnumerableInterpretable.java</a>,
+    <a href="https://github.com/apache/calcite/tree/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/LICENSE">LICENSE</a>.</p>
+</main>
+<script src="../assets/databases.js"></script>
+<script src="../assets/site.js"></script>
+<script src="../assets/lesson.js"></script>
+<script src="data.js"></script>
+<script>
+/* the file, its description, the plan and the result */
+const passes = ([, , amount]) => amount > 20;
+const totals = {};
+orders.filter(passes).forEach(([, city, amount]) => { totals[city] = (totals[city] || 0) + amount; });
+const result = Object.entries(totals).sort((a, b) => b[1] - a[1]);
+const plan = [['Sort', 'largest total first'], ['Aggregate', 'one sum for each city'],
+  ['Scan', 'read CITY and AMOUNT, and keep amounts above 20']];
+const label = (text, box) => el('p', {className: 'label', innerHTML: `<b>${text}</b>`}, box);
+const fig = steps($('figure'), {
+  names: ['Next: describe the data', 'Next: send a query', 'Next: run the plan'],
+  draw: i => {
+    left.innerHTML = right.innerHTML = '';
+    label('ORDERS.csv, on your disk', left);
+    grid(el('div', {}, left), columns, orders, i > 1 ? {hi: (r, c) => c > 0 && passes(orders[r]), dim: (r, c) => c === 0 || !passes(orders[r])} : {});
+    if (!i) return;
+    if (i === 1) {
+      label('What Calcite knows now', right);
+      grid(el('div', {}, right), ['Table ORDERS', ''], [['ORDER_ID', 'INTEGER'], ['CITY', 'VARCHAR, a text'],
+        ['AMOUNT', 'INTEGER'], ['To get rows', 'call the CSV adapter']]);
+      return;
+    }
+    label('The query', right);
+    el('pre', {textContent: query}, right);
+    if (i === 2) {
+      label('The plan', right);
+      grid(el('div', {}, right), ['Step', 'What it does'], plan, {hi: r => r === 2});
+      return;
+    }
+    label('The result', right);
+    grid(el('div', {}, right), ['CITY', 'TOTAL'], result, {hi: () => true});
+  }
+});
+const panes = el('div', {className: 'panes'}, fig.picture);
+const left = el('div', {}, panes), right = el('div', {}, panes);
+fig.show(0);
+</script>
+</body>
+</html>

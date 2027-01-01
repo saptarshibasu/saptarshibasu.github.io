@@ -1,0 +1,15 @@
+# tables from a JSON and a CSV file
+!set model=inline:{version: '1.0', defaultSchema: 'F', schemas: [{name: 'F', type: 'custom', factory: 'org.apache.calcite.adapter.file.FileSchemaFactory', operand: {directory: '{examples}/files'}}]}
+EXPLAIN PLAN WITH TYPE FOR SELECT * FROM doc;
+SELECT * FROM doc;
+SELECT * FROM "ORDER";
+SELECT * FROM nulls;
+SELECT * FROM more;
+SELECT a, a IS NULL AS a_null, b, b IS NULL AS b_null FROM texts;
+
+# the same query on a file and on another database
+!set model={examples}/two-systems.json
+!other CREATE TABLE orders (order_id INTEGER, city VARCHAR(20), amount INTEGER)
+!sent
+EXPLAIN PLAN FOR SELECT city FROM shop.orders WHERE amount > 20;
+EXPLAIN PLAN FOR SELECT city FROM db.orders WHERE amount > 20;

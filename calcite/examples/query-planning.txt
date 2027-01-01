@@ -1,0 +1,15 @@
+# the alternatives that the cost-based planner keeps, with their cost
+!sets SELECT city FROM orders WHERE amount > 20
+
+# the cost in EXPLAIN
+EXPLAIN PLAN INCLUDING ALL ATTRIBUTES FOR SELECT city FROM orders WHERE amount > 20;
+
+# three tables with a known number of rows, written in different orders
+!demo sizes
+
+# one rule in the other planner
+!demo hep
+
+# a subquery becomes a join
+!stages
+SELECT o.city FROM orders o WHERE o.amount > (SELECT avg(i.amount) FROM orders i WHERE i.city = o.city);

@@ -148,5 +148,41 @@ const DATABASES = [
       omit: ['storage.html', 'indexes.html', 'transactions.html', 'recovery.html', 'replication.html',
         'distributed-queries.html']
     })
+  },
+  {
+    id: 'calcite',
+    name: 'Apache Calcite',
+    repo: 'apache/calcite', // owner/name on GitHub
+    summary: 'SQL parser, query optimizer and adapters in Java, for programs that keep the data elsewhere.',
+    version: '1.44.0-SNAPSHOT',
+    source: 'https://github.com/apache/calcite/tree/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b',
+    date: '2027-01-01', // of that commit
+    deep: [
+      ['query-planning.html#traits', 'Traits and conventions'],
+      ['query-planning.html#cost', 'Cost model'],
+      ['query-planning-views.html#lattice', 'Lattices'],
+      ['query-execution.html#code', 'Code generation'],
+      ['query-execution-joins.html#subquery', 'Decorrelation'],
+      ['data-sources-jdbc.html', 'Push down to JDBC'],
+      ['extensions.html#parts', 'Planner and RelBuilder']
+    ],
+    pages: pagesFor({
+      omit: ['storage.html', 'indexes.html', 'transactions.html', 'recovery.html',
+        'partitioning.html', 'replication.html', 'distributed-queries.html']
+    }),
+    parts: {
+      'query-planning.html': [
+        ['query-planning.html', 'Rules and costs'],
+        ['query-planning-views.html', 'Materialized views']
+      ],
+      'data-sources.html': [
+        ['data-sources.html', 'Files and adapters'],
+        ['data-sources-jdbc.html', 'Other databases (JDBC)']
+      ],
+      'query-execution.html': [
+        ['query-execution.html', 'Steps and rows'],
+        ['query-execution-joins.html', 'Joins and groups']
+      ]
+    }
   }
 ];

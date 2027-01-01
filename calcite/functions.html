@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en" data-db="calcite">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How does Calcite compute an expression? - Apache Calcite internals</title>
+<meta name="description" content="How Apache Calcite finds a function, writes Java code for an expression, handles NULL, and adds your own functions. Also the results that surprise: overflow, averages and division by zero.">
+<link rel="icon" href="../assets/icon.svg">
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/theme.js"></script>
+</head>
+<body>
+<noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All databases</a></p></noscript>
+<nav aria-label="Topics"><div id="tabs"></div></nav>
+<header>
+  <h1>How does Calcite compute an expression?</h1>
+</header>
+<main>
+  <p>An <b>expression</b> is a part of a query that gives one value, such as <code>amount + 1</code>.
+    Calcite finds the function for each
+    name and operator, and writes the whole expression as Java code into the
+      <a href="query-execution.html#code">class of the
+    query</a>. Expressions with fixed values are different: Calcite computes them before the query runs.</p>
+
+  <section class="figure" id="figure" aria-label="Interactive figure: from an expression to Java code and to its value">
+    <ol class="steps">
+      <li><b>An expression is a tree.</b> The <code>+</code> has two inputs: the result of
+        <code>char_length</code>, and the column
+        <code>AMOUNT</code>.</li>
+      <li><b>Calcite finds each function.</b> It searches for the name and the types of the inputs. The
+        function also says which type it
+        returns. Here both functions return <code>INTEGER</code>.</li>
+      <li><b>It writes Java code.</b> <code>char_length</code> becomes a call of a method. The
+        <code>+</code> becomes the <code>+</code>
+        of Java. A test for <code>null</code> comes first.</li>
+      <li><b>The code runs for each row.</b> For Berlin with 30, the value is 6 + 30. If the city is
+        <code>NULL</code>, the test stops
+        there, and the value is <code>NULL</code>.</li>
+    </ol>
+  </section>
+
+  <h2>Why it works this way</h2>
+  <p>The Java compiler and the Java virtual machine already make fast code, so Calcite does not need its
+    own. An expression is also data for
+    the planner. It can change <code>amount &gt; 10 + 10</code> into <code>amount &gt; 20</code>, or
+      write it as SQL for another
+    database.</p>
+
+  <h2 id="find">Where the functions are</h2>
+  <p>Databases have different functions, and some have the same name with another meaning. Calcite puts
+    them into <b>libraries</b>, and
+    the setting <code>fun</code> selects them. Without it, only the standard library is active:</p>
+  <pre>SELECT nvl(city, 'x') FROM orders
+-- No match found for function signature NVL(&lt;CHARACTER&gt;, &lt;CHARACTER&gt;)
+
+jdbc:calcite:fun=standard,oracle      -- now it works</pre>
+  <p>Other values are, for example, <code>postgresql</code>, <code>mysql</code>, <code>bigquery</code>
+    and <code>spark</code>.</p>
+  <p class="mute">Source:
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/sql/fun/SqlLibrary.java">SqlLibrary.java</a>,
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/sql/fun/SqlStdOperatorTable.java">SqlStdOperatorTable.java</a>,
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/sql/fun/SqlLibraryOperators.java">SqlLibraryOperators.java</a>.</p>
+
+  <h2 id="code">From a function to Java</h2>
+  <p>The class <code>RexImpTable</code> has an entry for each function that Calcite's own engine can
+    run. The entry writes the Java code.
+    For many functions, this is a call of a method in <code>SqlFunctions</code>, such as
+      <code>SqlFunctions.upper</code>. Your
+    Java profiler shows these names.</p>
+  <p>A function without an entry can still be in a query if another system computes it. The JDBC adapter
+    writes its name into the SQL
+    for the other database.</p>
+  <p class="mute">Source:
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/adapter/enumerable/RexImpTable.java">RexImpTable.java</a>,
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/runtime/SqlFunctions.java">SqlFunctions.java</a>.</p>
+
+  <h2 id="null">NULL</h2>
+  <p>Each type in Calcite says if its value can be <code>NULL</code>. For a column that cannot, the code
+    has no test and uses
+    <code>int</code>. For the others, each function has a rule. With the most frequent rule, the result
+      is <code>NULL</code> if one input
+    is <code>NULL</code>. <code>COALESCE</code> and <code>AND</code> have their own rules.</p>
+  <p class="mute">Source:
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/adapter/enumerable/NullPolicy.java">NullPolicy.java</a>.</p>
+
+  <h2 id="before">What Calcite computes before the query runs</h2>
+  <ul>
+    <li>A condition that is always true disappears, and so does a second copy of the same condition.</li>
+    <li><code>amount &gt; 20 AND amount &lt; 10</code> can never be true. The plan becomes an empty list
+      of rows, and Calcite does not read
+      the table.</li>
+    <li><code>avg(amount)</code> becomes a sum and a count, which are easier to combine.</li>
+  </ul>
+  <p class="mute">Source:
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/rex/RexSimplify.java">RexSimplify.java</a>,
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/rel/rules/AggregateReduceFunctionsRule.java">AggregateReduceFunctionsRule.java</a>.</p>
+
+  <h2 id="surprise">Results that surprise</h2>
+  <table>
+    <tr><th>Expression</th><th>Result</th><th>Why, and what to do</th></tr>
+    <tr><td><code>2147483647 + 1</code></td><td>-2147483648</td><td>an <code>INTEGER</code> that is too
+      large starts again at the smallest
+      number, as in Java. Use <code>BIGINT</code>. With <code>conformance=BIG_QUERY</code>, this is an
+        error</td></tr>
+    <tr><td><code>avg(amount)</code></td><td>28, not 28.125</td><td>the average of an
+      <code>INTEGER</code> is an <code>INTEGER</code>. Use
+      <code>avg(CAST(amount AS DOUBLE))</code></td></tr>
+    <tr><td><code>7 / 2</code></td><td>3</td><td>both are integers. <code>7 / 2.0</code> gives 3.5</td></tr>
+    <tr><td><code>'a' = 'a  '</code></td><td>true</td><td>a text in quotes has the type
+      <code>CHAR</code>, and spaces at its end do not
+      count. With <code>VARCHAR</code> the result is false</td></tr>
+  </table>
+  <p><b>A test before a division does not always protect it.</b> This query fails with <code>/ by
+    zero</code>, because Calcite can compute
+    both sides of <code>AND</code>:</p>
+  <pre>SELECT amount FROM orders WHERE amount &lt;&gt; 30 AND 10 / (amount - 30) &gt; 1</pre>
+  <p><code>CASE WHEN amount = 30 THEN FALSE ELSE 10 / (amount - 30) &gt; 1 END</code> is safe. But it
+    does not help for fixed values: Calcite
+    computes <code>1 / 0</code> at the start, also in a part of <code>CASE</code> that no row needs.</p>
+
+  <h2 id="own">Add your own function</h2>
+  <p>A static Java method is enough. This example makes the method <code>Integer.bitCount</code> a
+    function with the name
+    <code>BITS</code>:</p>
+  <pre>schema.add("BITS", ScalarFunctionImpl.create(Integer.class, "bitCount"));
+
+SELECT bits(amount) FROM orders</pre>
+  <ul>
+    <li>If a row can have <code>NULL</code>, use <code>Integer</code> for the input and not
+      <code>int</code>. In the test,
+      <code>bits(NULL)</code> failed with a <code>NullPointerException</code>.</li>
+    <li>A function with a name that Calcite already has can replace it. In the test, a query used the
+      new <code>UPPER</code> of the
+      schema and not the normal one.</li>
+    <li>For a new sum or average, write a class with the methods <code>init</code>, <code>add</code> and
+      <code>result</code>.
+      <code>init</code> makes the start value of a group, and <code>add</code> changes it for each row.</li>
+  </ul>
+  <p class="mute">Source:
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/schema/impl/ScalarFunctionImpl.java">ScalarFunctionImpl.java</a>,
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/schema/impl/AggregateFunctionImpl.java">AggregateFunctionImpl.java</a>.</p>
+</main>
+<script src="../assets/databases.js"></script>
+<script src="../assets/site.js"></script>
+<script src="../assets/lesson.js"></script>
+<script src="data.js"></script>
+<script>
+/* one expression: its tree, its types, its Java code and its values */
+const label = (text, box) => el('p', {className: 'label', innerHTML: `<b>${text}</b>`}, box);
+const tree = [[0, '+', ': INTEGER'], [1, 'char_length', ': INTEGER'], [2, 'CITY', ': VARCHAR'], [1, 'AMOUNT', ': INTEGER']];
+const code = `city == null || amount == null
+  ? null
+  : SqlFunctions.charLength(city) + amount`;
+const fig = steps($('figure'), {
+  names: ['Next: the functions', 'Next: the code', 'Next: the values'],
+  draw: i => {
+    left.innerHTML = right.innerHTML = '';
+    label('The tree', left);
+    tree.forEach(([depth, text, type]) => {
+      const line = el('div', {style: `padding-left:${depth * 20}px`}, left);
+      el('div', {className: 'cell' + (i === 1 ? ' on' : ''), style: 'display:inline-block', textContent: text + (i ? type : '')}, line);
+    });
+    label('The expression', right);
+    el('pre', {textContent: 'char_length(city) + amount'}, right);
+    if (i > 1) {
+      label('The Java code, with shorter names', right);
+      el('pre', {textContent: code}, right);
+    }
+    if (i > 2) {
+      label('Two rows', right);
+      grid(el('div', {}, right), ['CITY', 'AMOUNT', 'Value'], [['Berlin', 30, 36], ['NULL', 10, 'NULL']], {hi: (r, c) => c === 2});
+    }
+  }
+});
+const panes = el('div', {className: 'panes'}, fig.picture);
+const left = el('div', {}, panes), right = el('div', {}, panes);
+fig.show(0);
+</script>
+</body>
+</html>

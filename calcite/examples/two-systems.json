@@ -1,0 +1,20 @@
+{
+  "version": "1.0",
+  "defaultSchema": "SHOP",
+  "schemas": [
+    {
+      "name": "SHOP",
+      "type": "custom",
+      "factory": "org.apache.calcite.adapter.file.FileSchemaFactory",
+      "operand": {"directory": "data"}
+    },
+    {
+      "name": "DB",
+      "type": "jdbc",
+      "jdbcDriver": "org.hsqldb.jdbcDriver",
+      "jdbcUrl": "jdbc:hsqldb:mem:shop",
+      "jdbcUser": "SA",
+      "jdbcSchema": "PUBLIC"
+    }
+  ]
+}

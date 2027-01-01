@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en" data-db="calcite">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How does Calcite choose a plan? - Apache Calcite internals</title>
+<meta name="description" content="How the planners of Apache Calcite work: rules, groups of equal plans, the cost, the order of joins, and why the number of rows decides.">
+<link rel="icon" href="../assets/icon.svg">
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/theme.js"></script>
+</head>
+<body>
+<noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All databases</a></p></noscript>
+<nav aria-label="Topics"><div id="tabs"></div></nav>
+<header>
+  <h1>How does Calcite choose a plan?</h1>
+</header>
+<main>
+  <p>A <b>plan</b> is a tree of steps that gives the result of a query. Many plans give the same result,
+    and some are much faster.
+    Calcite starts with one plan. It uses small <b>rules</b> to make other plans, gives each one a
+      <b>cost</b>, and takes the
+    cheapest. An adapter adds rules, so that the planner also knows what the adapter's system can do.</p>
+
+  <section class="figure" id="figure" aria-label="Interactive figure: rules change the plan of one query, and the planner compares the costs">
+    <ol class="steps">
+      <li><b>This is the first plan</b> of <code>SELECT city FROM orders WHERE amount &gt; 20</code>. Each line is one
+        step, and the last line runs first. Two parts of this plan are a problem. Later steps change them.</li>
+      <li><b>A rule of the CSV adapter makes a smaller scan.</b> A color shows each line that the rule changes. The
+        number leads to the reason below the plans. The rule is <code>CsvProjectTableScanRule</code>.</li>
+      <li><b>Rules of Calcite's own engine add steps that can run.</b> They are <code>EnumerableProjectRule</code> and
+        <code>EnumerableFilterRule</code>.</li>
+      <li><b>The planner compares the costs.</b> It did not delete the old steps. All plans that give the same rows are
+        in one <b>group</b>, and the figure shows some of them. The cost is a number of rows, and it includes the
+        steps below. The planner starts at the top group and takes the cheapest plan of each
+        group that it needs, shown in color.</li>
+      <li><b>Other rules join two steps.</b> They run after the choice and do not compare costs. The result is the
+        plan that Calcite runs.</li>
+    </ol>
+  </section>
+
+  <h2>Why it works this way</h2>
+  <p>Groups save work. If a filter has three possible inputs with the same rows, the planner stores one
+    filter above one group, and
+    not three plans. And a new rule needs no change in the planner, so a project can add its own rules.</p>
+
+  <h2 id="rules">What a rule is</h2>
+  <p>A rule has a pattern and an action. The pattern describes some steps, for example a filter directly
+    above a project. When the
+    planner finds them, it calls the action. The action makes other steps with the same result:</p>
+  <pre>before                         after FILTER_PROJECT_TRANSPOSE
+Filter(amount > 20)            Project(city, amount)
+  Project(city, amount)          Filter(amount > 20)
+    TableScan(orders)              TableScan(orders)</pre>
+  <p>The class <code>CoreRules</code> has the general rules. They move filters down, remove steps that
+    do nothing, join two steps
+    into one, and change the order of joins. Other rules choose how to run a step, such as a join with a
+      hash table.</p>
+  <p class="mute">Source:
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/rel/rules/CoreRules.java">CoreRules.java</a>,
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/plan/RelOptRules.java">RelOptRules.java</a>.</p>
+
+  <h2 id="two">Two planners</h2>
+  <table>
+    <tr><th></th><th><code>VolcanoPlanner</code></th><th><code>HepPlanner</code></th></tr>
+    <tr><td>What a rule does</td><td>adds a plan to a group</td><td>replaces the old steps</td></tr>
+    <tr><td>Cost</td><td>compares all plans</td><td>does not choose by cost</td></tr>
+    <tr><td>Good for</td><td>a choice, such as the order of joins</td><td>changes that always help</td></tr>
+  </table>
+  <p>A normal query uses both, in this order:</p>
+  <ol>
+    <li><code>HepPlanner</code> changes each subquery into a join. If the
+      subquery uses a column of the query around it, this is a special join. It runs its right side again for each row of the left.</li>
+    <li>A separate step tries to change the special join into a normal one.</li>
+    <li>Another step removes columns that nobody reads.</li>
+    <li><code>VolcanoPlanner</code> makes the groups of the figure, and chooses.</li>
+    <li><code>HepPlanner</code> joins filters and projects into <code>Calc</code> steps.</li>
+  </ol>
+  <p>A program can supply its own list of steps and rules instead.</p>
+  <p class="mute">Source: <code>standard</code> in
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/tools/Programs.java">Programs.java</a>,
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/plan/volcano/VolcanoPlanner.java">VolcanoPlanner.java</a>,
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/plan/hep/HepPlanner.java">HepPlanner.java</a>.</p>
+
+  <h2 id="traits">Who runs a step: the convention</h2>
+  <p>Each step has a <b>convention</b>, which says who can run it. <code>NONE</code> means nobody yet:
+    this is a logical step.
+    <code>ENUMERABLE</code> means Calcite's own engine. The JDBC adapter has one convention for each
+      database.</p>
+  <p>The planner must deliver the top step in <code>ENUMERABLE</code>. If a step has a different
+    convention, a converter must be
+    between them. For example, <code>JdbcToEnumerableConverter</code> sends SQL to the other database
+      and returns its rows. If
+    no rule can make the necessary step, the query fails with <code>There are not enough rules to
+      produce a node with desired
+    properties</code>.</p>
+  <p>The order of the rows is a similar property. A merge join needs sorted inputs, so the planner adds
+    a sort if an input does not have
+    this order already.</p>
+  <p class="mute">Source:
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/plan/Convention.java">Convention.java</a>,
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/plan/RelTrait.java">RelTrait.java</a>.</p>
+
+  <h2 id="cost">The cost is a number of rows</h2>
+  <p>A cost has three parts: rows, processor work, and reads and writes. But the comparison of
+    <code>VolcanoPlanner</code> uses only the
+    rows. In the example, two plans for the whole query have the same cost:</p>
+  <table>
+    <tr><th>Plan</th><th>Rows</th><th>Processor</th></tr>
+    <tr><td>The scan reads two columns, and Calcite filters</td><td>180</td><td>230.8</td></tr>
+    <tr><td>The scan reads two columns and filters itself</td><td>180</td><td>180.8</td></tr>
+  </table>
+  <p>The second plan has the smaller processor number, but the planner does not look at it. It keeps the
+    first plan, because it found
+    that one earlier.</p>
+  <p>These numbers come from estimates. If the planner knows nothing about the data, it uses fixed values:</p>
+  <table>
+    <tr><th>What</th><th>Expected</th></tr>
+    <tr><td>Rows of a table without statistics</td><td>100</td></tr>
+    <tr><td>Part of the rows that pass <code>=</code></td><td>15%</td></tr>
+    <tr><td>Part that pass another comparison, such as <code>&gt;</code></td><td>50%</td></tr>
+    <tr><td>Part that pass <code>IS NOT NULL</code></td><td>90%</td></tr>
+    <tr><td>Part that pass any other condition</td><td>25%</td></tr>
+  </table>
+  <p>So the first way to get better plans is to return <a href="catalog.html#table">the number of
+    rows</a> from each table.</p>
+  <p class="mute">Source: <code>isLt</code> in
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/plan/volcano/VolcanoCost.java">VolcanoCost.java</a>,
+    <code>guessSelectivity</code> in
+      <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/rel/metadata/RelMdUtil.java">RelMdUtil.java</a>.</p>
+
+  <h2 id="joins">The order of joins</h2>
+  <p>Rules exchange the two sides of a join, and change which tables it joins first. In a test with
+    tables of 1,000,000, 1,000 and 10
+    rows, four different ways to write the query gave the same plan. It joins the two small tables first.</p>
+  <p>More tables mean more plans and more time. For queries with many joins, Calcite also has
+    <code>LoptOptimizeJoinRule</code>, which adds one table after another and does not try all orders.
+      It is not in the standard
+    list, so a program must add it.</p>
+  <p class="mute">Source:
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/rel/rules/JoinPushThroughJoinRule.java">JoinPushThroughJoinRule.java</a>,
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/rel/rules/LoptOptimizeJoinRule.java">LoptOptimizeJoinRule.java</a>.</p>
+
+  <h2 id="look">See and change the choice</h2>
+  <ul>
+    <li><code>EXPLAIN PLAN FOR</code> before a query shows the chosen plan. <code>EXPLAIN PLAN INCLUDING
+      ALL ATTRIBUTES FOR</code> adds
+      the expected rows and the cost.</li>
+    <li><code>Hook.PLANNER</code> gives a program the planner before it starts. The program can then add
+      or remove rules.</li>
+    <li>A stored result can replace a part of the plan. <a href="query-planning-views.html">Materialized
+      views</a> explain
+      this.</li>
+  </ul>
+</main>
+<script src="../assets/databases.js"></script>
+<script src="../assets/site.js"></script>
+<script src="../assets/lesson.js"></script>
+<script src="data.js"></script>
+<script src="query-planning.js"></script>
+</body>
+</html>

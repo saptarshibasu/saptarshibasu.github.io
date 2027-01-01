@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en" data-db="calcite">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How do you change Calcite itself? - Apache Calcite internals</title>
+<meta name="description" content="How to build Apache Calcite, which files to change for a rule, a function, a grammar change or a dialect, how its tests work, and what a pull request needs.">
+<link rel="icon" href="../assets/icon.svg">
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/theme.js"></script>
+</head>
+<body>
+<noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All databases</a></p></noscript>
+<nav aria-label="Topics"><div id="tabs"></div></nav>
+<header>
+  <h1>How do you change Calcite itself?</h1>
+</header>
+<main>
+  <p>You need Java and Git. Build the project, change one part, add a test, and run the tests of that
+    part. Most tests are a SQL
+    statement and its correct plan or result. Before the code, the project wants an issue in Jira, the
+      web page where it keeps its
+    list of work.</p>
+
+  <h2 id="build">Build it</h2>
+  <pre>git clone https://github.com/apache/calcite.git
+cd calcite
+./gradlew build -x test     # build and check the style, without tests
+./sqlline                   # open a SQL prompt</pre>
+  <p>On Windows, write <code>gradlew</code> and <code>sqlline</code> without <code>./</code>. The build
+    tool is Gradle, and the script
+    <code>gradlew</code> gets the correct version of it.</p>
+  <p>Two versions of Java take part. You start Gradle with Java 8, 11, 17, 21 or 24, and the tests run
+    on that one. The code is compiled
+    with Java 25, which Gradle downloads if it does not find it. The finished classes must still run on
+      Java 8, so your change cannot use newer
+    parts of the Java library.</p>
+
+  <h2 id="tasks">Find the files to change</h2>
+  <p>The paths start at <code>core/src/main</code>, if no other module is named. The packages are in
+    <code>java/org/apache/calcite</code>. <a href="source-map.html">Source map</a> describes them.</p>
+  <table>
+    <tr><th>Task</th><th>Change</th><th>Test</th></tr>
+    <tr><td>A <a href="query-planning.html#rules">planner rule</a></td><td>a new class in
+      <code>rel/rules</code>, and a constant for it in
+      <code>CoreRules</code></td><td><code>RelOptRulesTest</code></td></tr>
+    <tr><td>A <a href="functions.html#find">function</a></td><td><code>SqlStdOperatorTable</code>, or
+      <code>SqlLibraryOperators</code> if only
+      some databases have it. Its code: <code>SqlFunctions</code> and <code>RexImpTable</code>. Its
+        description:
+      <code>site/_docs/reference.md</code></td><td><code>SqlOperatorTest</code> in
+        <code>testkit</code></td></tr>
+    <tr><td>The <a href="parsing.html#grammar">grammar</a></td><td><code>codegen/templates/Parser.jj</code></td>
+      <td><code>SqlParserTest</code> in <code>testkit</code></td></tr>
+    <tr><td>A <a href="parsing.html#names">check of names or
+      types</a></td><td><code>sql/validate/SqlValidatorImpl</code></td>
+      <td><code>SqlValidatorTest</code></td></tr>
+    <tr><td>From the SQL tree to the first plan</td><td><code>sql2rel/SqlToRelConverter</code></td>
+      <td><code>SqlToRelConverterTest</code></td></tr>
+    <tr><td>A step of <a href="query-execution.html">Calcite's
+      engine</a></td><td><code>adapter/enumerable</code></td>
+      <td>a file <code>.iq</code></td></tr>
+    <tr><td>SQL for <a href="data-sources-jdbc.html#dialect">another database</a></td><td>its class in
+      <code>sql/dialect</code></td>
+      <td><code>RelToSqlConverterTest</code></td></tr>
+  </table>
+
+  <h2 id="test">Run the tests</h2>
+  <p>Start with the class for your change. The option <code>-x</code> skips a separate group of tests,
+    which would otherwise run each
+    time:</p>
+  <pre>./gradlew :core:test --tests RelOptRulesTest -x testModelClassLoading
+./gradlew :core:test --tests CoreQuidemTest -x testModelClassLoading
+./gradlew build             # everything, before the pull request</pre>
+  <p>The tests use the language Turkish by default. This is on purpose: in Turkish, the capital form of
+    <code>i</code> is not
+    <code>I</code>, so code that changes letters without a fixed language fails here.</p>
+
+  <h2 id="iq">A test in SQL</h2>
+  <p>A file with a name such as <code>offset.iq</code> is a list of statements with their results. A
+    separate project, Quidem, runs it. This is a part of that file:</p>
+  <pre>!use post
+!set outputformat mysql
+
+select *
+from (values (1), (2), (3), (4)) as t(x)
+offset 1 + abs(-1) rows;
++---+
+| X |
++---+
+| 3 |
+| 4 |
++---+
+(2 rows)
+
+!ok</pre>
+  <ul>
+    <li><code>!use</code> selects a connection with test tables.</li>
+    <li><code>!ok</code> compares the rows with the lines above it. <code>!plan</code> compares the plan.</li>
+    <li>You do not have to type the result. The test writes the real output to the folder
+      <code>build/quidem</code> of the module. Read it, and copy
+      it if it is correct.</li>
+  </ul>
+  <p class="mute">Source: <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/test/resources/sql/offset.iq">offset.iq</a>,
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/testkit/src/main/java/org/apache/calcite/test/QuidemTest.java">QuidemTest.java</a>.</p>
+
+  <h2 id="plan">A test of a rule</h2>
+  <p>The Java method has the query and the rule. The correct plans are in an XML file with the same name
+    as the class:</p>
+  <pre>@Test void testSortRemoveConstantKeyDoesNotRemoveOrderByRand() {
+  final String sql = "SELECT ename FROM emp ORDER BY RAND()";
+  sql(sql)
+      .withRule(CoreRules.SORT_REMOVE_CONSTANT_KEYS)
+      .checkUnchanged();
+}</pre>
+  <p><code>check()</code> expects that the rule changes the plan, and <code>checkUnchanged()</code>
+    expects that it does not. Write the method
+    and run it. It fails, and it writes the file <code>RelOptRulesTest_actual.xml</code> to the folder
+      <code>build/diffrepo</code> of the module. Compare this file
+    with <code>RelOptRulesTest.xml</code> in <code>core/src/test/resources</code>, and copy the new part
+      if the plans are correct. The tests in the
+    XML file must be in a fixed order, which the new file already has.</p>
+  <p class="mute">Source:
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/test/java/org/apache/calcite/test/RelOptRulesTest.java">RelOptRulesTest.java</a>,
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/testkit/src/main/java/org/apache/calcite/test/DiffRepository.java">DiffRepository.java</a>.</p>
+
+  <h2 id="checks">Checks that often fail</h2>
+  <table>
+    <tr><th>Check</th><th>What to do</th></tr>
+    <tr><td>Style of the code</td><td><code>./gradlew style</code> corrects what it can and names the
+      rest</td></tr>
+    <tr><td><code>LintTest</code></td><td>correct spaces at the end of a line, tabs, and the form of the
+      comments</td></tr>
+    <tr><td><code>DocumentationTest</code></td><td>add each new function and key word to
+      <code>reference.md</code></td></tr>
+    <tr><td>Values that can be null</td><td>mark them with <code>@Nullable</code>, then run
+      <code>./gradlew -PenableErrorprone classes jmhClasses</code></td></tr>
+  </table>
+
+  <h2 id="pr">What a pull request needs</h2>
+  <ul>
+    <li><b>An issue first.</b> Create it in Jira some time before the code, so that others can comment.
+      Corrections of spelling need no
+      issue.</li>
+    <li><b>One title in three places.</b> The issue, the pull request and the commit have the same
+      title, for example
+      <code>[CALCITE-1234] Validator should not close model file</code>. It says what the user sees, not
+        which class changed.</li>
+    <li><b>One commit</b> when you open the pull request, and a test for the change.</li>
+    <li><b>More commits for corrections.</b> Add them on top, so that the reviewer sees what is new. Do
+      not push with
+      <code>--force</code>, except in the first ten minutes or when a reviewer asks for it.</li>
+    <li><b>Questions</b> go to the
+      <a href="https://mail-archives.apache.org/mod_mbox/calcite-dev/">email list of the developers</a>,
+      not to one person.</li>
+  </ul>
+  <p class="mute">Source: <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/site/develop/index.md">develop/index.md</a>,
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/site/_docs/howto.md">howto.md</a>,
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/.github/pull_request_template.md">pull_request_template.md</a>. These rules can change,
+      so read the current version.</p>
+</main>
+<script src="../assets/databases.js"></script>
+<script src="../assets/site.js"></script>
+</body>
+</html>

@@ -1,0 +1,32 @@
+# the set of functions
+SELECT nvl(city, 'x') AS c FROM orders WHERE order_id = 1;
+!set fun=standard,oracle
+SELECT nvl(city, 'x') AS c FROM orders WHERE order_id = 1;
+
+# results that surprise
+SELECT avg(amount) AS a, avg(CAST(amount AS DOUBLE)) AS b, 7 / 2 AS c, 7 / 2.0 AS d FROM orders;
+SELECT 2147483647 + 1 AS x;
+SELECT 'a' = 'a  ' AS fixed, CAST('a' AS VARCHAR) = CAST('a  ' AS VARCHAR) AS variable;
+SELECT 0.1 + 0.2 = 0.3 AS exact, 0.1e0 + 0.2e0 = 0.3e0 AS approximate;
+!set conformance=BIG_QUERY
+SELECT 2147483647 + 1 AS x;
+
+# NULL
+SELECT city || NULL AS x, coalesce(NULL, 'b') AS y, NULL = NULL AS z FROM orders WHERE order_id = 1;
+
+# division by zero, and a test that should prevent it
+SELECT amount FROM orders WHERE amount <> 30 AND 10 / (amount - 30) > 1;
+SELECT amount FROM orders WHERE CASE WHEN amount = 30 THEN FALSE ELSE 100 / (amount - 30) > 5 END;
+SELECT CASE WHEN amount > 1000 THEN 1 / 0 ELSE 1 END AS x FROM orders WHERE order_id = 1;
+
+# what the planner computes before the query runs
+EXPLAIN PLAN FOR SELECT city FROM orders WHERE 1 = 1 AND amount > 10 + 10 AND (city = 'Rome' OR city = 'Rome');
+EXPLAIN PLAN FOR SELECT city FROM orders WHERE amount > 20 AND amount < 10;
+EXPLAIN PLAN FOR SELECT avg(amount) AS a FROM orders;
+
+# functions that a program adds
+!demo functions
+
+# an expression in the Java code
+!java
+SELECT char_length(city) + amount AS n FROM orders WHERE order_id = 1;

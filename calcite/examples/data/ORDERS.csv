@@ -1,0 +1,9 @@
+ORDER_ID:int,CITY:string,AMOUNT:int
+1,Berlin,30
+2,Paris,10
+3,Berlin,50
+4,Rome,25
+5,Paris,40
+6,Rome,15
+7,Berlin,20
+8,Paris,35

@@ -1,0 +1,12 @@
+# the parts without a connection
+!demo parts
+
+# a table that applies a condition itself
+!demo table
+
+# one more rule for the planner
+!demo rule
+
+# a model may only name classes that the process permits
+!set model=inline:{version: '1.0', schemas: [{name: 'S', type: 'custom', factory: 'java.util.ArrayList'}]}
+SELECT 1;
