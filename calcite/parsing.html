@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en" data-db="calcite">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How does Calcite read a query? - Apache Calcite internals</title>
+<meta name="description" content="How Apache Calcite reads SQL: the grammar and the tree, the checks of names and types, the conversions it adds, its error messages, and the first plan.">
+<link rel="icon" href="../assets/icon.svg">
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/theme.js"></script>
+</head>
+<body>
+<noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All databases</a></p></noscript>
+<nav aria-label="Topics"><div id="tabs"></div></nav>
+<header>
+  <h1>How does Calcite read a query?</h1>
+</header>
+<main>
+  <p>Calcite reads a query in three steps. The <b>parser</b> changes the text into a tree. The
+    <b>validator</b> finds what each name in
+    the tree means, and checks the types. The converter then makes the first plan. Most mistakes in the
+      text give an error in
+    one of the first two steps, before Calcite reads a row.</p>
+
+  <section class="figure" id="figure" aria-label="Interactive figure: the tree of one query, and what the validator adds to it">
+    <ol class="steps">
+      <li><b>The parser makes a tree.</b> It knows only the grammar. <code>AMOUNT</code> is a name here, and
+        <code>'20'</code> is a text. The parser does not know if the table exists.</li>
+      <li><b>The validator starts at <code>FROM</code>.</b> It asks the
+        <a href="catalog.html">catalog</a> for <code>ORDERS</code>. Now it
+        knows which columns the query can use.</li>
+      <li><b>It finds each column.</b> It searches the tables of <code>FROM</code> for the name, and
+        writes the table in
+        front of it. The column also gives the type.</li>
+      <li><b>It checks each operator.</b> A number and a text cannot be compared. The validator adds a
+        <code>CAST</code>,
+        which changes the text to a number.</li>
+    </ol>
+  </section>
+
+  <h2>Why it works this way</h2>
+  <p>A parser that needs no catalog can read SQL for any system. A program can use only this part of
+    Calcite, for example to find the
+    tables that a query names. The checks are a separate step, and they need the tables.</p>
+
+  <h2 id="grammar">The grammar is a template</h2>
+  <p>A tool named JavaCC writes the Java code of the parser. It reads a grammar file,
+    <code>Parser.jj</code>. This file is a template with empty places. Another tool fills them before
+      JavaCC starts.</p>
+  <p>A project can therefore add its own words and statements without a copy of the whole grammar.
+    Calcite uses this itself. Its
+    module <code>server</code> adds <code>CREATE TABLE</code>, and its module <code>babel</code> accepts
+      more forms from other
+    databases.</p>
+  <p class="mute">Source: <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/codegen/templates/Parser.jj">Parser.jj</a>,
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/codegen/default_config.fmpp">default_config.fmpp</a>,
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/server/src/main/codegen/config.fmpp">config.fmpp of server</a>.</p>
+
+  <h2 id="tree">The tree</h2>
+  <p>Each part of the text becomes a <code>SqlNode</code>, a Java object. Each object keeps its line and
+    column in the text, so a later
+    error can show the place. There are three frequent kinds:</p>
+  <table>
+    <tr><th>Class</th><th>What it is</th><th>Example</th></tr>
+    <tr><td><code>SqlIdentifier</code></td><td>a name</td><td><code>orders.amount</code></td></tr>
+    <tr><td><code>SqlLiteral</code></td><td>a value in the text</td><td><code>'20'</code></td></tr>
+    <tr><td><code>SqlCall</code></td><td>an operator with its inputs. <code>SELECT</code> is one too</td>
+      <td><code>amount &gt; '20'</code></td></tr>
+  </table>
+  <p>Calcite can also write a tree as text again, in the SQL form of another database. The
+    JDBC adapter uses this.</p>
+
+  <h2 id="names">How a name gets its meaning</h2>
+  <p>The same name can mean different things in different parts of a query. The validator keeps a
+    <b>scope</b> for each part: the
+    list of things that a name can mean there. It works in this order: <code>FROM</code>,
+      <code>WHERE</code>, <code>GROUP
+    BY</code>, the list after <code>SELECT</code>, <code>HAVING</code>, <code>ORDER BY</code>.</p>
+  <p>This explains a frequent surprise. In <code>SELECT amount AS a FROM orders WHERE a &gt; 3</code>,
+    the scope of
+    <code>WHERE</code> contains only the columns of <code>orders</code>, so <code>a</code> is an error.
+      <code>ORDER BY a</code> is
+    correct, because its scope also contains the names from the <code>SELECT</code> list.</p>
+  <p>A subquery has its own scope. If a name is not there, the validator continues in the scope of the
+    query around it.</p>
+  <p class="mute">Source:
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/sql/validate/SqlValidatorImpl.java">SqlValidatorImpl.java</a>,
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/sql/validate/SqlValidatorScope.java">SqlValidatorScope.java</a>.</p>
+
+  <h2 id="types">Types that do not match</h2>
+  <p>If the types of an operator do not match, the validator tries to add a <code>CAST</code>. In a
+    comparison of a text with a number,
+    it changes the text. The setting <code>typeCoercion=false</code> stops these conversions.</p>
+  <p>The check looks at types and not at values. So <code>amount &gt; 'twenty'</code> is a correct query
+    for the validator. It fails later
+    with a Java error, <code>NumberFormatException: For input string: "twenty"</code>.</p>
+  <p>The validator also replaces some functions with simpler ones. <code>COALESCE(city, 'x')</code>
+    becomes a <code>CASE</code>
+    expression, for example. Later steps then have fewer forms to know.</p>
+  <p class="mute">Source:
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/sql/validate/implicit/TypeCoercionImpl.java">TypeCoercionImpl.java</a>,
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/sql/fun/SqlCoalesceFunction.java">SqlCoalesceFunction.java</a>.</p>
+
+  <h2 id="errors">Which step gives which error</h2>
+  <table>
+    <tr><th>Step</th><th>Query</th><th>Message</th></tr>
+    <tr><td>Parser</td><td><code>SELECT value FROM orders</code></td><td><code>parse failed: Encountered
+      "value"</code>.
+      <code>VALUE</code> is a reserved word. Write <code>"VALUE"</code> in quotes for a column with this
+        name</td></tr>
+    <tr><td rowspan="4">Validator</td><td><code>SELECT town FROM orders</code></td><td><code>Column
+      'TOWN' not found in any
+      table</code></td></tr>
+    <tr><td><code>SELECT amount FROM orders o JOIN orders p ON ...</code></td><td><code>Column 'AMOUNT'
+      is ambiguous</code>: both
+      tables have it</td></tr>
+    <tr><td><code>SELECT nosuch(city) FROM orders</code></td><td><code>No match found for function signature
+      NOSUCH(&lt;CHARACTER&gt;)</code></td></tr>
+    <tr><td><code>SELECT city, amount FROM orders GROUP BY city</code></td><td><code>Expression 'AMOUNT'
+      is not being
+      grouped</code></td></tr>
+  </table>
+  <p>The third message also appears for a correct function that is not in the
+    set of functions that the
+    connection uses.</p>
+
+  <h2 id="strict">How strict the rules are</h2>
+  <p>Databases do not agree on every rule. The setting <code>conformance</code> selects a set of rules.
+    For example, <code>SELECT
+    city AS a, count(*) FROM orders GROUP BY a</code> is an error with the value <code>DEFAULT</code>
+      and correct with
+    <code>LENIENT</code>. Other values follow one database, such as <code>MYSQL_5</code>.</p>
+  <p class="mute">Source:
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/sql/validate/SqlConformanceEnum.java">SqlConformanceEnum.java</a>.</p>
+
+  <h2 id="convert">From the tree to the first plan</h2>
+  <p>The class <code>SqlToRelConverter</code> changes the checked tree into a plan. Most parts have one
+    clear step: <code>WHERE</code>
+    becomes a <code>Filter</code>, and <code>GROUP BY</code> becomes an <code>Aggregate</code>. Three
+      cases are different:</p>
+  <ul>
+    <li><b>A view</b> is replaced with the plan of its query.</li>
+    <li><b>A list</b> such as <code>amount IN (1, 2, 3)</code> becomes <code>OR</code> conditions if it
+      has less than 20 values. A longer
+      list becomes a small table, and the planner can join with it.</li>
+    <li><b>A subquery</b> stays inside the condition at first. The planner then
+      changes it into a join.</li>
+  </ul>
+  <p class="mute">Source:
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/sql2rel/SqlToRelConverter.java">SqlToRelConverter.java</a>.</p>
+</main>
+<script src="../assets/databases.js"></script>
+<script src="../assets/site.js"></script>
+<script src="../assets/lesson.js"></script>
+<script src="data.js"></script>
+<script>
+/* the tree of one query, with what each step adds */
+const label = (text, box) => el('p', {className: 'label', innerHTML: `<b>${text}</b>`}, box);
+/* depth, text in each of the four steps, and the steps that change it */
+const nodes = [
+  [0, ['SELECT'], []],
+  [1, ['CITY', 'CITY', 'ORDERS.CITY: VARCHAR'], [2]],
+  [1, ['FROM'], []],
+  [2, ['ORDERS', 'SHOP.ORDERS'], [1]],
+  [1, ['WHERE'], []],
+  [2, ['>', '>', '>', '>: BOOLEAN'], [3]],
+  [3, ['AMOUNT', 'AMOUNT', 'ORDERS.AMOUNT: INTEGER'], [2]],
+  [3, ["'20'", "'20'", "'20': CHAR(2)", "CAST('20' AS INTEGER)"], [3]]
+];
+const knows = [
+  ['Nothing about tables', []],
+  ['The columns of ORDERS', [['ORDER_ID', 'INTEGER'], ['CITY', 'VARCHAR'], ['AMOUNT', 'INTEGER']]],
+  ['The type of each name', [['CITY', 'VARCHAR'], ['AMOUNT', 'INTEGER']]],
+  ['The types of > now match', [['AMOUNT', 'INTEGER'], ['CAST', 'INTEGER']]]
+];
+const fig = steps($('figure'), {
+  names: ['Next: the table', 'Next: the columns', 'Next: the types'],
+  draw: i => {
+    left.innerHTML = right.innerHTML = '';
+    label('The tree', left);
+    nodes.forEach(([depth, texts, changed]) => {
+      const line = el('div', {style: `padding-left:${depth * 18}px`}, left);
+      el('div', {className: 'cell' + (changed.includes(i) ? ' on' : ''), style: 'display:inline-block', textContent: texts[Math.min(i, texts.length - 1)]}, line);
+    });
+    label('The query', right);
+    el('pre', {textContent: "SELECT city FROM orders\nWHERE amount > '20'"}, right);
+    label('What this step knows', right);
+    const [text, rows] = knows[i];
+    el('p', {textContent: text}, right);
+    if (rows.length) grid(el('div', {}, right), ['Name', 'Type'], rows, {hi: () => true});
+  }
+});
+const panes = el('div', {className: 'panes'}, fig.picture);
+const left = el('div', {}, panes), right = el('div', {}, panes);
+fig.show(0);
+</script>
+</body>
+</html>
