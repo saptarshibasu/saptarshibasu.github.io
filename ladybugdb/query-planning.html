@@ -136,13 +136,11 @@
   <h2 id="rules">The rewrite rules of the optimizer</h2>
   <p>The result of the planner is a tree of steps, the <b>logical plan</b>. The optimizer then changes
     the tree with fixed rules, always in the same order. Most rules do not compare costs. The filter
-    rule sometimes does: for a list of keys, it chooses between an index and a full scan. Choose a rule.</p>
+    rule sometimes does: for a list of keys, it chooses between an index and a full scan. Choose a rule. A color shows each line that the
+    rule changes, and the number leads to the reason.</p>
   <div class="card">
     <div class="list" id="rule"></div>
-    <div class="two">
-      <div><b>Before</b><pre id="ruleA"></pre></div>
-      <div><b>After</b><pre id="ruleB"></pre></div>
-    </div>
+    <div id="rulePlan"></div>
     <p id="ruleText"></p>
     <p class="mute">These are short versions of the plans. The top step runs last. All rules in order: <a
       href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/optimizer/optimizer.cpp">optimizer.cpp</a>.</p>

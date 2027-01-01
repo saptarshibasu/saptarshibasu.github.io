@@ -124,6 +124,12 @@ The crate folders and the files listed in `source-map.js`, all checked to exist.
 - `datafusion/physical-optimizer/src/optimizer.rs`
 - `datafusion/physical-optimizer/src/join_selection.rs`
 - `datafusion/optimizer/src/existence_join_to_aggregate.rs`
+- `datafusion/optimizer/src/extract_equijoin_predicate.rs`
+- `datafusion/optimizer/src/decorrelate_predicate_subquery.rs`
+- `datafusion/optimizer/src/optimize_projections/mod.rs`
+- `datafusion/physical-optimizer/src/filter_pushdown.rs`
+- `datafusion/physical-optimizer/src/projection_pushdown.rs`
+- `datafusion/physical-optimizer/src/ensure_requirements/mod.rs`
 - `datafusion/optimizer/src/replace_filter_top1.rs`
 
 ## query-execution.html

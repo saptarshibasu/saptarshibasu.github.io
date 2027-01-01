@@ -138,6 +138,8 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as profile:
         sys.exit()
     text = answer(profile, base + urlencode(query))
 server.shutdown()
+if hasattr(sys.stdout, 'reconfigure'):
+    sys.stdout.reconfigure(encoding='utf-8')
 print(text)
 good = ', 0 problems' in text
 if good and passed and now and now == files_now():
