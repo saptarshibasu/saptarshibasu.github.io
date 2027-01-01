@@ -26,18 +26,17 @@ WHERE amount &gt; 10 + 10
   AND city IN (SELECT name FROM cities WHERE country = 'DE')</pre>
   <section class="figure" id="figure" aria-label="Interactive figure: four rules change the plan of one query">
     <ol class="steps">
-      <li><b>This is the plan as you wrote it.</b> The last line runs first. The filter computes 10 + 10, and
-        uses the subquery to test each city.</li>
-      <li><b>A rule computes the constant.</b> 10 + 10 becomes 20, once for the whole query.</li>
-      <li><b>A rule changes the subquery into a join.</b> The name of this join is <b>semi join</b>. It keeps an
-        order if its city has a match in the other table.</li>
-      <li><b>A rule moves the filter below the join</b>, next to the table. The join gets fewer orders. The
-        scan gets a copy of the filter, to skip parts of the file. The filter itself still tests each row.</li>
-      <li><b>A later rule removes columns that no operator needs.</b> The table has the columns
-        <code>order_id</code>, <code>city</code> and <code>amount</code>. The result and the join need
-          <code>city</code>, and the filter needs <code>amount</code>.</li>
-      <li><b>The scan reads only two columns.</b> The projection, the operator that selects columns, then
-        removes <code>amount</code>.</li>
+      <li><b>This is the plan as you wrote it.</b> Each line is one operator, and the last line runs first. Three
+        parts of this plan are not efficient. Later steps change them.</li>
+      <li><b>A rule computes the constant.</b> A color shows each line that the rule changes. The number leads to
+        the reason below the plans.</li>
+      <li><b>A rule changes the subquery into a join.</b> The name of this join is <b>semi join</b>.</li>
+      <li><b>A rule moves the filter below the join.</b> The filter still tests each row, but before the join and not
+        after it.</li>
+      <li><b>A rule removes columns that no operator needs.</b> A <b>projection</b> is a list of columns to keep. The
+        scan of <code>orders</code> now reads two of its three columns.</li>
+      <li><b>Compare the first plan with the last one.</b> The result is the same. On the right, the step numbers show
+        where each line changed.</li>
     </ol>
   </section>
 
@@ -50,17 +49,16 @@ WHERE amount &gt; 10 + 10
     Write the join that removes most rows first.</p>
   <p>The planner decides only which side of each join the engine holds in memory.</p>
 
-  <h2>The same query in nine steps, with the physical plan</h2>
+  <h2>The same query with every rule that changes its plan</h2>
   <p>The figure omits some steps. This is the complete path to the <b>physical plan</b>, which names the code
-    for each step. For example, the first rule adds a cast, a change of the type. The second rule moves it to
-    the constant.</p>
+    for each step. The buttons are the rules in the order in which they run. A rule with a check mark has already run.</p>
   <div class="card">
-    <div class="row"><button id="prev">Back</button><button id="next">Next step</button>
-      <span class="mute" id="ruleNo"></span></div>
-    <p><b id="rule"></b><br><span id="ruleText"></span></p>
-    <div class="side"><pre id="rulePlan"></pre></div>
-    <p class="mute">From <code>EXPLAIN VERBOSE</code>, which prints the plan after every rule. This page
-      omits the aliases.</p>
+    <div class="jump" id="path"></div>
+    <div class="row"><button id="prev">Back</button><button id="next">Next step</button></div>
+    <p><b id="rule"></b></p>
+    <div id="rulePlan"></div>
+    <p class="mute">From <code>EXPLAIN VERBOSE</code>, which prints the plan after every rule. Rules that do not change
+      this plan are not here. This page omits the aliases, and a change of the type of the text 'DE'.</p>
   </div>
 
   <h2 id="stages">The four stages, and what each one does</h2>
@@ -89,7 +87,7 @@ WHERE amount &gt; 10 + 10
     memory. This is the smaller input, by bytes, or by rows if the bytes are not known.</p>
   <div class="card">
     <div class="row" id="joins"></div>
-    <pre id="joinPlan"></pre>
+    <div id="joinPlan"></div>
     <p id="joinText"></p>
     <p class="mute">big has 100,000 rows, mid 1,000, small 1. Source:
       <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/physical-optimizer/src/join_selection.rs">join_selection.rs</a>.</p>

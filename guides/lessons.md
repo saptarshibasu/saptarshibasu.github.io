@@ -48,6 +48,9 @@ Load `assets/lesson.js` after `site.js`. In the script of the page:
 
 - `steps(box, {names, draw})` returns `{picture, show}`. Fill `picture`, then call `show(0)`.
   `draw(i)` draws step `i`.
+- `rulePlans(plans)` draws a plan before and after each rule of an optimizer. Use it for each figure in which a rule
+  changes a plan. Mark every line that is different, and give for each change what the rule did and why. The comment
+  in `assets/lesson.js` explains the fields.
 - `names` are the labels of the Next button. Each says what comes next, such as "Next: commit".
 - `<button class="term" data-means="...">` shows the meaning of a word below its paragraph.
 - Drawings: `cells` with `cell` (`on`, `changed`, `free`), `panes`, `bars`, `tree`, `label`.

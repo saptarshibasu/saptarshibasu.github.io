@@ -80,27 +80,33 @@ $('isStep').onclick = () => {
 $('isReset').onclick = resetIs;
 resetIs();
 
-/* rewrite rules, in the order in which they run */
+/* rewrite rules, in the order in which they run: name, plan before, plan after, changes, more about the rule.
+   rulePlans in lesson.js explains the fields of a change */
 const rules = [
   ['1. Remove a join that adds nothing', 'RETURN e.since\n  JOIN on b\n    EXTEND a -> b\n      SCAN a\n    SCAN b', 'RETURN e.since\n  EXTEND a -> b\n    SCAN a',
-    'The query does not use b, so the engine does not have to read its table.'],
+    [{kind: 'removed', from: [1, 4], text: 'The join only adds the properties of b. The query does not use them, so the engine does not have to read the table of b.'}], ''],
   ['2. Answer a count from metadata', 'COUNT(*)\n  EXTEND a -> b\n    SCAN a', 'COUNT FROM TABLE Follows',
-    'The engine knows the number of relationships and does not have to read them.'],
+    [{kind: 'changed', from: [0, 1, 2], to: [0], text: 'One step replaces three. The engine knows the number of relationships and does not have to read them.'}], ''],
   ['3. Move filters down', 'FILTER p.id = 7\n  EXTEND p -> q\n    SCAN p', 'EXTEND p -> q\n  INDEX LOOKUP p.id = 7',
-    'Filter as early as possible. This rule also chooses an index for the filter and skips partitions. It lets a scan skip each segment, a part of a column, whose smallest and largest value show that no row can match.'],
+    [{kind: 'moved', from: [0], to: [1], was: 'p.id = 7', now: 'p.id = 7', text: 'The filter is now below the extend. The extend gets one node, and not every node of the table.'},
+      {kind: 'changed', from: [2], to: [1], was: 'SCAN p', now: 'INDEX LOOKUP', text: 'The engine finds the node with the index of the primary key, and does not read the full table.'}],
+    'This rule also skips partitions. It lets a scan skip each segment, a part of a column, whose smallest and largest value show that no row can match.'],
   ['4. Read only the necessary columns', 'RETURN p.name\n  SCAN p (all properties)', 'RETURN p.name\n  SCAN p (name)',
-    'The engine does not read columns that no step uses. It also does not copy them into hash tables.'],
+    [{kind: 'changed', from: [1], to: [1], was: '(all properties)', now: '(name)', text: 'The engine does not read columns that no step uses. It also does not copy them into hash tables.'}], ''],
   ['5. Move LIMIT down', 'LIMIT 10\n  RETURN p.name\n    SCAN p', 'LIMIT 10\n  RETURN p.name\n    SCAN p (stop early)',
-    'The steps below learn how many rows are sufficient, if this is safe.'],
+    [{kind: 'changed', from: [2], to: [2], now: '(stop early)', text: 'The scan learns how many rows are sufficient, if this is safe. It does not have to read the full table.'}], ''],
   ['6. Send node IDs to the other side of a join', 'JOIN on b\n  EXTEND a -> b\n  FILTER b.age > 60\n    SCAN b', 'JOIN on b\n  EXTEND a -> b (only marked b)\n  MARK the b that were found\n    FILTER b.age > 60\n      SCAN b',
-    'One side runs first and marks its nodes in a list, the semi-mask. The other side can then skip the nodes without a mark.'],
+    [{kind: 'new', to: [2], text: 'This side of the join runs first. The new step writes each b that the filter keeps into a list, the semi-mask. This is the mark.'},
+      {kind: 'changed', from: [1], to: [1], now: '(only marked b)', text: 'The other side skips each b without a mark. The join would remove these rows later.'}], ''],
   ['7. Sort and limit together', 'LIMIT 10\n  ORDER BY p.age\n    SCAN p', 'TOP 10 BY p.age\n  SCAN p',
-    'The engine keeps only the best 10 rows in memory, so it does not have to sort all rows. If the query returns other columns, the engine can read them later, only for these rows.'],
+    [{kind: 'changed', from: [0, 1], to: [0], text: 'One step replaces two. It keeps only the best 10 rows in memory, so the engine does not have to sort all rows.'}],
+    'If the query returns other columns, the engine can read them later, only for these rows.'],
   ['8. Decide where to flatten', 'COUNT(*) per a\n  EXTEND a -> b\n    SCAN a', 'COUNT(*) per a\n  EXTEND a -> b (neighbors stay a list)\n    SCAN a',
+    [{kind: 'changed', from: [1], to: [1], now: '(neighbors stay a list)', text: 'The count needs only the length of the list. So the extend does not make one row for each neighbor.'}],
     'To keep the neighbors of a node as one list is factorization. To flatten is to make single rows from the list. The rules before this one work on a plan with single rows. This rule puts the lists back, and flattens a list only where a step needs single rows.']
 ];
 choices($('rule'), rules.map(r => r[0]), i => {
-  $('ruleA').textContent = rules[i][1];
-  $('ruleB').textContent = rules[i][2];
-  $('ruleText').textContent = rules[i][3];
+  const [, before, after, changes, text] = rules[i];
+  rulePlans([{plan: before}, {plan: after, changes}]).draw($('rulePlan'), 1);
+  $('ruleText').textContent = text;
 });

@@ -54,9 +54,11 @@ async function open(path, width) {
   return {frame, w, d: w.document, errors};
 }
 
+// rgb() has values up to 255. A mixed color is color(srgb ...), with values up to 1
 const light = colour => {
-  const [r, g, b] = colour.match(/[\d.]+/g).map(Number)
-    .map(v => (v /= 255) <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
+  const most = colour.startsWith('color(') ? 1 : 255;
+  const [r, g, b] = colour.match(/\d[\d.]*(e-\d+)?/g).map(Number)
+    .map(v => (v /= most) <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
   return .2126 * r + .7152 * g + .0722 * b;
 };
 function checkContrast(name, {w, d}, theme) {
