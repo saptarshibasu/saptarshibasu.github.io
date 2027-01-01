@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en" data-db="calcite">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How does a query become rows? - Apache Calcite internals</title>
+<meta name="description" content="The stages of one query in Apache Calcite, with the real output of each: the tree, the checked statement, the plans, the Java code and the rows.">
+<link rel="icon" href="../assets/icon.svg">
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/theme.js"></script>
+</head>
+<body>
+<noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All databases</a></p></noscript>
+<nav aria-label="Topics"><div id="tabs"></div></nav>
+<header>
+  <h1>How does a query become rows?</h1>
+</header>
+<main>
+  <p>Calcite changes the text of a query into a <b>plan</b>, the list of steps that make the result. It then
+    writes a Java program from the plan, and runs it. This page follows one query through each stage.</p>
+
+  <section class="figure" id="figure" aria-label="Interactive figure: the stages of one query, with the output of each">
+    <ol class="steps">
+      <li><b>Parse.</b> The <b>parser</b> divides the text into its parts and makes a tree of them. It
+        does not
+        know if the table or the columns exist. It changes names to capital letters.</li>
+      <li><b>Validate.</b> The <b>validator</b> searches for each name in the descriptions of the tables.
+        It finds
+        the type of each expression. Each column now has the name of its table.</li>
+      <li><b>Convert.</b> The converter makes the first plan. Each line gets its rows from the line below it.
+        The plan says what to do, but not which code does it. <code>$2</code> is column 2 of the input,
+        counted from 0.</li>
+      <li><b>Optimize.</b> The planner searches for a cheaper plan with the same result. In the first plan,
+        the scan returns all columns, and a separate step removes the small amounts.</li>
+      <li><b>The scan now includes the filter.</b> It returns only two columns of the orders above 20. Lines
+        that start with <code>Enumerable</code> are steps of Calcite's own engine. A rule of the CSV adapter
+        made this scan.</li>
+      <li><b>Generate.</b> Each step of the plan writes its part of one Java class. The figure shows the
+        important lines of it, with shorter names. The full class is longer.</li>
+      <li><b>Run.</b> A small compiler inside the process, Janino, compiles the class. The program then reads
+        the file and returns the rows.</li>
+    </ol>
+  </section>
+
+  <h2>Why so many stages?</h2>
+  <p>You write only <b>what</b> you want. Calcite chooses <b>how</b> to get it. Each stage answers one
+    question:
+    what does the text say, do the names exist, which plan is cheapest, and which code does the work?</p>
+  <p>The separate stages also let a project use only some of them. Many projects take the plan after the
+    Optimize
+    stage and run it with their own engine. Others start with a plan that they built in Java, without SQL.
+    See how to use the parts separately.</p>
+
+  <h2 id="read">How to read the first plan</h2>
+  <p>Read from the last line to the first.</p>
+  <table>
+    <tr><th>Line</th><th>What it does here</th></tr>
+    <tr><td><code>CsvTableScan</code></td><td>reads the orders from the file, with all three columns</td></tr>
+    <tr><td><code>LogicalFilter</code></td><td>keeps the orders above 20</td></tr>
+    <tr><td><code>LogicalProject</code></td><td>keeps the columns <code>CITY</code> and
+      <code>AMOUNT</code></td></tr>
+    <tr><td><code>LogicalAggregate</code></td><td>makes one sum for each city. <code>{0}</code> is the group
+      column, and <code>$1</code> is the column of the sum</td></tr>
+    <tr><td><code>LogicalSort</code></td><td>puts the largest total first</td></tr>
+  </table>
+  <p><code>Logical</code> in a name means that no code can run this step yet. The scan has no such name,
+    because the table of this adapter supplies its own scan step.</p>
+
+  <h2 id="wrong">Which stage finds which mistake</h2>
+  <table>
+    <tr><th>Mistake</th><th>Stage</th><th>Message</th></tr>
+    <tr><td><code>... FROM orders WHERE;</code></td><td>Parse</td>
+      <td><code>parse failed: Encountered "&lt;EOF&gt;" at line 1, column 29.</code></td></tr>
+    <tr><td><code>SELECT citty ...</code></td><td>Validate</td>
+      <td><code>Column 'CITTY' not found in any table</code></td></tr>
+    <tr><td><code>... FROM orderz</code></td><td>Validate</td><td><code>Object 'ORDERZ' not
+      found</code></td></tr>
+  </table>
+
+  <h2 id="source">Where each stage is in the source</h2>
+  <p><a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/prepare/CalcitePrepareImpl.java">CalcitePrepareImpl.java</a>
+    and <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/prepare/Prepare.java">Prepare.java</a> call all of
+    them, one after the other.</p>
+  <table>
+    <tr><th>Stage</th><th>Class</th></tr>
+    <tr><td>Parse</td><td><a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/sql/parser/SqlParser.java">SqlParser</a>.
+      See parsing</td></tr>
+    <tr><td>Validate</td><td><a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/sql/validate/SqlValidatorImpl.java">SqlValidatorImpl</a></td></tr>
+    <tr><td>Convert</td><td><a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/sql2rel/SqlToRelConverter.java">SqlToRelConverter</a></td></tr>
+    <tr><td>Optimize</td><td><a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/tools/Programs.java">Programs</a>, the
+      list of planning stages, and
+      <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/plan/volcano/VolcanoPlanner.java">VolcanoPlanner</a>. See
+      query planning</td></tr>
+    <tr><td>Generate</td><td><a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/adapter/enumerable/EnumerableInterpretable.java">EnumerableInterpretable</a>.
+      See query execution</td></tr>
+    <tr><td>Run</td><td><a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/jdbc/CalciteMetaImpl.java">CalciteMetaImpl</a>,
+      which returns the rows in groups</td></tr>
+  </table>
+
+  <h2 id="see">How to see each stage on your computer</h2>
+  <table>
+    <tr><th>What you write</th><th>What you see</th></tr>
+    <tr><td><code>EXPLAIN PLAN FOR</code> and the query</td><td>the optimized plan. Calcite does not run
+      the query</td></tr>
+    <tr><td><code>EXPLAIN PLAN INCLUDING ALL ATTRIBUTES FOR</code></td><td>the same plan, with the
+      number of rows and the
+      cost that the planner expects</td></tr>
+    <tr><td><code>EXPLAIN PLAN WITHOUT IMPLEMENTATION FOR</code></td><td>the first plan, after the Convert
+      stage</td></tr>
+    <tr><td><code>EXPLAIN PLAN WITH TYPE FOR</code></td><td>the names and types of the result
+      columns</td></tr>
+    <tr><td><code>-Dcalcite.debug=true</code>, a setting of the Java process</td><td>the generated Java
+      code, on the
+      standard output</td></tr>
+  </table>
+  <p>A Java program can also register a function that Calcite calls at a stage. The class
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/runtime/Hook.java">Hook</a> lists the places. The
+    output in the figure comes from there. Its comment says that hooks are for tests and for the search for errors, not for end users.</p>
+
+  <h2 id="when">When the stages run</h2>
+  <p>A program calls <code>executeQuery</code> on its connection. All stages
+    up to the compiled
+    class happen inside this call. Calcite then reads the file as the program asks for rows. In this
+      query, the
+    first row needs all orders, because the sort must see every total.</p>
+  <p>Calcite repeats the stages for each new statement, also when the text is the same. A prepared
+    statement avoids this: it keeps its compiled class, and the program can run it again.</p>
+  <p>A statement such as <code>CREATE TABLE</code> is different. Calcite runs it immediately after the
+    Parse stage, if
+    the program added support for it.</p>
+</main>
+<script src="../assets/databases.js"></script>
+<script src="../assets/site.js"></script>
+<script src="../assets/lesson.js"></script>
+<script src="data.js"></script>
+<script src="query-journey.js"></script>
+</body>
+</html>

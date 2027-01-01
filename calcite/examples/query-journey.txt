@@ -1,0 +1,21 @@
+# the tree of the parser, and the statement after validation
+!tree SELECT city, sum(amount) AS total FROM orders WHERE amount > 20 GROUP BY city ORDER BY total DESC
+
+# the plans, and the result
+!stages
+SELECT city, sum(amount) AS total FROM orders WHERE amount > 20 GROUP BY city ORDER BY total DESC;
+
+# show: .*(Enumerable bind|getTable|while|binary_call_value =|return true|acc\.f0 = acc|groupBy|orderBy).*
+!java
+SELECT city, sum(amount) AS total FROM orders WHERE amount > 20 GROUP BY city ORDER BY total DESC;
+
+# a text that is not SQL, and two names that do not exist
+SELECT city FROM orders WHERE;
+SELECT citty FROM orders;
+SELECT city FROM orderz;
+
+# the forms of EXPLAIN
+EXPLAIN PLAN FOR SELECT city FROM orders WHERE amount > 20;
+EXPLAIN PLAN WITHOUT IMPLEMENTATION FOR SELECT city FROM orders WHERE amount > 20;
+EXPLAIN PLAN WITH TYPE FOR SELECT city FROM orders WHERE amount > 20;
+EXPLAIN PLAN INCLUDING ALL ATTRIBUTES FOR SELECT city FROM orders WHERE amount > 20;

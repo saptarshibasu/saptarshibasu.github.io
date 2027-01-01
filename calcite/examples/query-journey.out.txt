@@ -1,0 +1,91 @@
+# the tree of the parser, and the statement after validation
+> !tree SELECT city, sum(amount) AS total FROM orders WHERE amount > 20 GROUP BY city ORDER BY total DESC
+-- parsed
+SqlOrderBy ORDER BY
+  SqlSelect SELECT
+    SqlNodeList
+    SqlNodeList
+      SqlIdentifier CITY
+      SqlBasicCall AS
+        SqlBasicCall SUM
+          SqlIdentifier AMOUNT
+        SqlIdentifier TOTAL
+    SqlIdentifier ORDERS
+    SqlBasicCall >
+      SqlIdentifier AMOUNT
+      SqlNumericLiteral 20
+    SqlNodeList
+      SqlIdentifier CITY
+    SqlNodeList
+    SqlNodeList
+  SqlNodeList
+    SqlBasicCall DESC
+      SqlIdentifier TOTAL
+-- validated
+SELECT `ORDERS`.`CITY`, SUM(`ORDERS`.`AMOUNT`) AS `TOTAL`
+FROM `SHOP`.`ORDERS` AS `ORDERS`
+WHERE `ORDERS`.`AMOUNT` > 20
+GROUP BY `ORDERS`.`CITY`
+ORDER BY `TOTAL` DESC
+
+# the plans, and the result
+> !stages
+> SELECT city, sum(amount) AS total FROM orders WHERE amount > 20 GROUP BY city ORDER BY total DESC;
+-- converted
+LogicalSort(sort0=[$1], dir0=[DESC])
+  LogicalAggregate(group=[{0}], TOTAL=[SUM($1)])
+    LogicalProject(CITY=[$1], AMOUNT=[$2])
+      LogicalFilter(condition=[>($2, 20)])
+        CsvTableScan(table=[[SHOP, ORDERS]], fields=[[0, 1, 2]])
+-- trimmed
+LogicalSort(sort0=[$1], dir0=[DESC])
+  LogicalAggregate(group=[{0}], TOTAL=[SUM($1)])
+    LogicalFilter(condition=[>($1, 20)])
+      LogicalProject(CITY=[$1], AMOUNT=[$2])
+        CsvTableScan(table=[[SHOP, ORDERS]], fields=[[0, 1, 2]])
+-- best
+EnumerableSort(sort0=[$1], dir0=[DESC])
+  EnumerableAggregate(group=[{0}], TOTAL=[SUM($1)])
+    CsvTableScan(table=[[SHOP, ORDERS]], fields=[[1, 2]], condition=[>($1, 20)])
+CITY | TOTAL
+Berlin | 80
+Paris | 75
+Rome | 25
+
+> !java
+> SELECT city, sum(amount) AS total FROM orders WHERE amount > 20 GROUP BY city ORDER BY total DESC;
+return true;
+public org.apache.calcite.linq4j.Enumerable bind(final org.apache.calcite.DataContext root) {
+final org.apache.calcite.linq4j.Enumerable _inputEnumerable = ((org.apache.calcite.adapter.file.CsvTranslatableTable) root.getRootSchema().getSubSchema("SHOP").getTable("ORDERS")).project(root, new int[] {
+while (inputEnumerator.moveNext()) {
+final Boolean binary_call_value = input_value == null ? null : Boolean.valueOf(input_value.intValue() > 20);
+return true;
+acc.f0 = acc.f0 + input_value0.intValue();
+return child.groupBy(new org.apache.calcite.linq4j.function.Function1() {
+)).orderBy(new org.apache.calcite.linq4j.function.Function1() {
+
+# a text that is not SQL, and two names that do not exist
+> SELECT city FROM orders WHERE;
+> SELECT citty FROM orders;
+> SELECT city FROM orderz;
+error SQLException: Error while executing SQL "SELECT city FROM orders WHERE": parse failed: Encountered "<EOF>" at line 1, column 29.
+error SQLException: Error while executing SQL "SELECT citty FROM orders": From line 1, column 8 to line 1, column 12: Column 'CITTY' not found in any table
+error SQLException: Error while executing SQL "SELECT city FROM orderz": From line 1, column 18 to line 1, column 23: Object 'ORDERZ' not found
+
+# the forms of EXPLAIN
+> EXPLAIN PLAN FOR SELECT city FROM orders WHERE amount > 20;
+> EXPLAIN PLAN WITHOUT IMPLEMENTATION FOR SELECT city FROM orders WHERE amount > 20;
+> EXPLAIN PLAN WITH TYPE FOR SELECT city FROM orders WHERE amount > 20;
+> EXPLAIN PLAN INCLUDING ALL ATTRIBUTES FOR SELECT city FROM orders WHERE amount > 20;
+PLAN
+EnumerableCalc(expr#0..1=[{inputs}], expr#2=[20], expr#3=[>($t1, $t2)], CITY=[$t0], $condition=[$t3])
+  CsvTableScan(table=[[SHOP, ORDERS]], fields=[[1, 2]])
+PLAN
+LogicalProject(CITY=[$1])
+  LogicalFilter(condition=[>($2, 20)])
+    CsvTableScan(table=[[SHOP, ORDERS]], fields=[[0, 1, 2]])
+PLAN
+CITY VARCHAR
+PLAN
+EnumerableCalc(expr#0..1=[{inputs}], expr#2=[20], expr#3=[>($t1, $t2)], CITY=[$t0], $condition=[$t3]): rowcount = 50.0, cumulative cost = {130.0 rows, 680.8 cpu, 0.0 io}, id = 168
+  CsvTableScan(table=[[SHOP, ORDERS]], fields=[[1, 2]]): rowcount = 100.0, cumulative cost = {80.0 rows, 80.80000000000001 cpu, 0.0 io}, id = 125

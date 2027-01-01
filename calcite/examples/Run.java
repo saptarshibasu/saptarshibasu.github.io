@@ -6,6 +6,7 @@
 //   !stages             print the plan after each step of the next statements
 //   !java               print the Java code that Calcite generates
 //   !sent               print each query that an adapter sends to another system
+//   !tree statement     print the tree that the parser makes, and the statement after validation
 //   !demo name          call the method of that name below
 import java.io.PrintStream;
 import java.nio.file.Files;
@@ -23,8 +24,7 @@ import org.apache.calcite.rel.RelNode;
 import org.apache.calcite.rel.RelRoot;
 import org.apache.calcite.rel.rules.CoreRules;
 import org.apache.calcite.runtime.Hook;
-import org.apache.calcite.sql.SqlExplainLevel;
-import org.apache.calcite.sql.SqlNode;
+import org.apache.calcite.sql.*;
 import org.apache.calcite.sql.fun.SqlStdOperatorTable;
 import org.apache.calcite.sql.parser.SqlParser;
 import org.apache.calcite.tools.*;
@@ -72,8 +72,35 @@ public class Run {
       }
       case "java" -> Hook.JAVA_PLAN.addThread((Consumer<String>) s -> out.println("-- java\n" + s));
       case "sent" -> Hook.QUERY_PLAN.addThread((Consumer<Object>) s -> out.println("-- sent\n" + s));
+      case "tree" -> tree(rest);
       case "demo" -> Run.class.getDeclaredMethod(rest).invoke(null);
       default -> throw new IllegalArgumentException("no command " + c[0]);
+    }
+  }
+
+  static void tree(String sql) throws Exception {
+    if (connection == null) {
+      connection = connect(true);
+    }
+    CalciteConnection c = connection.unwrap(CalciteConnection.class);
+    Planner planner = Frameworks.getPlanner(Frameworks.newConfigBuilder()
+        .defaultSchema(c.getRootSchema().subSchemas().get(c.getSchema())).build());
+    SqlNode parsed = planner.parse(sql);
+    out.println("-- parsed");
+    branch(parsed, 0);
+    out.println("-- validated\n" + planner.validate(parsed).toString().replace("\r", ""));
+  }
+
+  static void branch(SqlNode node, int depth) {
+    String name = node.getClass().getSimpleName();
+    if (node instanceof SqlCall call) {
+      out.println("  ".repeat(depth) + name + " " + call.getOperator().getName());
+      call.getOperandList().stream().filter(Objects::nonNull).forEach(n -> branch(n, depth + 1));
+    } else if (node instanceof SqlNodeList list) {
+      out.println("  ".repeat(depth) + name);
+      list.forEach(n -> branch(n, depth + 1));
+    } else {
+      out.println("  ".repeat(depth) + name + " " + node);
     }
   }
 
@@ -128,12 +155,15 @@ public class Run {
     }
   }
 
-  // The chain of causes, the first line of each message, without repeated ones
+  // The chain of causes: the first line of each message that an earlier one does not contain
   static void error(Throwable e) {
-    Set<String> seen = new LinkedHashSet<>();
+    List<String> seen = new ArrayList<>();
     for (; e != null; e = e.getCause()) {
       if (!(e instanceof java.lang.reflect.InvocationTargetException)) {
-        seen.add(e.getClass().getSimpleName() + ": " + String.valueOf(e.getMessage()).strip().split("\r?\n")[0]);
+        String text = String.valueOf(e.getMessage()).strip().split("\r?\n")[0];
+        if (seen.stream().noneMatch(s -> s.contains(text))) {
+          seen.add(e.getClass().getSimpleName() + ": " + text);
+        }
       }
     }
     seen.forEach(s -> out.println("error " + s));

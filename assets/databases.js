@@ -160,7 +160,7 @@ const DATABASES = [
     pages: pagesFor({
       planned: [
         'core-ideas.html', 'clients.html', 'processes.html', 'memory.html', 'catalog.html',
-        'writes.html', 'query-journey.html', 'parsing.html', 'query-planning.html',
+        'writes.html', 'parsing.html', 'query-planning.html',
         'query-execution.html', 'functions.html', 'data-sources.html', 'extensions.html',
         'contribute.html'
       ],
