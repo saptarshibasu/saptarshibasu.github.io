@@ -7,17 +7,24 @@
 //   !java               print the Java code that Calcite generates
 //   !sent               print each query that an adapter sends to another system
 //   !tree statement     print the tree that the parser makes, and the statement after validation
+//   !rules statement    print the plan, and the rules that the cost-based planner used
+//   !sets statement     the same, and all steps that this planner kept
 //   !other statement    send a statement to the other database, HSQLDB, without Calcite
 //   !demo name          call the method of that name below
 import java.io.PrintStream;
+import java.io.PrintWriter;
+import java.io.StringWriter;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.*;
 import java.util.*;
 import java.util.function.Consumer;
+import org.apache.calcite.DataContext;
 import org.apache.calcite.adapter.enumerable.EnumerableConvention;
 import org.apache.calcite.adapter.enumerable.EnumerableRules;
 import org.apache.calcite.jdbc.CalciteConnection;
+import org.apache.calcite.linq4j.Enumerable;
+import org.apache.calcite.linq4j.Linq4j;
 import org.apache.calcite.plan.*;
 import org.apache.calcite.plan.hep.*;
 import org.apache.calcite.plan.volcano.VolcanoPlanner;
@@ -25,11 +32,20 @@ import org.apache.calcite.rel.RelNode;
 import org.apache.calcite.rel.RelRoot;
 import org.apache.calcite.rel.rules.CoreRules;
 import org.apache.calcite.runtime.Hook;
+import org.apache.calcite.rel.type.RelDataType;
+import org.apache.calcite.rel.type.RelDataTypeFactory;
+import org.apache.calcite.schema.ScannableTable;
+import org.apache.calcite.schema.SchemaPlus;
+import org.apache.calcite.schema.Statistic;
+import org.apache.calcite.schema.Statistics;
+import org.apache.calcite.schema.impl.AbstractTable;
 import org.apache.calcite.schema.impl.ViewTable;
 import org.apache.calcite.sql.*;
 import org.apache.calcite.sql.fun.SqlStdOperatorTable;
 import org.apache.calcite.sql.parser.SqlParser;
+import org.apache.calcite.sql.type.SqlTypeName;
 import org.apache.calcite.tools.*;
+import org.apache.calcite.util.ImmutableBitSet;
 
 public class Run {
   static String folder;
@@ -75,6 +91,8 @@ public class Run {
       case "java" -> Hook.JAVA_PLAN.addThread((Consumer<String>) s -> out.println("-- java\n" + s));
       case "sent" -> Hook.QUERY_PLAN.addThread((Consumer<Object>) s -> out.println("-- sent\n" + s));
       case "tree" -> tree(rest);
+      case "rules" -> search(rest, false);
+      case "sets" -> search(rest, true);
       case "other" -> {
         try (Connection direct = DriverManager.getConnection("jdbc:hsqldb:mem:shop", "SA", "");
             Statement s = direct.createStatement()) {
@@ -303,4 +321,111 @@ public class Run {
     }
     Files.delete(dir);
   }
+
+  // The rules that made something new in the cost-based planner, and the alternatives that it kept
+  static void search(String sql, boolean sets) throws Exception {
+    if (connection == null) {
+      connection = connect(true);
+    }
+    List<VolcanoPlanner> planners = new ArrayList<>();
+    Map<String, Integer> rules = new LinkedHashMap<>();
+    try (Hook.Closeable h = Hook.PLANNER.addThread((Consumer<RelOptPlanner>) p -> {
+      if (p instanceof VolcanoPlanner v) {
+        planners.add(v);
+        v.addListener(new RelOptListener() {
+          @Override public void relEquivalenceFound(RelEquivalenceEvent e) {}
+          @Override public void ruleAttempted(RuleAttemptedEvent e) {}
+          @Override public void relDiscarded(RelDiscardedEvent e) {}
+          @Override public void relChosen(RelChosenEvent e) {}
+          @Override public void ruleProductionSucceeded(RuleProductionEvent e) {
+            if (e.isBefore()) {
+              rules.merge(e.getRuleCall().getRule().toString(), 1, Integer::sum);
+            }
+          }
+        });
+      }
+    })) {
+      out.println(explain(sql));
+    }
+    out.println("-- rules that made a new step, and how often");
+    rules.forEach((r, n) -> out.println(n + "  " + r));
+    if (sets) {
+      StringWriter w = new StringWriter();
+      planners.get(planners.size() - 1).dump(new PrintWriter(w, true));
+      String dump = w.toString();
+      out.println("-- sets");
+      out.println(dump.substring(dump.indexOf("Sets:")).split("Graphviz")[0].stripTrailing());
+    }
+  }
+
+  // Three tables that say how many rows they have
+  static void sizes() throws Exception {
+    Connection c = DriverManager.getConnection("jdbc:calcite:");
+    SchemaPlus root = c.unwrap(CalciteConnection.class).getRootSchema();
+    List<Object[]> tables = new ArrayList<>(List.of(
+        new Object[] {"BIG", 1000000d}, new Object[] {"MIDDLE", 1000d}, new Object[] {"SMALL", 10d}));
+    for (int i = 1; i < 10; i++) {
+      tables.add(new Object[] {"T" + i, 100d * i});
+    }
+    for (Object[] t : tables) {
+      class Sized extends AbstractTable implements ScannableTable {
+        @Override public Enumerable<Object[]> scan(DataContext context) {
+          return Linq4j.emptyEnumerable();
+        }
+        @Override public RelDataType getRowType(RelDataTypeFactory f) {
+          return f.builder().add("ID", SqlTypeName.INTEGER).add("NEXT_ID", SqlTypeName.INTEGER).build();
+        }
+        @Override public Statistic getStatistic() {
+          return Statistics.of((Double) t[1], List.of(ImmutableBitSet.of(0)));
+        }
+      }
+      root.add((String) t[0], new Sized());
+    }
+    Connection first = connection;
+    connection = c;
+    String where = " WHERE b.next_id = m.id AND m.next_id = s.id";
+    for (String from : new String[] {
+        "big b, middle m, small s" + where,
+        "small s, middle m, big b" + where,
+        "big b JOIN middle m ON b.next_id = m.id JOIN small s ON m.next_id = s.id",
+        "small s JOIN middle m ON m.next_id = s.id JOIN big b ON b.next_id = m.id"}) {
+      out.println("-- FROM " + from);
+      search("SELECT b.id, m.id, s.id FROM " + from, false);
+    }
+    // The time differs in each run, so it is printed only if the variable TIMES exists
+    for (int n = 2; n <= 8; n++) {
+      StringBuilder star = new StringBuilder("SELECT * FROM big b0");
+      for (int i = 1; i < n; i++) {
+        star.append(" JOIN t" + i + " ON b0.next_id = t" + i + ".id");
+      }
+      explain(star.toString());
+      long start = System.nanoTime();
+      explain(star.toString());
+      long ms = (System.nanoTime() - start) / 1000000;
+      if (System.getenv("TIMES") != null) {
+        out.println(n + " tables: " + ms + " ms");
+      }
+    }
+    connection = first;
+  }
+
+  // The other planner: each rule replaces a part of the plan, and no cost is compared
+  static void hep() throws Exception {
+    if (connection == null) {
+      connection = connect(true);
+    }
+    SchemaPlus shop = connection.unwrap(CalciteConnection.class).getRootSchema().subSchemas().get("SHOP");
+    RelBuilder b = RelBuilder.create(Frameworks.newConfigBuilder().defaultSchema(shop).build());
+    RelNode rel = b.scan("ORDERS")
+        .project(b.field("CITY"), b.field("AMOUNT"))
+        .filter(b.call(SqlStdOperatorTable.GREATER_THAN, b.field("AMOUNT"), b.literal(20)))
+        .build();
+    out.println("-- before");
+    out.print(plan(rel));
+    HepPlanner hep = new HepPlanner(new HepProgramBuilder().addRuleInstance(CoreRules.FILTER_PROJECT_TRANSPOSE).build());
+    hep.setRoot(rel);
+    out.println("-- after FILTER_PROJECT_TRANSPOSE");
+    out.print(plan(hep.findBestExp()));
+  }
+
 }
