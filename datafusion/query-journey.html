@@ -111,10 +111,10 @@
 
   <h2>When your program asks for the results</h2>
   <p><code>ctx.sql(...)</code> stops after the Bind step and returns a <b>DataFrame</b>. A DataFrame holds the
-    logical plan and a copy of the <a href="clients.html">session</a>, the object with the tables and settings.
-    The other steps run when the program asks for the results. It requests batches of rows from the top
-    operator, and each operator requests batches from the operator below it. See
-    <a href="query-execution.html">how rows move through a plan</a>.</p>
+    logical plan and a copy of the settings of the <a href="clients.html">session</a>. The other steps run when
+    the program asks for the results. It requests batches of rows from the top operator, and each operator
+    requests batches from the operator below it. See <a href="query-execution.html">how rows move through a
+    plan</a>.</p>
   <p>A statement that defines an object, such as <code>CREATE TABLE</code>, is an exception. It runs
     immediately.</p>
 </main>

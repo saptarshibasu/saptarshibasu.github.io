@@ -19,7 +19,7 @@
 <main>
   <p>The program links DataFusion as a library and calls it. There is no server and no connection. The program
     makes a <b>session</b>, which holds the tables and the settings. Each query that the program makes gets a
-    copy of them.</p>
+    copy of the settings, and a link to each table that it reads.</p>
 
   <section class="figure" id="figure" aria-label="Interactive figure: a program with one session and one query">
     <ol class="steps">
@@ -29,7 +29,7 @@
       <li><b>The program adds a table.</b> The session now knows that the name <code>orders</code> means
         this file.</li>
       <li><b>The program makes a query.</b> It gets a <b>DataFrame</b>, here <code>df1</code>: a
-        <a href="query-journey.html">plan</a> and its own copy of the session. The query does not run yet.</li>
+        <a href="query-journey.html">plan</a> and its own copy of the settings. The query does not run yet.</li>
       <li><b>The program changes a setting of the session.</b> The <code>batch_size</code> was 8192 and is now
         1024.</li>
       <li><b>The query keeps the settings from the time when the program made it.</b> So <code>df1</code> still
@@ -43,12 +43,16 @@
   <p><b>The engine has no process of its own.</b> It has no network protocol, no login and no user account.
     An application that needs these parts must add them.</p>
   <p><b>A change to the session does not affect a DataFrame that exists already.</b> When <code>ctx.sql</code>
-    makes the DataFrame, it copies the tables and the values of all settings into it. If you then change a
-    setting of the session, this DataFrame keeps the old value. Each DataFrame that you make from the same
-    session after the change gets the new value. You do not need a new session. A new session does not get the
-    change: it starts with its own settings.</p>
-  <p><b>The copy is cheap.</b> The session and the DataFrame share the same data in memory until one of them
-    changes.</p>
+    makes the DataFrame, it copies the values of all settings into it. If you then change a setting of the
+    session, this DataFrame keeps the old value. Each DataFrame that you make from the same session after the
+    change gets the new value. You do not need a new session. A new session does not get the change: it starts
+    with its own settings.</p>
+  <p><b>The engine does not copy tables.</b> The <a href="catalog.html">catalog</a> is the list of all tables,
+    and each table in it is an object that knows the columns and the files. <code>ctx.sql</code> finds the
+    tables of the query in the catalog, and puts a link to each table object into the plan. It copies no rows,
+    no definitions and no catalog.</p>
+  <p><b>The copy of the settings is cheap.</b> The session and the DataFrame share the same data in memory
+    until one of them changes.</p>
 
   <h2>Which programs can use the engine</h2>
   <p>An application uses a <b>SessionContext</b> where other databases use a connection.</p>
@@ -73,14 +77,16 @@ let batches = df.collect().await?;</pre>
 <pre>let df1 = ctx.sql("SELECT city, sum(amount) FROM orders GROUP BY city").await?;
 ctx.sql("SET datafusion.execution.batch_size = 1024").await?;   // the change
 let batches = df1.collect().await?;                             // runs with 8192</pre>
-  <p>The table shows two possible changes in the second line. The tables and settings of a session are in one
-    object, <b>SessionState</b>, and <code>df1</code> has its own copy of this object.</p>
+  <p>The table shows two possible changes in the second line. The settings of a session are in an object,
+    <b>SessionState</b>, and <code>df1</code> has its own copy of it. The copy uses the same catalog as the
+    session.</p>
   <table>
     <tr><th>Change</th><th>Queries that you make after it</th><th><code>df1</code>, made before it</th></tr>
     <tr><td><code>SET datafusion.execution.batch_size = 1024</code></td><td>use 1024</td><td>still uses 8192,
       the value at the time when <code>ctx.sql</code> made it</td></tr>
     <tr><td><code>DROP TABLE orders</code></td><td>fail with "table not found"</td>
-      <td>still runs, because its plan holds the table object and not the name</td></tr>
+      <td>still runs. <code>DROP</code> removes the table from the catalog, but the plan still has its link to
+        the table object</td></tr>
   </table>
   <p>To use one session in several parts of your program, call <code>ctx.clone()</code>. This does not copy the
     session: both variables are the same session, so a change through one is also visible through the other.</p>
