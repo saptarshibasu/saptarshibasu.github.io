@@ -18,14 +18,15 @@
 </header>
 <main>
   <p>The program links DataFusion as a library and calls it. There is no server and no connection. The program
-    makes a <b>session</b>, which holds the tables and the settings. Each query that the program makes gets a
-    copy of the settings, and a link to each table that it reads.</p>
+    makes a <b>session</b>. It holds the settings and the <a href="catalog.html">catalog</a>, a list of table
+    names. For a table in a file, the list says where the file is and which columns it has. The rows stay in
+    the file.</p>
 
   <section class="figure" id="figure" aria-label="Interactive figure: a program with one session and one query">
     <ol class="steps">
-      <li><b>The program makes a session.</b> The session has settings, but no tables yet. One setting is
-        <code>batch_size</code>, the usual number of rows in one <b>batch</b>. A batch is a group of rows that
-        the engine processes together.</li>
+      <li><b>The program makes a session.</b> The session has settings, but its list of tables is empty. One
+        setting is <code>batch_size</code>, the usual number of rows in one <b>batch</b>. A batch is a group of
+        rows that the engine processes together.</li>
       <li><b>The program adds a table.</b> The session now knows that the name <code>orders</code> means
         this file.</li>
       <li><b>The program makes a query.</b> It gets a <b>DataFrame</b>, here <code>df1</code>: a
@@ -99,8 +100,8 @@ let batches = df1.collect().await?;                             // runs with 819
   <table>
     <tr><th>In the session state</th><th>Examples</th></tr>
     <tr><td>Settings</td><td><code>datafusion.execution.batch_size</code></td></tr>
-    <tr><td>Catalogs</td><td>the tables that exist. See <a href="catalog.html">how a name becomes a
-      table</a></td></tr>
+    <tr><td>Catalogs</td><td>the names of the tables, and for each one its columns and the place of its rows.
+      See <a href="catalog.html">how a name becomes a table</a></td></tr>
     <tr><td>Functions</td><td>built-in and your own. See <a href="functions.html">Functions</a></td></tr>
     <tr><td>Rules and planners</td><td>the parts that <a href="query-planning.html">make and improve a
       plan</a></td></tr>

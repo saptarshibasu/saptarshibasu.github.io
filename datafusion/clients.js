@@ -19,7 +19,7 @@ const fig = steps($('figure'), {
       cells.forEach(([title, small, mark]) => el('div', {className: 'cell' + mark, innerHTML: `<b>${title}</b><small>${small}</small>`}, row));
     };
     const mark = key => changed === key ? ' changed' : '';
-    part('<b>The session</b>, <code>ctx</code>', [[size, 'batch_size', mark('s')], table ? ['orders', 'table', mark('t')] : ['no table', 'yet', ' free']]);
+    part('<b>The session</b>, <code>ctx</code>', [[size, 'batch_size', mark('s')], table ? ['orders', 'name of a file', mark('t')] : ['no table', 'in the list', ' free']]);
     part('<b>The query</b>, <code>df1</code>', own
       ? [[own, 'batch_size', i === 4 ? ' on' : mark('d')], ['read orders', 'plan', mark('d')]] : [['no query', 'yet', ' free']]);
     part('<b>The result</b>, <code>batches</code>', result
