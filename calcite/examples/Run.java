@@ -24,6 +24,7 @@ import org.apache.calcite.rel.RelNode;
 import org.apache.calcite.rel.RelRoot;
 import org.apache.calcite.rel.rules.CoreRules;
 import org.apache.calcite.runtime.Hook;
+import org.apache.calcite.schema.impl.ViewTable;
 import org.apache.calcite.sql.*;
 import org.apache.calcite.sql.fun.SqlStdOperatorTable;
 import org.apache.calcite.sql.parser.SqlParser;
@@ -73,7 +74,12 @@ public class Run {
       case "java" -> Hook.JAVA_PLAN.addThread((Consumer<String>) s -> out.println("-- java\n" + s));
       case "sent" -> Hook.QUERY_PLAN.addThread((Consumer<Object>) s -> out.println("-- sent\n" + s));
       case "tree" -> tree(rest);
-      case "demo" -> Run.class.getDeclaredMethod(rest).invoke(null);
+      case "demo" -> {
+        if (connection == null) {
+          connection = connect(true);
+        }
+        Run.class.getDeclaredMethod(rest).invoke(null);
+      }
       default -> throw new IllegalArgumentException("no command " + c[0]);
     }
   }
@@ -167,5 +173,74 @@ public class Run {
       }
     }
     seen.forEach(s -> out.println("error " + s));
+  }
+
+  // ---- demos: what SQL alone cannot show ----
+
+  static void prepared() throws Exception {
+    int[] classes = {0};
+    try (Hook.Closeable h = Hook.JAVA_PLAN.addThread((Consumer<String>) s -> classes[0]++);
+        PreparedStatement p = connection.prepareStatement("SELECT order_id, amount FROM orders WHERE amount > ?")) {
+      out.println("classes after prepare: " + classes[0]);
+      for (int limit : new int[] {35, 45}) {
+        p.setInt(1, limit);
+        out.println("above " + limit);
+        print(p.executeQuery());
+      }
+      out.println("classes after two runs: " + classes[0]);
+    }
+    try (Hook.Closeable h = Hook.JAVA_PLAN.addThread((Consumer<String>) s -> classes[0]++);
+        Statement s = connection.createStatement()) {
+      s.executeQuery("SELECT city FROM orders");
+      s.executeQuery("SELECT city FROM orders");
+      out.println("classes after the same text twice: " + classes[0]);
+    }
+  }
+
+  static void transaction() throws Exception {
+    out.println("auto commit: " + connection.getAutoCommit());
+    out.println("isolation: " + connection.getTransactionIsolation() + " (none is " + Connection.TRANSACTION_NONE + ")");
+    for (String name : new String[] {"commit", "rollback"}) {
+      try {
+        Connection.class.getMethod(name).invoke(connection);
+        out.println(name + ": no error");
+      } catch (java.lang.reflect.InvocationTargetException e) {
+        out.println(name + ": " + e.getCause());
+      }
+    }
+  }
+
+  // Cancels a statement after its first row, and counts the rows that still come
+  static void cancel() throws Exception {
+    for (String sql : new String[] {"SELECT city FROM orders", "SELECT * FROM (VALUES 1, 2, 3)"}) {
+      try (Statement s = connection.createStatement(); ResultSet r = s.executeQuery(sql)) {
+        r.next();
+        s.cancel();
+        int more = 0;
+        try {
+          while (r.next()) {
+            more++;
+          }
+          out.println(sql + ": " + more + " more rows after cancel");
+        } catch (SQLException e) {
+          out.println(sql + ": " + more + " more rows after cancel, then " + e.getMessage());
+        }
+      }
+    }
+  }
+
+  // Adds a table to one of two connections, and asks both for it
+  static void two() throws Exception {
+    Connection other = connect(true);
+    CalciteConnection c = connection.unwrap(CalciteConnection.class);
+    c.getRootSchema().subSchemas().get("SHOP").add("BIG", ViewTable.viewMacro(c.getRootSchema(),
+        "SELECT * FROM orders WHERE amount > 30", List.of("SHOP"), List.of("SHOP", "BIG"), false));
+    Connection first = connection;
+    for (Connection each : new Connection[] {first, other}) {
+      connection = each;
+      out.println(each == first ? "connection A" : "connection B");
+      statement("SELECT order_id, amount FROM big");
+    }
+    connection = first;
   }
 }

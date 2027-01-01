@@ -15,7 +15,7 @@ recorded commit, then in that folder `./gradlew --no-daemon --no-scan --max-work
 The task makes one JAR file that names all modules, adapters and the HSQLDB test data on its class path.
 
 `Run.java`, in the folder `examples`, sends the statements to the JDBC driver and prints rows, plans, generated code and
-errors. Its comment lists its commands. `shop.json` is the model, and the CSV files are its tables. The
+errors. Its comment lists its commands. `shop.json` is the model, and the CSV files in `data` are its tables. The
 system property in the command permits the classes that the model names: without it, Calcite loads none.
 
 Command: `java -Dcalcite.model.classes.allowed=org.apache.calcite.,org.hsqldb. -cp {builds}/calcite/src/build/libs/sqllineClasspath.jar {examples}/Run.java {examples} {file}`
@@ -55,12 +55,25 @@ No source file recorded.
 - `core/src/main/java/org/apache/calcite/jdbc/CalciteMetaImpl.java`
 - `core/src/main/java/org/apache/calcite/runtime/Hook.java`
 
+## clients.html
+
+- `core/src/main/java/org/apache/calcite/jdbc/Driver.java`
+- `core/src/main/java/org/apache/calcite/jdbc/CalciteConnectionImpl.java`
+- `core/src/main/java/org/apache/calcite/model/ModelHandler.java`
+- `core/src/main/java/org/apache/calcite/config/CalciteConnectionProperty.java`
+- `core/src/main/java/org/apache/calcite/config/Lex.java`
+- `core/src/main/java/org/apache/calcite/runtime/ResultSetEnumerable.java`
+- `file/src/main/java/org/apache/calcite/adapter/file/CsvEnumerator.java`
+- `core/src/main/java/org/apache/calcite/model/ClassNameFilter.java`
+- `core/src/main/java/org/apache/calcite/jdbc/CalciteMetaImpl.java`
+- `core/src/main/java/org/apache/calcite/prepare/RelOptTableImpl.java`
+- `plus/src/main/java/org/apache/calcite/chinook/ChinookAvaticaServer.java`
+
 ## Not written yet: where to start
 
 Found by name with the scout script in tools/, so check them. "Nothing found" may mean the topic does not apply.
 
 - `core-ideas.html`: nothing found by name
-- `clients.html`: `druid/src/main/java/org/apache/calcite/adapter/druid/DruidConnectionImpl.java`, `core/src/main/java/org/apache/calcite/jdbc/CalciteConnectionImpl.java`, `core/src/main/java/org/apache/calcite/runtime/ResultSetEnumerable.java`, `splunk/src/main/java/org/apache/calcite/adapter/splunk/search/SplunkConnectionImpl.java`, `core/src/main/java/org/apache/calcite/config/CalciteConnectionProperty.java`, `core/src/main/java/org/apache/calcite/config/CalciteConnectionConfigImpl.java`, `core/src/main/java/org/apache/calcite/config/CalciteConnectionConfig.java`, `elasticsearch/src/main/java/org/apache/calcite/adapter/elasticsearch/ElasticsearchSearchResult.java`
 - `processes.html`: `core/src/main/java/org/apache/calcite/jdbc/CalciteConnectionImpl.java`, `core/src/main/java/org/apache/calcite/adapter/enumerable/EnumerableInterpretable.java`, `core/src/main/java/org/apache/calcite/materialize/MaterializationService.java`
 - `memory.html`: `linq4j/src/main/java/org/apache/calcite/linq4j/EnumerableDefaults.java`, `core/src/main/java/org/apache/calcite/config/CalciteSystemProperty.java`
 - `catalog.html`: `core/src/main/java/org/apache/calcite/prepare/CalciteCatalogReader.java`, `core/src/main/java/org/apache/calcite/adapter/jdbc/JdbcCatalogSchema.java`, `core/src/main/java/org/apache/calcite/schema/Schemas.java`, `server/src/main/java/org/apache/calcite/server/ServerDdlExecutor.java`, `linq4j/src/main/java/org/apache/calcite/linq4j/tree/Types.java`, `core/src/main/java/org/apache/calcite/sql/type/OperandTypes.java`, `core/src/main/java/org/apache/calcite/sql/type/ReturnTypes.java`, `core/src/main/java/org/apache/calcite/schema/Schema.java`

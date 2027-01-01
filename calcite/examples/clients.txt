@@ -1,0 +1,25 @@
+# a table that one connection gets, and another does not
+!demo two
+
+# a prepared statement keeps its compiled class
+!demo prepared
+
+# a cancel between two rows
+!demo cancel
+
+# no transactions, and one fixed user
+!demo transaction
+SELECT CURRENT_USER;
+
+# SQL cannot change a setting. The connection string can
+ALTER SESSION SET lex = 'JAVA';
+!set lex=JAVA
+SELECT city FROM orders WHERE amount > 40;
+SELECT CITY FROM ORDERS WHERE AMOUNT > 40;
+!set lex=MYSQL
+SELECT city, `amount` FROM orders WHERE amount > 40;
+
+# a connection without a model
+!connect empty
+SELECT 1 + 1 AS two;
+SELECT * FROM orders;

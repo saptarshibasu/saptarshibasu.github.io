@@ -6,13 +6,7 @@
       "name": "SHOP",
       "type": "custom",
       "factory": "org.apache.calcite.adapter.file.FileSchemaFactory",
-      "operand": {
-        "directory": ".",
-        "tables": [
-          {"name": "ORDERS", "url": "file:orders.csv"},
-          {"name": "CITIES", "url": "file:cities.csv"}
-        ]
-      }
+      "operand": {"directory": "data"}
     }
   ]
 }

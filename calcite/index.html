@@ -22,7 +22,7 @@
 
   <section class="figure" id="figure" aria-label="Interactive figure: a file with eight orders, and what Calcite adds to it">
     <ol class="steps">
-      <li><b>The data is not in Calcite.</b> Eight orders are in <code>orders.csv</code>, a text file on your
+      <li><b>The data is not in Calcite.</b> Eight orders are in <code>ORDERS.csv</code>, a text file on your
         disk. Calcite knows nothing about them yet.</li>
       <li><b>An adapter describes the data to Calcite.</b> An <b>adapter</b> is Java code for one kind
         of data.
@@ -121,7 +121,7 @@ const fig = steps($('figure'), {
   names: ['Next: describe the data', 'Next: send a query', 'Next: run the plan'],
   draw: i => {
     left.innerHTML = right.innerHTML = '';
-    label('orders.csv, on your disk', left);
+    label('ORDERS.csv, on your disk', left);
     grid(el('div', {}, left), columns, orders, i > 1 ? {hi: (r, c) => c > 0 && passes(orders[r]), dim: (r, c) => c === 0 || !passes(orders[r])} : {});
     if (!i) return;
     if (i === 1) {
