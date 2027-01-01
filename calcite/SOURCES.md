@@ -195,10 +195,21 @@ No source file recorded.
 - `core/src/main/java/org/apache/calcite/sql/SqlDialect.java`
 - `core/src/main/java/org/apache/calcite/runtime/ResultSetEnumerable.java`
 
+## extensions.html
+
+- `core/src/main/java/org/apache/calcite/schema/FilterableTable.java`
+- `example/csv/src/main/java/org/apache/calcite/adapter/csv/CsvFilterableTable.java`
+- `core/src/main/java/org/apache/calcite/tools/Frameworks.java`
+- `core/src/main/java/org/apache/calcite/tools/Planner.java`
+- `core/src/main/java/org/apache/calcite/tools/RelBuilder.java`
+- `core/src/main/java/org/apache/calcite/runtime/Hook.java`
+- `core/src/main/java/org/apache/calcite/plan/RelRule.java`
+- `core/src/main/java/org/apache/calcite/model/ClassNameFilter.java`
+- `core/src/main/java/org/apache/calcite/config/CalciteSystemProperty.java`
+
 ## Not written yet: where to start
 
 Found by name with the scout script in tools/, so check them. "Nothing found" may mean the topic does not apply.
 
 - `core-ideas.html`: nothing found by name
-- `extensions.html`: `core/src/main/java/org/apache/calcite/runtime/Hook.java`, `linq4j/src/main/java/org/apache/calcite/linq4j/Extensions.java`, `testkit/src/main/kotlin/org/apache/calcite/testlib/WithLocaleExtension.kt`, `buildSrc/subprojects/fmpp/src/main/kotlin/org/apache/calcite/buildtools/fmpp/FmppPlugin.kt`, `buildSrc/subprojects/javacc/src/main/kotlin/org/apache/calcite/buildtools/javacc/JavaCCPlugin.kt`, `buildSrc/subprojects/asmchecker/src/main/kotlin/org/apache/calcite/buildtools/asmchecker/AsmCheckerPlugin.kt`, `buildSrc/subprojects/buildext/src/main/kotlin/org/apache/calcite/buildtools/buildext/BuildExtPlugin.kt`
 - `contribute.html`: `.github/workflows/main.yml`

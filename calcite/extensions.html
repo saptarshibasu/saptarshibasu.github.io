@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en" data-db="calcite">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How do you add your own parts to Calcite? - Apache Calcite internals</title>
+<meta name="description" content="How a program uses single parts of Apache Calcite, and adds tables, rules, functions, SQL statements and types. Also how Calcite finds these classes, and which ones a model may name.">
+<link rel="icon" href="../assets/icon.svg">
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/theme.js"></script>
+</head>
+<body>
+<noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All databases</a></p></noscript>
+<nav aria-label="Topics"><div id="tabs"></div></nav>
+<header>
+  <h1>How do you add your own parts to Calcite?</h1>
+</header>
+<main>
+  <p>Calcite is made to be extended. It has no plugin format and no command to install something: you
+    write a Java class and give it to
+    Calcite. This works for tables, functions, planner rules, types, SQL dialects and the parser. You
+      can also use one part alone, such as the
+    parser.</p>
+
+  <section class="figure" id="figure" aria-label="Interactive figure: where your own class connects to the stages of a query">
+    <ol class="steps">
+      <li><b>A table.</b> Your class <code>Numbers</code> says which columns it has and gives the rows.
+        You add it to a schema under a
+        name. SQL can now use it.</li>
+      <li><b>A function.</b> You add a Java method to the schema. The validator finds it by its name,
+        and the generated code calls
+        it.</li>
+      <li><b>A rule.</b> Your rule tells the planner that your table can give its rows in order. Without
+        the rule, the query has the same
+        result, but Calcite sorts the rows.</li>
+      <li><b>An engine.</b> A project can take the best plan and run it itself. Calcite's own engine
+        then does nothing.</li>
+    </ol>
+  </section>
+
+  <h2>Why it works this way</h2>
+  <p>Calcite is a library inside your program. Your classes are already there, so nothing must be
+    installed or loaded from another
+    place. The stages of a query know only interfaces. They do not see a difference between a class of
+      Calcite and yours.</p>
+
+  <h2 id="table">A table in a few lines</h2>
+  <p>This table has ten numbers. It can skip the small ones itself:</p>
+  <pre>class Numbers extends AbstractTable implements FilterableTable {
+  public RelDataType getRowType(RelDataTypeFactory f) {
+    return f.builder().add("N", SqlTypeName.INTEGER).build();
+  }
+  public Enumerable&lt;Object[]&gt; scan(DataContext c, List&lt;RexNode&gt; filters) {
+    // look at the filters, and remove each one that this table applies
+    // then return the rows
+  }
+}
+rootSchema.add("NUMBERS", new Numbers());</pre>
+  <p>For <code>WHERE n &gt; 5</code>, the list has one condition, <code>&gt;($0, 5)</code>. The table
+    starts at 6 and removes the condition.
+    Two things surprise here:</p>
+  <ul>
+    <li><code>n &gt; 5 AND mod(n, 2) = 0</code> is one entry in the list, an <code>AND</code>. Your code
+      must divide it.</li>
+    <li><code>n &gt; 5 AND n &lt;&gt; 7</code> comes as <code>SEARCH</code> with a list of ranges,
+      because Calcite combines conditions on
+      the same column.</li>
+  </ul>
+  <p>If your code does not know a condition, leave it in the list. Calcite then applies it, and the
+    result is correct.</p>
+  <p class="mute">Source:
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/schema/FilterableTable.java">FilterableTable.java</a>,
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/example/csv/src/main/java/org/apache/calcite/adapter/csv/CsvFilterableTable.java">CsvFilterableTable.java</a>, from a small
+    adapter that serves as a tutorial.</p>
+
+  <h2 id="what">What you can add, and where</h2>
+  <table>
+    <tr><th>Your part</th><th>What to write</th><th>How Calcite gets it</th></tr>
+    <tr><td>Table or schema</td><td><code>Table</code>, <code>Schema</code></td><td><code>add</code> on
+      a schema, or a
+      <code>SchemaFactory</code> that the <a href="catalog.html#fill">model</a> names</td></tr>
+    <tr><td><a href="functions.html#own">Function</a></td><td>a static Java
+      method</td><td><code>add</code> on a schema, or the model</td></tr>
+    <tr><td>Planner rule</td><td><code>RelRule</code></td><td>your own list of rules, or the method
+      <code>register</code> of your step in
+      the plan</td></tr>
+    <tr><td>Row counts and other facts</td><td><code>Statistic</code> of a table</td><td>the planner
+      asks the table</td></tr>
+    <tr><td>Limits of types</td><td><code>RelDataTypeSystem</code></td><td>the setting
+      <code>typeSystem</code></td></tr>
+    <tr><td>SQL statement</td><td><a href="parsing.html#grammar">a part of the grammar</a></td><td>the setting
+      <code>parserFactory</code></td></tr>
+    <tr><td>SQL of another
+      database</td><td><code>SqlDialect</code></td><td><code>sqlDialectFactory</code> in the model</td></tr>
+  </table>
+
+  <h2 id="parts">Use the parts separately</h2>
+  <p>A program does not need a connection. The class <code>Frameworks</code> gives it a
+    <code>Planner</code>, which has one method for each
+    stage:</p>
+  <pre>Planner planner = Frameworks.getPlanner(config);
+SqlNode tree = planner.parse("SELECT city FROM orders LIMIT 2");
+SqlNode valid = planner.validate(tree);
+RelNode plan = planner.rel(valid).rel;</pre>
+  <ul>
+    <li><b>Without SQL.</b> <code>RelBuilder</code> builds a plan with method calls, such as
+      <code>scan</code>, <code>filter</code> and
+      <code>aggregate</code>. A program with its own query language can do this.</li>
+    <li><b>Back to SQL.</b> <code>RelToSqlConverter</code> writes a plan as SQL of a database. In the
+      test, <code>LIMIT 2</code> became
+      <code>SELECT TOP (2)</code> for SQL Server.</li>
+    <li><b>Your own engine.</b> Read the best plan from the top to the bottom, and make a step of your
+      engine for each step of the
+      plan.</li>
+  </ul>
+  <p class="mute">Source:
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/tools/Frameworks.java">Frameworks.java</a>,
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/tools/Planner.java">Planner.java</a>,
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/tools/RelBuilder.java">RelBuilder.java</a>.</p>
+
+  <h2 id="rule">Add a rule to a normal query</h2>
+  <p>A <b>hook</b> is a place where Calcite calls your function. <code>Hook.PLANNER</code> gives you the
+    planner of each query, before it
+    starts:</p>
+  <pre>Hook.PLANNER.addThread((Consumer&lt;RelOptPlanner&gt;) p -&gt;
+    p.addRule(EnumerableRules.ENUMERABLE_LIMIT_SORT_RULE));</pre>
+  <p>In the test, the plan of <code>ORDER BY amount DESC LIMIT 3</code> then had one step for the sort
+    and the limit, which
+    <a href="memory.html#top">needs less memory</a>. Hooks are made for tests. In a product, build your
+      own planner with
+    <code>Frameworks</code>.</p>
+  <p class="mute">Source: <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/runtime/Hook.java">Hook.java</a>,
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/plan/RelRule.java">RelRule.java</a>, whose
+      comment explains how to write a rule.</p>
+
+  <h2 id="trust">Which classes a model may name</h2>
+  <p>A model is a text file, and it can name Java classes that Calcite then starts. This would be
+    dangerous if somebody else can choose the
+    model. So Calcite refuses every class until you permit it, also its own adapters:</p>
+  <pre>Class 'java.util.ArrayList' rejected by the allowlist.</pre>
+  <p>You permit classes when you start Java:</p>
+  <pre>-Dcalcite.model.classes.allowed=org.apache.calcite.,com.example.MyFactory</pre>
+  <p>A name with a dot at its end permits the whole package. A second list,
+    <code>calcite.model.classes.denied</code>, refuses classes even if
+    the first one permits them. These checks are only for models: classes that your Java code adds need
+      no permission.</p>
+  <p>An extension has the same rights as your program. Calcite does not put it into a separate area, so
+    use only code that you
+    trust.</p>
+  <p class="mute">Source:
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/model/ClassNameFilter.java">ClassNameFilter.java</a>,
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/config/CalciteSystemProperty.java">CalciteSystemProperty.java</a>.</p>
+</main>
+<script src="../assets/databases.js"></script>
+<script src="../assets/site.js"></script>
+<script src="../assets/lesson.js"></script>
+<script src="data.js"></script>
+<script>
+/* the stages of a query, and the one that each kind of extension changes */
+const label = (text, box) => el('p', {className: 'label', innerHTML: `<b>${text}</b>`}, box);
+const stages = ['Parse', 'Validate', 'Plan', 'Run'];
+const parts = [
+  ['class Numbers\n  getRowType(...)\n  scan(...)', 'SELECT n FROM numbers', [1, 3]],
+  ['static int twice(int n) {\n  return 2 * n;\n}', 'SELECT twice(n) FROM numbers', [1, 3]],
+  ['class NumbersSortRule\n  extends RelRule', 'SELECT n FROM numbers\nORDER BY n', [2]],
+  ['for (RelNode step : plan)\n  myEngine.run(step)', 'SELECT n FROM numbers', [3]]
+];
+const uses = [
+  ['', 'asks for the columns', '', 'gets the rows'], ['', 'finds the method', '', 'calls the method'],
+  ['', '', 'tries the rule', ''], ['', '', '', 'your engine']
+];
+const fig = steps($('figure'), {
+  names: ['Next: a function', 'Next: a rule', 'Next: an engine'],
+  draw: i => {
+    left.innerHTML = right.innerHTML = '';
+    const [code, sql, marks] = parts[i];
+    label('What you write', left);
+    el('pre', {textContent: code}, left);
+    label('The query', left);
+    el('pre', {textContent: sql}, left);
+    label('Where Calcite uses it', right);
+    grid(el('div', {}, right), ['Stage', 'Your part'], stages.map((s, n) => [s, uses[i][n] || 'not used']), {hi: r => marks.includes(r)});
+  }
+});
+const panes = el('div', {className: 'panes'}, fig.picture);
+const left = el('div', {}, panes), right = el('div', {}, panes);
+fig.show(0);
+</script>
+</body>
+</html>

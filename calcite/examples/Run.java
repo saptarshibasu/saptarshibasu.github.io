@@ -30,8 +30,13 @@ import org.apache.calcite.plan.hep.*;
 import org.apache.calcite.plan.volcano.VolcanoPlanner;
 import org.apache.calcite.rel.RelNode;
 import org.apache.calcite.rel.RelRoot;
+import org.apache.calcite.rel.rel2sql.RelToSqlConverter;
 import org.apache.calcite.rel.rules.CoreRules;
+import org.apache.calcite.rex.RexCall;
+import org.apache.calcite.rex.RexLiteral;
+import org.apache.calcite.rex.RexNode;
 import org.apache.calcite.runtime.Hook;
+import org.apache.calcite.schema.FilterableTable;
 import org.apache.calcite.rel.type.RelDataType;
 import org.apache.calcite.rel.type.RelDataTypeFactory;
 import org.apache.calcite.schema.ScannableTable;
@@ -42,6 +47,7 @@ import org.apache.calcite.schema.impl.AbstractTable;
 import org.apache.calcite.schema.impl.ScalarFunctionImpl;
 import org.apache.calcite.schema.impl.ViewTable;
 import org.apache.calcite.sql.*;
+import org.apache.calcite.sql.dialect.MssqlSqlDialect;
 import org.apache.calcite.sql.fun.SqlStdOperatorTable;
 import org.apache.calcite.sql.parser.SqlParser;
 import org.apache.calcite.sql.type.SqlTypeName;
@@ -487,5 +493,68 @@ public class Run {
     statement("SELECT amount, bits(amount) AS b FROM orders WHERE order_id < 3");
     statement("SELECT name, upper(name) AS u FROM cities");
     statement("SELECT bits(CAST(NULL AS INTEGER)) AS b");
+  }
+
+  // The parts of Calcite without a connection: text to plan, plan to text, and a plan without text
+  static void parts() throws Exception {
+    SchemaPlus shop = connection.unwrap(CalciteConnection.class).getRootSchema().subSchemas().get("SHOP");
+    FrameworkConfig config = Frameworks.newConfigBuilder().defaultSchema(shop).build();
+    try (Planner planner = Frameworks.getPlanner(config)) {
+      SqlNode tree = planner.parse("SELECT city, sum(amount) AS total FROM orders GROUP BY city LIMIT 2");
+      RelNode rel = planner.rel(planner.validate(tree)).rel;
+      out.print(plan(rel));
+      out.println("-- as SQL of another database");
+      out.println(new RelToSqlConverter(MssqlSqlDialect.DEFAULT).visitRoot(rel).asStatement()
+          .toSqlString(MssqlSqlDialect.DEFAULT).getSql());
+    }
+    RelBuilder b = RelBuilder.create(config);
+    RelNode built = b.scan("ORDERS")
+        .filter(b.greaterThan(b.field("AMOUNT"), b.literal(20)))
+        .aggregate(b.groupKey("CITY"), b.sum(b.field("AMOUNT")).as("TOTAL"))
+        .build();
+    out.println("-- built in Java");
+    out.print(plan(built));
+    try (PreparedStatement s = connection.unwrap(RelRunner.class).prepareStatement(built)) {
+      print(s.executeQuery());
+    }
+  }
+
+  // A table of ten numbers that applies a condition on its column itself
+  static class Numbers extends AbstractTable implements FilterableTable {
+    @Override public RelDataType getRowType(RelDataTypeFactory f) {
+      return f.builder().add("N", SqlTypeName.INTEGER).build();
+    }
+    @Override public Enumerable<Object[]> scan(DataContext context, List<RexNode> filters) {
+      int from = 0;
+      for (Iterator<RexNode> i = filters.iterator(); i.hasNext();) {
+        if (i.next() instanceof RexCall c && c.isA(SqlKind.GREATER_THAN) && c.operands.get(1) instanceof RexLiteral v) {
+          from = Math.max(from, v.getValueAs(Integer.class) + 1);
+          i.remove();
+        }
+      }
+      out.println("the table starts at " + from + ", conditions left for Calcite: " + filters);
+      List<Object[]> rows = new ArrayList<>();
+      for (int n = from; n < 10; n++) {
+        rows.add(new Object[] {n});
+      }
+      return Linq4j.asEnumerable(rows);
+    }
+  }
+
+  static void table() throws Exception {
+    connection.unwrap(CalciteConnection.class).getRootSchema().add("NUMBERS", new Numbers());
+    statement("SELECT n FROM numbers WHERE n > 5 AND mod(n, 2) = 0");
+    statement("SELECT n FROM numbers WHERE n > 5");
+    statement("SELECT n FROM numbers WHERE n > 5 AND n <> 7");
+  }
+
+  // A rule that is not in the standard list, added to the planner of each query
+  static void rule() throws Exception {
+    String sql = "SELECT city FROM orders ORDER BY amount DESC LIMIT 3";
+    out.println(explain(sql));
+    try (Hook.Closeable h = Hook.PLANNER.addThread((Consumer<RelOptPlanner>) p -> p.addRule(EnumerableRules.ENUMERABLE_LIMIT_SORT_RULE))) {
+      out.println("-- with ENUMERABLE_LIMIT_SORT_RULE");
+      out.print(explain(sql));
+    }
   }
 }

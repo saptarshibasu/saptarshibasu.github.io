@@ -1,0 +1,51 @@
+# the parts without a connection
+> !demo parts
+LogicalSort(fetch=[2])
+  LogicalAggregate(group=[{0}], TOTAL=[SUM($1)])
+    LogicalProject(CITY=[$1], AMOUNT=[$2])
+      CsvTableScan(table=[[SHOP, ORDERS]], fields=[[0, 1, 2]])
+-- as SQL of another database
+SELECT TOP (2) [CITY], SUM([AMOUNT]) AS [TOTAL]
+FROM [SHOP].[ORDERS]
+GROUP BY [CITY]
+-- built in Java
+LogicalAggregate(group=[{1}], TOTAL=[SUM($2)])
+  LogicalFilter(condition=[>($2, 20)])
+    CsvTableScan(table=[[SHOP, ORDERS]], fields=[[0, 1, 2]])
+CITY | TOTAL
+Rome | 25
+Berlin | 80
+Paris | 75
+
+# a table that applies a condition itself
+> !demo table
+the table starts at 0, conditions left for Calcite: [AND(>($0, 5), =(MOD($0, 2), 0))]
+N
+6
+8
+the table starts at 6, conditions left for Calcite: []
+N
+6
+7
+8
+9
+the table starts at 0, conditions left for Calcite: [SEARCH($0, Sarg[(5..7), (7..+?)])]
+N
+6
+8
+9
+
+# one more rule for the planner
+> !demo rule
+EnumerableLimit(fetch=[3])
+  EnumerableSort(sort0=[$1], dir0=[DESC])
+    CsvTableScan(table=[[SHOP, ORDERS]], fields=[[1, 2]])
+-- with ENUMERABLE_LIMIT_SORT_RULE
+EnumerableLimitSort(sort0=[$1], dir0=[DESC], fetch=[3])
+  CsvTableScan(table=[[SHOP, ORDERS]], fields=[[1, 2]])
+
+# a model may only name classes that the process permits
+> !set model=inline:{version: '1.0', schemas: [{name: 'S', type: 'custom', factory: 'java.util.ArrayList'}]}
+> SELECT 1;
+error SQLException: java.lang.RuntimeException: Error instantiating JsonCustomSchema(name=S)
+error SecurityException: Class 'java.util.ArrayList' rejected by the allowlist.
