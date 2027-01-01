@@ -241,7 +241,8 @@ async function clickMenus(path) {
       if (shown !== levels && (crumb || !link.href.endsWith('/index.html'))) note(`${path}: the breadcrumb of "${label}" is "${shown}", but the menu has "${levels}"`);
     }
   }
-  if (!count) note(`${path}: no menus`);
+  // a new database has one page, so its menu has no other link
+  if (!count && !frame.contentDocument.querySelector('#tabs [aria-current]')) note(`${path}: no menus`);
   frame.remove();
 }
 

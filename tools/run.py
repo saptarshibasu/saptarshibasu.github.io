@@ -14,7 +14,8 @@ setup.txt runs first, in an empty folder: it makes the test data. Each topic sta
 that folder, and its blocks share it.
 
 <id>/SOURCES.md says how to start the program, under "Running it", with {builds} for the folder of
-builds, {sources} for the folder of source code and {file} for the file with the statements:
+builds, {sources} for the folder of source code, {examples} for <id>/examples and {file} for the file with
+the statements:
     Command: `{builds}/<id>/program --file {file}`
 Without {file}, the program gets the statements on standard input.
 Results are cut at 40 lines a block, and times are replaced by <time>. Needs only Python.
@@ -41,7 +42,7 @@ def command(db):
     m = re.search(r'^Command: `(.+)`', book, re.M)
     if not m:
         sys.exit(f'{db}/SOURCES.md has no "Command: `...`" line under "Running it". See guides/run-database.md.')
-    parts = [p.format(file='{file}', **{k: v.as_posix() for k, v in FOLDERS.items()}) for p in shlex.split(m[1])]
+    parts = [p.format(file='{file}', examples=(ROOT / db / 'examples').as_posix(), **{k: v.as_posix() for k, v in FOLDERS.items()}) for p in shlex.split(m[1])]
     program = shutil.which(parts[0])
     if not program:
         sys.exit(f'{parts[0]} is missing: build it as described in {db}/SOURCES.md.')

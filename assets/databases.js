@@ -148,5 +148,24 @@ const DATABASES = [
       omit: ['storage.html', 'indexes.html', 'transactions.html', 'recovery.html', 'replication.html',
         'distributed-queries.html']
     })
+  },
+  {
+    id: 'calcite',
+    name: 'Apache Calcite',
+    repo: 'apache/calcite', // owner/name on GitHub
+    summary: 'SQL parser, query optimizer and adapters in Java, for programs that keep the data elsewhere.',
+    version: '1.44.0-SNAPSHOT',
+    source: 'https://github.com/apache/calcite/tree/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b',
+    date: '2027-01-01', // of that commit
+    pages: pagesFor({
+      planned: [
+        'core-ideas.html', 'clients.html', 'processes.html', 'memory.html', 'catalog.html',
+        'writes.html', 'query-journey.html', 'parsing.html', 'query-planning.html',
+        'query-execution.html', 'functions.html', 'data-sources.html', 'extensions.html',
+        'source-map.html', 'contribute.html'
+      ],
+      omit: ['storage.html', 'indexes.html', 'transactions.html', 'recovery.html',
+        'partitioning.html', 'replication.html', 'distributed-queries.html']
+    })
   }
 ];

@@ -165,7 +165,10 @@ def main(args):
     elif action == 'def':
         name = re.escape(rest[0])
         found = git('grep', '-nE', '-e', rf'(^|[^A-Za-z_]){KIND}\b.*[^A-Za-z0-9_]{name}([^A-Za-z0-9_]|$)',
-                    '-e', rf'^[A-Za-z].*[ :*&]{name}\(', commit, '--', *rest[1:])
+                    '-e', rf'^[A-Za-z].*[ :*&]{name}\(',
+                    # a method inside a class
+                    '-e', rf'^ +(@[A-Za-z]+ |public |protected |private |static |final |abstract )+[^=(]*[ >]{name}\(',
+                    commit, '--', *rest[1:])
         found = [x.partition(':')[2].split(':', 2) for x in found]
         found = [f for f in found if not COMMENT.match(f[2]) and not re.match(r'\s*(return|use|import|typedef)\b', f[2])]
         # a body before a declaration, the exact name before a longer line, tests last

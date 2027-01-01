@@ -52,5 +52,8 @@ const CONTENTS = {
     "query-planning.html": ["How does a plan become faster?", "The same query in nine steps, with the physical plan", ["The four stages, and what each one does", "stages"], ["Join order, and which input the join holds in memory", "join-order"], "The choice of join algorithm", "Statistics: how the planner estimates the number of rows", "Views and stored plans"],
     "source-map.html": ["Where is the code for each part?", "Which crates can use which other crates"],
     "writes.html": ["What happens when you insert rows?", "Which tables can change", "Which files a statement makes, with their real names", "How the engine divides the rows between files", "Defaults for one Parquet file", "A test with a failed statement", "Changes to a table in memory", "Maintenance: how to join small files", ["Statistics come from the files", "statistics"]]
+  },
+  "calcite": {
+    "index.html": ["What is Apache Calcite?", ["What Calcite does, and what you must supply", "split"], ["Three ways to use it", "uses"], "What happens to a request?", "Key facts in one table"]
   }
 };

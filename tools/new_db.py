@@ -1,10 +1,11 @@
 """Adds a database to the site: source folder, registry entry, Overview, SOURCES.md, draft notice.
 
 Usage: python tools/new_db.py <id> <Name> <owner/repository> --summary "One sentence."
-           [--tag <release tag>] [--omit topic.html,topic.html]
+           [--tag <release tag>] [--commit <full hash>] [--omit topic.html,topic.html]
 
 The first run, without --tag, only names the latest stable releases. Run it again with --tag to
-fetch that release into the folder of tools/source.py and add the database.
+fetch that release into the folder of tools/source.py and add the database. If the owner wants a
+commit that has no release, give it with --commit, and its version in --tag.
 What is left to do by hand is printed at the end. Needs only Python and git.
 """
 import argparse
@@ -44,6 +45,7 @@ p.add_argument('name')
 p.add_argument('repo')
 p.add_argument('--summary', required=True)
 p.add_argument('--tag')
+p.add_argument('--commit')
 p.add_argument('--omit', default='')
 a = p.parse_args()
 
@@ -68,9 +70,11 @@ if not a.tag:
     print('Newest release tags that look stable, latest last:')
     print('  ' + ', '.join(newest[-8:]) if newest else '  none found')
     sys.exit("Check the right one on the project's release page, then run again with --tag <tag>.")
-if a.tag not in tags:
+if a.commit and not re.fullmatch('[0-9a-f]{40}', a.commit):
+    sys.exit('Give the full commit, 40 characters.')
+if not a.commit and a.tag not in tags:
     sys.exit(f'{url} has no tag {a.tag}.')
-commit, version = tags[a.tag], a.tag
+commit, version = a.commit or tags[a.tag], a.tag
 source = fetch(a.repo, commit)
 
 # 2. the registry and the front page
