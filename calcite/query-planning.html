@@ -22,21 +22,20 @@
       <b>cost</b>, and takes the
     cheapest. An adapter adds rules, so that the planner also knows what the adapter's system can do.</p>
 
-  <section class="figure" id="figure" aria-label="Interactive figure: the plans that the planner collects for one query, and their costs">
+  <section class="figure" id="figure" aria-label="Interactive figure: rules change the plan of one query, and the planner compares the costs">
     <ol class="steps">
-      <li><b>The first plan.</b> It has four steps, and each one gets a <b>group</b>. All plans in a
-        group give the same rows.
-        The three logical steps say what to do,
-        but not how, so they have no cost.</li>
-      <li><b>Rules add plans that can run.</b> Calcite's own engine offers a filter and a project. The
-        CSV adapter offers a scan that
-        reads only the two columns that the query needs.</li>
-      <li><b>Each plan gets a cost.</b> The cost is a number of rows, and it includes the steps below.
-        In the group "City and amount", the scan
-        of two columns costs less than the project.</li>
-      <li><b>The planner takes the cheapest of each group.</b> It starts at the top group and follows
-        the best plans down. Later,
-        Calcite joins the filter and the project into one step, <code>Calc</code>.</li>
+      <li><b>This is the first plan</b> of <code>SELECT city FROM orders WHERE amount &gt; 20</code>. Each line is one
+        step, and the last line runs first. Two parts of this plan are a problem. Later steps change them.</li>
+      <li><b>A rule of the CSV adapter makes a smaller scan.</b> A color shows each line that the rule changes. The
+        number leads to the reason below the plans. The rule is <code>CsvProjectTableScanRule</code>.</li>
+      <li><b>Rules of Calcite's own engine add steps that can run.</b> They are <code>EnumerableProjectRule</code> and
+        <code>EnumerableFilterRule</code>.</li>
+      <li><b>The planner compares the costs.</b> It did not delete the old steps. All plans that give the same rows are
+        in one <b>group</b>, and the figure shows some of them. The cost is a number of rows, and it includes the
+        steps below. The planner starts at the top group and takes the cheapest plan of each
+        group that it needs, shown in color.</li>
+      <li><b>Other rules join two steps.</b> They run after the choice and do not compare costs. The result is the
+        plan that Calcite runs.</li>
     </ol>
   </section>
 
@@ -158,37 +157,6 @@ Filter(amount > 20)            Project(city, amount)
 <script src="../assets/site.js"></script>
 <script src="../assets/lesson.js"></script>
 <script src="data.js"></script>
-<script>
-/* the groups of plans for SELECT city FROM orders WHERE amount > 20, with the costs that Calcite printed */
-const label = (text, box) => el('p', {className: 'label', innerHTML: `<b>${text}</b>`}, box);
-/* title, then the plans: text, the step that adds it, its cost in rows, 1 if it is the best */
-const groups = [
-  ['City of the orders above 20', [['LogicalProject', 0], ['EnumerableProject', 1, 180, 1]]],
-  ['City and amount, above 20', [['LogicalFilter', 0], ['EnumerableFilter', 1, 130, 1]]],
-  ['City and amount', [['LogicalProject', 0], ['EnumerableProject', 1, 200], ['CsvTableScan of 2 columns', 1, 80, 1]]],
-  ['All orders', [['CsvTableScan of 3 columns', 0, 100, 1]]]
-];
-const fig = steps($('figure'), {
-  names: ['Next: add plans', 'Next: the costs', 'Next: the best'],
-  draw: i => {
-    picture.innerHTML = '';
-    groups.forEach(([title, plans]) => {
-      label(title, picture);
-      const cells = el('div', {className: 'cells'}, picture);
-      plans.filter(p => p[1] <= i).forEach(([text, from, cost, best]) => {
-        const on = i === 3 ? best && title !== 'All orders' : i === 1 ? from === 1 : i === 2 ? cost : false;
-        const shown = i < 2 ? '' : cost ? `: ${cost}` : ': no cost';
-        el('div', {className: 'cell' + (on ? ' on' : ''), textContent: text + shown}, cells);
-      });
-    });
-    if (i === 3) {
-      label('The plan', picture);
-      el('pre', {textContent: 'EnumerableCalc(CITY, condition: AMOUNT > 20)\n  CsvTableScan(CITY, AMOUNT)'}, picture);
-    }
-  }
-});
-const picture = el('div', {}, fig.picture);
-fig.show(0);
-</script>
+<script src="query-planning.js"></script>
 </body>
 </html>

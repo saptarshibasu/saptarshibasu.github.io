@@ -122,6 +122,7 @@ No source file recorded.
 
 ## query-planning.html
 
+- `file/src/main/java/org/apache/calcite/adapter/file/CsvProjectTableScanRule.java`
 - `core/src/main/java/org/apache/calcite/rel/rules/CoreRules.java`
 - `core/src/main/java/org/apache/calcite/plan/RelOptRules.java`
 - `core/src/main/java/org/apache/calcite/tools/Programs.java`
