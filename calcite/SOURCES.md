@@ -35,6 +35,26 @@ No source file recorded.
 - `core/src/main/java/org/apache/calcite/adapter/enumerable/EnumerableInterpretable.java`
 - `LICENSE`
 
+## source-map.html
+
+- `settings.gradle.kts`
+- `core/build.gradle.kts`
+- `linq4j/build.gradle.kts`
+- `file/build.gradle.kts`
+
+## query-journey.html
+
+- `core/src/main/java/org/apache/calcite/prepare/CalcitePrepareImpl.java`
+- `core/src/main/java/org/apache/calcite/prepare/Prepare.java`
+- `core/src/main/java/org/apache/calcite/sql/parser/SqlParser.java`
+- `core/src/main/java/org/apache/calcite/sql/validate/SqlValidatorImpl.java`
+- `core/src/main/java/org/apache/calcite/sql2rel/SqlToRelConverter.java`
+- `core/src/main/java/org/apache/calcite/tools/Programs.java`
+- `core/src/main/java/org/apache/calcite/plan/volcano/VolcanoPlanner.java`
+- `core/src/main/java/org/apache/calcite/adapter/enumerable/EnumerableInterpretable.java`
+- `core/src/main/java/org/apache/calcite/jdbc/CalciteMetaImpl.java`
+- `core/src/main/java/org/apache/calcite/runtime/Hook.java`
+
 ## Not written yet: where to start
 
 Found by name with the scout script in tools/, so check them. "Nothing found" may mean the topic does not apply.
@@ -45,12 +65,10 @@ Found by name with the scout script in tools/, so check them. "Nothing found" ma
 - `memory.html`: `linq4j/src/main/java/org/apache/calcite/linq4j/EnumerableDefaults.java`, `core/src/main/java/org/apache/calcite/config/CalciteSystemProperty.java`
 - `catalog.html`: `core/src/main/java/org/apache/calcite/prepare/CalciteCatalogReader.java`, `core/src/main/java/org/apache/calcite/adapter/jdbc/JdbcCatalogSchema.java`, `core/src/main/java/org/apache/calcite/schema/Schemas.java`, `server/src/main/java/org/apache/calcite/server/ServerDdlExecutor.java`, `linq4j/src/main/java/org/apache/calcite/linq4j/tree/Types.java`, `core/src/main/java/org/apache/calcite/sql/type/OperandTypes.java`, `core/src/main/java/org/apache/calcite/sql/type/ReturnTypes.java`, `core/src/main/java/org/apache/calcite/schema/Schema.java`
 - `writes.html`: `core/src/main/java/org/apache/calcite/adapter/enumerable/EnumerableTableModify.java`, `core/src/main/java/org/apache/calcite/rel/core/TableModify.java`, `core/src/main/java/org/apache/calcite/adapter/jdbc/JdbcRules.java`, `server/src/main/java/org/apache/calcite/server/MutableArrayTable.java`
-- `query-journey.html`: `core/src/main/java/org/apache/calcite/prepare/CalcitePrepareImpl.java`, `core/src/main/java/org/apache/calcite/prepare/Prepare.java`, `core/src/main/java/org/apache/calcite/tools/Programs.java`
 - `parsing.html`: `piglet/src/main/java/org/apache/calcite/piglet/Ast.java`, `elasticsearch/src/main/java/org/apache/calcite/adapter/elasticsearch/PredicateAnalyzer.java`, `core/src/main/java/org/apache/calcite/sql/parser/SqlParserUtil.java`, `core/src/main/java/org/apache/calcite/sql/parser/SqlParser.java`, `core/src/main/java/org/apache/calcite/sql/advise/SqlSimpleParser.java`, `core/src/main/java/org/apache/calcite/rex/RexAnalyzer.java`, `core/src/main/java/org/apache/calcite/sql/parser/SqlAbstractParserImpl.java`, `core/src/main/java/org/apache/calcite/util/PrecedenceClimbingParser.java`
 - `query-planning.html`: `core/src/main/java/org/apache/calcite/plan/volcano/VolcanoPlanner.java`, `core/src/main/java/org/apache/calcite/plan/hep/HepPlanner.java`, `core/src/main/java/org/apache/calcite/rel/rules/LoptSemiJoinOptimizer.java`, `core/src/main/java/org/apache/calcite/prepare/PlannerImpl.java`, `linq4j/src/main/java/org/apache/calcite/linq4j/tree/DeterministicCodeOptimizer.java`, `core/src/main/java/org/apache/calcite/plan/AbstractRelOptPlanner.java`, `core/src/main/java/org/apache/calcite/plan/RelOptPlanner.java`, `core/src/main/java/org/apache/calcite/plan/volcano/VolcanoCost.java`
 - `query-execution.html`: `server/src/main/java/org/apache/calcite/server/ServerDdlExecutor.java`, `core/src/main/java/org/apache/calcite/rel/core/Exchange.java`, `core/src/main/java/org/apache/calcite/sql/fun/SqlLibraryOperators.java`, `core/src/main/java/org/apache/calcite/sql/SqlOperator.java`, `core/src/main/java/org/apache/calcite/sql/SqlExplain.java`, `core/src/main/java/org/apache/calcite/sql/fun/SqlStdOperatorTable.java`, `core/src/main/java/org/apache/calcite/rex/RexExecutorImpl.java`, `core/src/main/java/org/apache/calcite/rel/core/SortExchange.java`
 - `functions.html`: `linq4j/src/main/java/org/apache/calcite/linq4j/tree/Expressions.java`, `core/src/main/java/org/apache/calcite/sql/fun/SqlCastFunction.java`, `core/src/main/java/org/apache/calcite/rel/core/Aggregate.java`, `core/src/main/java/org/apache/calcite/rel/rules/AggregateReduceFunctionsRule.java`, `linq4j/src/main/java/org/apache/calcite/linq4j/tree/FunctionExpression.java`, `core/src/main/java/org/apache/calcite/runtime/SqlFunctions.java`, `core/src/main/java/org/apache/calcite/rel/rules/ReduceExpressionsRule.java`, `linq4j/src/main/java/org/apache/calcite/linq4j/function/Functions.java`
 - `data-sources.html`: `file/src/main/java/org/apache/calcite/adapter/file/CsvEnumerator.java`, `file/src/main/java/org/apache/calcite/adapter/file/CsvStreamReader.java`, `file/src/main/java/org/apache/calcite/adapter/file/CsvTableScan.java`, `core/src/main/java/org/apache/calcite/prepare/CalciteCatalogReader.java`, `core/src/main/java/org/apache/calcite/rel/externalize/RelJsonReader.java`, `core/src/main/java/org/apache/calcite/adapter/enumerable/EnumerableTableScan.java`, `core/src/main/java/org/apache/calcite/sql/ddl/SqlCreateForeignSchema.java`, `core/src/main/java/org/apache/calcite/interpreter/TableScanNode.java`
 - `extensions.html`: `core/src/main/java/org/apache/calcite/runtime/Hook.java`, `linq4j/src/main/java/org/apache/calcite/linq4j/Extensions.java`, `testkit/src/main/kotlin/org/apache/calcite/testlib/WithLocaleExtension.kt`, `buildSrc/subprojects/fmpp/src/main/kotlin/org/apache/calcite/buildtools/fmpp/FmppPlugin.kt`, `buildSrc/subprojects/javacc/src/main/kotlin/org/apache/calcite/buildtools/javacc/JavaCCPlugin.kt`, `buildSrc/subprojects/asmchecker/src/main/kotlin/org/apache/calcite/buildtools/asmchecker/AsmCheckerPlugin.kt`, `buildSrc/subprojects/buildext/src/main/kotlin/org/apache/calcite/buildtools/buildext/BuildExtPlugin.kt`
-- `source-map.html`: `core/src/main/java`, `linq4j`, `druid`, `plus`, `elasticsearch`, `file`, `geode`, `piglet`, `arrow`, `innodb`, `pig`, `cassandra`, `mongodb`, `redis`, `splunk`, `babel`, `spark`, `testkit`, `buildSrc`, `kafka`, `annotations`, `server`, `ubenchmark`, `core/src/main/version`
 - `contribute.html`: `.github/workflows/main.yml`

@@ -54,6 +54,8 @@ const CONTENTS = {
     "writes.html": ["What happens when you insert rows?", "Which tables can change", "Which files a statement makes, with their real names", "How the engine divides the rows between files", "Defaults for one Parquet file", "A test with a failed statement", "Changes to a table in memory", "Maintenance: how to join small files", ["Statistics come from the files", "statistics"]]
   },
   "calcite": {
-    "index.html": ["What is Apache Calcite?", ["What Calcite does, and what you must supply", "split"], ["Three ways to use it", "uses"], "What happens to a request?", "Key facts in one table"]
+    "index.html": ["What is Apache Calcite?", ["What Calcite does, and what you must supply", "split"], ["Three ways to use it", "uses"], "What happens to a request?", "Key facts in one table"],
+    "query-journey.html": ["How does a query become rows?", "Why so many stages?", ["How to read the first plan", "read"], ["Which stage finds which mistake", "wrong"], ["Where each stage is in the source", "source"], ["How to see each stage on your computer", "see"], ["When the stages run", "when"]],
+    "source-map.html": ["Where is the code of each part?", ["Three trees with similar names", "trees"], ["Which modules use which", "layers"]]
   }
 };

@@ -162,7 +162,7 @@ const DATABASES = [
         'core-ideas.html', 'clients.html', 'processes.html', 'memory.html', 'catalog.html',
         'writes.html', 'query-journey.html', 'parsing.html', 'query-planning.html',
         'query-execution.html', 'functions.html', 'data-sources.html', 'extensions.html',
-        'source-map.html', 'contribute.html'
+        'contribute.html'
       ],
       omit: ['storage.html', 'indexes.html', 'transactions.html', 'recovery.html',
         'partitioning.html', 'replication.html', 'distributed-queries.html']

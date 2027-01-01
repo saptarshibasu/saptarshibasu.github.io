@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en" data-db="calcite">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Where is the code of each part? - Apache Calcite internals</title>
+<meta name="description" content="The modules and Java packages of Apache Calcite, with a search, and the three kinds of tree that the code uses.">
+<link rel="icon" href="../assets/icon.svg">
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/theme.js"></script>
+</head>
+<body>
+<noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All databases</a></p></noscript>
+<nav aria-label="Topics"><div id="tabs"></div></nav>
+<header>
+  <h1>Where is the code of each part?</h1>
+</header>
+<main>
+  <p>The project consists of <b>modules</b>: folders that the build makes into separate libraries. Most of
+    Calcite is in one module, <code>core</code>. Search by subject, for example "join", "parser" or "cost",
+    or choose an entry. Entries such as <code>core: plan</code> are Java packages inside
+      <code>core</code>.</p>
+  <input type="text" id="search" placeholder="Search modules and packages..." aria-label="Search modules and packages">
+  <div class="card" id="part"></div>
+  <div id="groups"></div>
+
+  <h2 id="trees">Three trees with similar names</h2>
+  <p>The code uses a different tree for each stage of a query. The first letters of a class name say to
+    which tree it belongs. This helps you most when you read the code for the first time.</p>
+  <div class="card"><table>
+    <tr><th>Class</th><th>Package</th><th>One node is</th><th>In the query of the
+      <a href="index.html">Overview</a></th></tr>
+    <tr><td><code>SqlNode</code></td><td><code>sql</code></td><td>a part of the SQL text, after
+      parsing</td><td><code>amount &gt; 20</code>, as the user wrote it</td></tr>
+    <tr><td><code>RelNode</code></td><td><code>rel</code></td><td>a step of a plan, which makes rows.
+      <b>Rel</b> is short for relational expression</td><td>the filter that keeps some orders</td></tr>
+    <tr><td><code>RexNode</code></td><td><code>rex</code></td><td>an expression inside a step, which makes one
+      value from one row. <b>Rex</b> is short for row expression</td><td><code>&gt;($2, 20)</code>:
+        column number
+      2, counted from 0, is above 20</td></tr>
+  </table></div>
+
+  <h2 id="layers">Which modules use which</h2>
+  <p>An application adds <code>core</code> and one module for each system that it connects. Only the
+    build file of
+    a module decides which others it can use.</p>
+  <div class="card"><table>
+    <tr><th>Layer</th><th>Modules</th><th>Uses</th></tr>
+    <tr><td>Adapters and additions</td><td>for example <code>file</code>, <code>cassandra</code>,
+      <code>server</code>, <code>babel</code></td><td><code>core</code>, and the library of its
+        system</td></tr>
+    <tr><td>The framework</td><td><code>core</code></td><td><code>linq4j</code>, Avatica for
+      connections, and Janino, a small Java
+      compiler</td></tr>
+    <tr><td>Base</td><td><code>linq4j</code></td><td>no other Calcite module, except a few annotations for the
+      build</td></tr>
+  </table></div>
+  <p class="mute">Source: <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/settings.gradle.kts">settings.gradle.kts</a>,
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/build.gradle.kts">core/build.gradle.kts</a>,
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/linq4j/build.gradle.kts">linq4j/build.gradle.kts</a>,
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/file/build.gradle.kts">file/build.gradle.kts</a>.</p>
+  <p>Avatica and the small library for SQL test files, Quidem, have source repositories of their own.
+    Their code
+    is not in this one.</p>
+</main>
+<script src="../assets/databases.js"></script>
+<script src="../assets/site.js"></script>
+<script src="data.js"></script>
+<script src="source-map.js"></script>
+</body>
+</html>
