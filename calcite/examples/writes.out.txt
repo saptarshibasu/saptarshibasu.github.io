@@ -1,0 +1,88 @@
+# a CSV table cannot change
+> INSERT INTO orders VALUES (9, 'Oslo', 5);
+error SQLException: Error while executing SQL "INSERT INTO orders VALUES (9, 'Oslo', 5)": There are not enough rules to produce a node with desired properties: convention=ENUMERABLE, sort=[].
+
+# a table of another database: Calcite sends the whole statement
+> !set model={examples}/two-systems.json
+> !other CREATE TABLE sales (city VARCHAR(20), amount INTEGER)
+> !sent
+> INSERT INTO db.sales VALUES ('Rome', 7), ('Berlin', 30);
+> UPDATE db.sales SET amount = 0 WHERE city = 'Rome';
+> INSERT INTO db.sales SELECT city, amount + 1 FROM db.sales;
+> DELETE FROM db.sales WHERE amount > 30;
+> !other SELECT * FROM sales
+-- sent
+INSERT INTO "PUBLIC"."SALES" ("CITY", "AMOUNT")
+VALUES ('Rome', 7),
+('Berlin', 30)
+changed: 2
+-- sent
+UPDATE "PUBLIC"."SALES" SET "AMOUNT" = 0
+WHERE "CITY" = 'Rome'
+changed: 1
+-- sent
+INSERT INTO "PUBLIC"."SALES" ("CITY", "AMOUNT")
+SELECT "CITY", "AMOUNT" + 1 AS "AMOUNT"
+FROM "PUBLIC"."SALES"
+changed: 2
+-- sent
+DELETE FROM "PUBLIC"."SALES"
+WHERE "AMOUNT" > 30
+changed: 1
+CITY | AMOUNT
+Berlin | 30
+Rome | 0
+Rome | 1
+
+# rows from one system cannot go into a table of another
+> !set model={examples}/two-systems.json
+> !other CREATE TABLE sales (city VARCHAR(20), amount INTEGER)
+> EXPLAIN PLAN FOR INSERT INTO db.sales SELECT city, amount FROM orders;
+> INSERT INTO db.sales SELECT city, amount FROM orders;
+PLAN
+EnumerableTableModify(table=[[DB, SALES]], operation=[INSERT], flattened=[false])
+  EnumerableCalc(expr#0..2=[{inputs}], expr#3=[CAST($t1):VARCHAR(20)], CITY=[$t3], AMOUNT=[$t2])
+    CsvTableScan(table=[[SHOP, ORDERS]], fields=[[0, 1, 2]])
+error SQLException: Error while executing SQL "INSERT INTO db.sales SELECT city, amount FROM orders": Cannot invoke "java.util.Collection.size()" because "<local4>" is null
+
+# a table in memory
+> !set parserFactory=org.apache.calcite.server.ServerDdlExecutor#PARSER_FACTORY
+> !connect empty
+> CREATE TABLE t (a INTEGER NOT NULL, b VARCHAR(3) DEFAULT 'z');
+> INSERT INTO t (a) VALUES (1), (2);
+> INSERT INTO t VALUES (3, 'too long');
+> INSERT INTO t (b) VALUES ('x');
+> UPDATE t SET b = 'q' WHERE a = 2;
+> DELETE FROM t WHERE a = 1;
+> SELECT * FROM t;
+> EXPLAIN PLAN FOR UPDATE t SET b = 'q' WHERE a = 2;
+> MERGE INTO t USING (VALUES (2, 'm')) AS s(a, b) ON t.a = s.a WHEN MATCHED THEN UPDATE SET b = s.b;
+changed: 0
+changed: 2
+changed: 1
+error SQLException: Error while executing SQL "INSERT INTO t (b) VALUES ('x')": At line 1, column 13: Column 'A' has no default value and does not allow NULLs
+changed: 1
+changed: 1
+A | B
+2 | q
+3 | too long
+PLAN
+EnumerableTableModify(table=[[T]], operation=[UPDATE], updateColumnList=[[B]], sourceExpressionList=[[$2]], flattened=[false])
+  EnumerableCalc(expr#0..1=[{inputs}], expr#2=['q':VARCHAR(3)], expr#3=[2], expr#4=[=($t0, $t3)], proj#0..2=[{exprs}], $condition=[$t4])
+    EnumerableTableScan(table=[[T]])
+error AssertionError: unsupported operation: MERGE
+
+# an error after the first row
+> !set parserFactory=org.apache.calcite.server.ServerDdlExecutor#PARSER_FACTORY
+> !connect empty
+> CREATE TABLE t (a INTEGER);
+> CREATE TABLE s (a INTEGER);
+> INSERT INTO s VALUES (2), (0), (1);
+> INSERT INTO t SELECT 10 / a FROM s;
+> SELECT * FROM t;
+changed: 0
+changed: 0
+changed: 3
+error SQLException: Error while executing SQL "INSERT INTO t SELECT 10 / a FROM s": / by zero
+A
+5
