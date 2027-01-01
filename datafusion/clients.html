@@ -51,8 +51,9 @@
     and each table in it is an object that knows the columns and the files. <code>ctx.sql</code> finds the
     tables of the query in the catalog, and puts a link to each table object into the plan. It copies no rows,
     no definitions and no catalog.</p>
-  <p><b>The copy of the settings is cheap.</b> The session and the DataFrame share the same data in memory
-    until one of them changes.</p>
+  <p><b>The copy of the settings is cheap.</b> The engine does not copy the values at first: the session and
+    the DataFrame use the same object in memory. The first change of a setting makes a new object for the
+    session, and the DataFrame keeps the old one.</p>
 
   <h2>Which programs can use the engine</h2>
   <p>An application uses a <b>SessionContext</b> where other databases use a connection.</p>
@@ -144,8 +145,9 @@ EXECUTE big(35);        -- Berlin, Paris
 DEALLOCATE big;</pre>
   <p>A <b>logical plan</b> says what to do, and a <b>physical plan</b> also says which code does it.
     <a href="query-planning.html#stages">Planning</a> explains both. <code>PREPARE</code> optimizes and stores
-    the logical plan. <code>EXECUTE</code> puts the values into it. The engine makes a new physical plan for
-    each <code>EXECUTE</code>. The statement belongs to the session and ends with it.</p>
+      the logical plan. <code>EXECUTE</code> puts the values into a copy, so the stored plan stays the same.
+      The engine makes a new physical plan for each <code>EXECUTE</code>. The statement belongs to the session
+      and ends with it.</p>
 
   <h2>Permissions, and how to refuse some statements</h2>
   <p>There are no users, so there are no permissions to grant. An application can accept SQL from other

@@ -39,7 +39,8 @@
   <p><b>A sorted file is easy to merge.</b> The smallest row of each file is at its start. The merge needs only
     a small part of each file in memory.</p>
   <p><b>The disk is slower than memory.</b> For this reason, the sort uses it only after a refusal.</p>
-  <p>By default there is no limit, and the answer is always yes. Set one with
+  <p>By default there is no limit, and the answer is always yes. A limit counts the memory of all queries that
+    a <a href="clients.html#session">session</a> runs at the same time, not of each query. Set one with
     <code>SET datafusion.runtime.memory_limit = '2G'</code>.</p>
 
   <h2>Which operators can continue on the disk?</h2>
@@ -83,7 +84,8 @@
     <tr><td>Greedy</td><td>the first operator that asks gets the memory</td>
       <td><code>SET datafusion.runtime.memory_limit = '2G'</code>, or <code>datafusion-cli -m
       2g</code></td></tr>
-    <tr><td>Fair</td><td>divides the memory equally between the operators that can spill. Before that, it subtracts what the
+    <tr><td>Fair</td><td>divides the memory equally between the operators that can spill. Before that, it
+      subtracts what the
       other operators use. No operator gets more than is free</td><td><code>SET datafusion.runtime.memory_pool =
       'fair'</code> after you set a limit, or <code>--mem-pool-type fair</code></td></tr>
   </table>
@@ -102,8 +104,9 @@
       early</td></tr>
     <tr><td>Repartition, and the step that combines several streams into one</td><td>writes the batches in its
       queues to disk</td></tr>
-    <tr><td>Sort merge join</td><td>writes rows that share one key</td></tr>
-    <tr><td>Nested loop join, which includes the cross join</td><td>reads one side in parts, and reads the other side again for each
+    <tr><td>Sort merge join</td><td>writes rows of one input that have the same key</td></tr>
+    <tr><td>Nested loop join, which includes the cross join</td><td>reads one side in parts, and reads the
+      other side again for each
       part</td></tr>
     <tr><td><code>WITH</code> result with <a href="parsing.html#names"><code>AS
       MATERIALIZED</code></a></td><td>writes the rest of it to disk</td></tr>
@@ -126,8 +129,8 @@
 
   <h2>The files on the disk</h2>
   <div class="two">
-    <div class="file main"><b>&lt;temp dir&gt;/</b><span>the first spill creates it. The engine removes
-      it after use</span>
+    <div class="file main"><b>&lt;temp dir&gt;/</b><span>the first spill creates it. The engine removes each
+      file when no operator needs it, and the folder at the end of the session</span>
       <div class="tree"><span class="box">run 1, sorted</span></div>
       <div class="tree"><span class="box">run 2, sorted</span></div>
       <div class="tree"><span class="box">run 3, sorted</span></div></div>
@@ -135,10 +138,10 @@
       <div class="parts"><span class="box">schema</span><span class="box">batch</span><span class="box">batch</span><span class="box">&hellip;</span><span class="box">end</span></div></div>
   </div>
   <p>A batch in a file has the same layout as in memory, so a read needs little work. The files have no
-    compression by default. To compress them, set <code>spill_compression</code> to
-    <code>lz4_frame</code> or <code>zstd</code>. All files together can use 100 GB. Above this limit the
-    query fails. If the memory is too small to merge all files together, the engine first merges some of
-    them into larger files.</p>
+    compression by default. To compress them, set <code>spill_compression</code> to <code>lz4_frame</code> or
+    <code>zstd</code>. The files of all queries of a session together can use 100 GB. A query that needs more
+    fails. If the memory is too small to merge all files together, the engine first merges some of them into
+    larger files.</p>
   <p class="mute">Source:
     <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/execution/src/disk_manager.rs">disk_manager.rs</a>,
     <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/physical-plan/src/spill/in_progress_spill_file.rs">in_progress_spill_file.rs</a>,
@@ -151,7 +154,8 @@
     <tr><th>Kind</th><th>Examples</th><th>Does the limit count it?</th></tr>
     <tr><td>Batches between operators</td><td>output of a scan or a filter</td><td>no. The engine
       expects them to be small. It counts only those that wait in a queue between streams</td></tr>
-    <tr><td>State that grows with the input</td><td>hash tables, rows before a sort, rows that a window function needs</td>
+    <tr><td>State that grows with the input</td><td>hash tables, rows before a sort, rows that a window
+      function needs</td>
       <td>yes, if the operator reserves it</td></tr>
     <tr><td>File caches</td><td>what the engine <a href="memory-caches.html">knows about files</a></td><td>no.
       Each cache has its own limit</td></tr>

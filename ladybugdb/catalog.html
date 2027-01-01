@@ -100,9 +100,10 @@
     committed before it started.</p>
   <p class="mute">Source:
       <a href="https://github.com/LadybugDB/ladybug/blob/6dacef83c43dff8629d173f2462b7735c863b729/src/catalog/catalog_set.cpp">catalog_set.cpp</a>.</p>
-  <p>If two transactions change the same entry at the same time, the second one gets an error. A dropped
-    table leaves an entry that marks it as deleted. Each change also increases the version number of the
-    catalog. The engine then plans <a href="clients.html">prepared statements</a> again.</p>
+  <p>If two open transactions change the same entry, the second one gets an error. It also gets the error if
+    the first has already committed, but only after the second one started. A dropped table leaves an entry
+    that marks it as deleted. Each change also increases the version number of the catalog. The engine then
+    plans <a href="clients.html">prepared statements</a> again.</p>
 
   <h2>Data types: how each type is stored</h2>
   <p>A <b>logical type</b> gives the meaning of a value. A <b>physical type</b> gives the layout of its

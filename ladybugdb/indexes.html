@@ -67,9 +67,11 @@
       only if its estimated cost is lower</td></tr>
     <tr><td>another property <code>=</code> a value</td><td>the optimizer searches the catalog for an
       ART index on the property. It uses the index if its estimated cost is lower</td></tr>
-    <tr><td><code>=</code> or <code>IN</code> on a primary key with no stored index</td><td>the engine
-      can build a hash index in memory. Later queries can use it too. The setting <a
-      href="clients.html#private"><code>enable_in_memory_hash_index</code></a> is on by default</td></tr>
+    <tr><td><code>=</code> or <code>IN</code> on a primary key with no stored index</td><td>the engine can
+      build a hash index in memory. Later queries of all connections can use it too. A small insert adds its
+      keys to this index. After a delete, a large insert or a checkpoint, the next query that needs the index
+      builds it again. The setting <a href="clients.html#private"><code>enable_in_memory_hash_index</code></a>
+      is on by default</td></tr>
     <tr><td>no suitable index</td><td>the engine scans the table and applies the filter</td></tr>
   </table>
   <p class="mute">Source:

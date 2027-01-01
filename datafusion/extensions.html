@@ -18,8 +18,8 @@
 </header>
 <main>
   <p>Your program contains DataFusion as a library. You write the new part, for example a function, and
-    <b>register</b> it: you give it to the engine when the program starts. The engine then uses it like a
-    built-in part.</p>
+    <b>register</b> it: you give it to a <a href="clients.html#session">session</a> when the program starts.
+    The queries of this session then use it like a built-in part.</p>
 
   <section class="figure" id="figure" aria-label="Interactive figure: a new function with the name with_tax">
     <ol class="steps">
@@ -27,8 +27,8 @@
         add 19% to an amount. The planner does not find the name, so the query fails.</li>
       <li><b>You write the function in your own program.</b> It gets a whole column and returns a whole column.
         The engine does not know it yet.</li>
-      <li><b>The program registers the function.</b> Its name is now in the same list as the built-in
-        functions.</li>
+      <li><b>The program registers the function.</b> Its name is now in the function list of the session, with
+        the built-in functions.</li>
       <li><b>The same query runs again.</b> The column has 32-bit numbers (<code>INT</code>), but your function
         accepts only 64-bit numbers (<code>BIGINT</code>).</li>
       <li><b>The planner adds the conversion.</b> It can do this because your function gives its types to the

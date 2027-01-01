@@ -52,8 +52,10 @@
       MB</td><td>the size or time of the file changes</td></tr>
     <tr><td>Lists of files in folders</td><td>1 MB</td><td>the engine does not notice a change</td></tr>
   </table>
-  <p>A full cache removes the entry with the oldest last use. <code>INSERT</code> into the table and
-    <code>DROP TABLE</code> remove the stored list.</p>
+  <p>Each <a href="clients.html#session">session</a> has its own three caches, and all its queries use them.
+    Two sessions share them only if they <a href="clients.html#runtime">share a runtime</a>. A full cache
+    removes the entry with the oldest last use. <code>INSERT</code> into the table and <code>DROP TABLE</code>
+    remove the stored list of this table, in the caches of the session that runs the statement.</p>
   <p>For a table that is a folder, the size and the time of each file come from the stored list. Thus, if
     another program replaces a file, the engine also uses the old footer until it lists the folder again.</p>
   <p class="mute">In the command-line tool <code>datafusion-cli</code>, <code>SELECT * FROM

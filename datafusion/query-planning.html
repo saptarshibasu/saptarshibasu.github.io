@@ -48,7 +48,7 @@ WHERE amount &gt; 10 + 10
     returns a better plan.</p>
   <p><b>For this reason, your order of the joins is important.</b> DataFusion does not search for a better one.
     Write the join that removes most rows first.</p>
-  <p>The planner decides only which side of each join it holds in memory.</p>
+  <p>The planner decides only which side of each join the engine holds in memory.</p>
 
   <h2>The same query in nine steps, with the physical plan</h2>
   <p>The figure omits some steps. This is the complete path to the <b>physical plan</b>, which names the code
@@ -84,9 +84,9 @@ WHERE amount &gt; 10 + 10
     <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/physical-optimizer/src/optimizer.rs">physical-optimizer/optimizer.rs</a>.</p>
 
   <h2 id="join-order">Join order, and which table the join holds in memory</h2>
-  <p>DataFusion joins tables in the order that you write. It does not search for a better order. It only
-    decides which input of a <a href="query-execution-joins.html">hash join</a> it holds in memory. This is the
-    smaller input, by bytes, or by rows if the bytes are not known.</p>
+  <p>DataFusion joins tables in the order that you write. It does not search for a better order. The planner
+    only decides which input of a <a href="query-execution-joins.html">hash join</a> the engine holds in
+    memory. This is the smaller input, by bytes, or by rows if the bytes are not known.</p>
   <div class="card">
     <div class="row" id="joins"></div>
     <pre id="joinPlan"></pre>

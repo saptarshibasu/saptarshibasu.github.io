@@ -93,7 +93,8 @@
         the names of a query, replaces the call with the expression. So the call has no extra cost at run
         time</td></tr>
       <tr><td>Your own C++ function</td><td><code>createScalarFunction</code></td><td>your program calls this
-        function on a <a href="clients.html">connection</a>. The new function is only in memory</td></tr>
+        function on a <a href="clients.html">connection</a>. All connections to the same open database can then
+        use the function. It is not in the file, so your program adds it again after each open</td></tr>
       <tr><td>From an extension</td><td><code>to_json</code></td><td>the <a
         href="extensions.html">extension</a> adds it when it loads</td></tr>
     </table>
