@@ -1,0 +1,8 @@
+# a limit after a sort: the sort is complete first
+EXPLAIN PLAN FOR SELECT * FROM orders ORDER BY amount DESC LIMIT 3;
+SELECT * FROM orders ORDER BY amount DESC LIMIT 3;
+
+# distinct values, a window and a join
+EXPLAIN PLAN FOR SELECT DISTINCT city FROM orders;
+EXPLAIN PLAN FOR SELECT order_id, sum(amount) OVER (ORDER BY order_id) AS running FROM orders;
+EXPLAIN PLAN FOR SELECT order_id, country FROM orders JOIN cities ON city = name;

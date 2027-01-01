@@ -77,12 +77,22 @@ No source file recorded.
 - `core/src/main/java/org/apache/calcite/materialize/MaterializationService.java`
 - `spark/src/main/java/org/apache/calcite/adapter/spark/SparkHandlerImpl.java`
 
+## memory.html
+
+- `linq4j/src/main/java/org/apache/calcite/linq4j/EnumerableDefaults.java`
+- `core/src/main/java/org/apache/calcite/adapter/enumerable/EnumerableWindow.java`
+- `core/src/main/java/org/apache/calcite/adapter/enumerable/EnumerableRules.java`
+- `core/src/main/java/org/apache/calcite/adapter/enumerable/EnumerableLimitSort.java`
+- `core/src/main/java/org/apache/calcite/adapter/enumerable/JavaRowFormat.java`
+- `core/src/main/java/org/apache/calcite/adapter/clone/CloneSchema.java`
+- `core/src/main/java/org/apache/calcite/adapter/clone/ArrayTable.java`
+- `core/src/main/java/org/apache/calcite/config/CalciteSystemProperty.java`
+
 ## Not written yet: where to start
 
 Found by name with the scout script in tools/, so check them. "Nothing found" may mean the topic does not apply.
 
 - `core-ideas.html`: nothing found by name
-- `memory.html`: `linq4j/src/main/java/org/apache/calcite/linq4j/EnumerableDefaults.java`, `core/src/main/java/org/apache/calcite/config/CalciteSystemProperty.java`
 - `catalog.html`: `core/src/main/java/org/apache/calcite/prepare/CalciteCatalogReader.java`, `core/src/main/java/org/apache/calcite/adapter/jdbc/JdbcCatalogSchema.java`, `core/src/main/java/org/apache/calcite/schema/Schemas.java`, `server/src/main/java/org/apache/calcite/server/ServerDdlExecutor.java`, `linq4j/src/main/java/org/apache/calcite/linq4j/tree/Types.java`, `core/src/main/java/org/apache/calcite/sql/type/OperandTypes.java`, `core/src/main/java/org/apache/calcite/sql/type/ReturnTypes.java`, `core/src/main/java/org/apache/calcite/schema/Schema.java`
 - `writes.html`: `core/src/main/java/org/apache/calcite/adapter/enumerable/EnumerableTableModify.java`, `core/src/main/java/org/apache/calcite/rel/core/TableModify.java`, `core/src/main/java/org/apache/calcite/adapter/jdbc/JdbcRules.java`, `server/src/main/java/org/apache/calcite/server/MutableArrayTable.java`
 - `parsing.html`: `piglet/src/main/java/org/apache/calcite/piglet/Ast.java`, `elasticsearch/src/main/java/org/apache/calcite/adapter/elasticsearch/PredicateAnalyzer.java`, `core/src/main/java/org/apache/calcite/sql/parser/SqlParserUtil.java`, `core/src/main/java/org/apache/calcite/sql/parser/SqlParser.java`, `core/src/main/java/org/apache/calcite/sql/advise/SqlSimpleParser.java`, `core/src/main/java/org/apache/calcite/rex/RexAnalyzer.java`, `core/src/main/java/org/apache/calcite/sql/parser/SqlAbstractParserImpl.java`, `core/src/main/java/org/apache/calcite/util/PrecedenceClimbingParser.java`

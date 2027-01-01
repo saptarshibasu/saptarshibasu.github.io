@@ -1,0 +1,27 @@
+# a limit after a sort: the sort is complete first
+> EXPLAIN PLAN FOR SELECT * FROM orders ORDER BY amount DESC LIMIT 3;
+> SELECT * FROM orders ORDER BY amount DESC LIMIT 3;
+PLAN
+EnumerableLimit(fetch=[3])
+  EnumerableSort(sort0=[$2], dir0=[DESC])
+    CsvTableScan(table=[[SHOP, ORDERS]], fields=[[0, 1, 2]])
+ORDER_ID | CITY | AMOUNT
+3 | Berlin | 50
+5 | Paris | 40
+8 | Paris | 35
+
+# distinct values, a window and a join
+> EXPLAIN PLAN FOR SELECT DISTINCT city FROM orders;
+> EXPLAIN PLAN FOR SELECT order_id, sum(amount) OVER (ORDER BY order_id) AS running FROM orders;
+> EXPLAIN PLAN FOR SELECT order_id, country FROM orders JOIN cities ON city = name;
+PLAN
+EnumerableAggregate(group=[{0}])
+  CsvTableScan(table=[[SHOP, ORDERS]], fields=[[1]])
+error SQLException: Error while executing SQL "EXPLAIN PLAN FOR SELECT order_id, sum(amount) OVER (ORDER BY order_id) AS running FROM orders": parse failed: Encountered "running" at line 1, column 75.
+PLAN
+EnumerableCalc(expr#0..3=[{inputs}], ORDER_ID=[$t0], COUNTRY=[$t3])
+  EnumerableMergeJoin(condition=[=($1, $2)], joinType=[inner])
+    EnumerableSort(sort0=[$1], dir0=[ASC])
+      CsvTableScan(table=[[SHOP, ORDERS]], fields=[[0, 1]])
+    EnumerableSort(sort0=[$0], dir0=[ASC])
+      CsvTableScan(table=[[SHOP, CITIES]], fields=[[0, 1]])
