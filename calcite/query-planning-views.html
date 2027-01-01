@@ -128,7 +128,7 @@ const label = (text, box) => el('p', {className: 'label', innerHTML: `<b>${text}
 const sales = [['Berlin', 30], ['Paris', 10], ['Munich', 50], ['Rome', 25]];
 const totals = [['Berlin', 30, 1], ['Munich', 50, 1], ['Paris', 10, 1], ['Rome', 25, 1]];
 const asked = [
-  ['SELECT city, sum(amount) AS total,\n  count(*) AS n\nFROM sales GROUP BY city', 'stores the result'],
+  ['SELECT city,\n  sum(amount) AS total,\n  count(*) AS n\nFROM sales GROUP BY city', 'stores the result'],
   ["SELECT sum(amount) FROM sales\nWHERE city = 'Rome'\nGROUP BY city", '25, from the stored table'],
   ["SELECT max(amount) FROM sales\nWHERE city = 'Rome'\nGROUP BY city", '25, from the other database'],
   ["SELECT sum(amount) FROM sales\nWHERE city = 'Rome'\nGROUP BY city", '25, but 1025 is correct']
