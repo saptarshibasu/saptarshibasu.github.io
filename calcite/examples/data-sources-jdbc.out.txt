@@ -1,0 +1,87 @@
+# what Calcite sends to the other database
+> !set model={examples}/two-systems.json
+> !other CREATE TABLE sales (city VARCHAR(20), amount INTEGER)
+> !other INSERT INTO sales VALUES ('Berlin', 30), ('Paris', 10), ('Berlin', 50), ('Rome', 7)
+> !other CREATE TABLE stores (id INTEGER PRIMARY KEY, town VARCHAR(20))
+> !other INSERT INTO stores VALUES (1, 'Berlin'), (2, 'Rome')
+> !sent
+> SELECT city, sum(amount) AS total FROM db.sales WHERE amount > 20 GROUP BY city ORDER BY total DESC LIMIT 10;
+> SELECT t.id, sum(s.amount) AS total FROM db.sales s JOIN db.stores t ON s.city = t.town GROUP BY t.id;
+> SELECT city, rank() OVER (ORDER BY amount) AS r FROM db.sales;
+> SELECT s.amount, c.country FROM db.sales AS s JOIN cities AS c ON s.city = CAST(c.name AS VARCHAR(20)) WHERE s.amount > 20;
+> EXPLAIN PLAN FOR SELECT s.amount, c.country FROM db.sales AS s JOIN cities AS c ON s.city = CAST(c.name AS VARCHAR(20)) WHERE s.amount > 20;
+> SELECT city, initcap(city) AS i FROM db.sales;
+> SELECT s.amount, c.country FROM db.sales AS s JOIN cities AS c ON s.city = c.name;
+-- sent
+SELECT "CITY", SUM("AMOUNT") AS "TOTAL"
+FROM "PUBLIC"."SALES"
+WHERE "AMOUNT" > 20
+GROUP BY "CITY"
+ORDER BY 2 DESC
+LIMIT 10
+CITY | TOTAL
+Berlin | 80
+-- sent
+SELECT "STORES"."ID", SUM("SALES"."AMOUNT") AS "TOTAL"
+FROM "PUBLIC"."SALES"
+INNER JOIN "PUBLIC"."STORES" ON "SALES"."CITY" = "STORES"."TOWN"
+GROUP BY "STORES"."ID"
+ID | TOTAL
+1 | 80
+2 | 7
+-- sent
+SELECT *
+FROM "PUBLIC"."SALES"
+CITY | R
+Rome | 1
+Paris | 2
+Berlin | 3
+Berlin | 4
+-- sent
+SELECT *
+FROM "PUBLIC"."SALES"
+WHERE "AMOUNT" > 20
+ORDER BY "CITY" NULLS LAST
+AMOUNT | COUNTRY
+30 | DE
+50 | DE
+PLAN
+EnumerableCalc(expr#0..3=[{inputs}], AMOUNT=[$t1], COUNTRY=[$t2])
+  EnumerableMergeJoin(condition=[=($0, $3)], joinType=[inner])
+    JdbcToEnumerableConverter
+      JdbcSort(sort0=[$0], dir0=[ASC])
+        JdbcFilter(condition=[>($1, 20)])
+          JdbcTableScan(table=[[DB, SALES]])
+... 14 more lines
+
+# a join of two systems, where both sort text in the same way
+> !set model={examples}/two-systems.json
+> !other CREATE TABLE sales (city VARCHAR(20), amount INTEGER)
+> !other INSERT INTO sales VALUES ('Berlin', 30), ('amsterdam', 10), ('Rome', 7)
+> SELECT s.city, s.amount, c.country FROM db.sales AS s JOIN cities AS c ON s.city = CAST(c.name AS VARCHAR(20));
+CITY | AMOUNT | COUNTRY
+Berlin | 30 | DE
+Rome | 7 | IT
+
+# the same, but the other database sorts text by the rules of a language
+> !set model={examples}/two-systems.json
+> !other SET DATABASE COLLATION "English"
+> !other CREATE TABLE sales (city VARCHAR(20), amount INTEGER)
+> !other INSERT INTO sales VALUES ('Berlin', 30), ('amsterdam', 10), ('Rome', 7)
+> !other SELECT city FROM sales ORDER BY city
+> SELECT s.city, s.amount, c.country FROM db.sales AS s JOIN cities AS c ON s.city = CAST(c.name AS VARCHAR(20));
+> EXPLAIN PLAN FOR SELECT s.city, s.amount, c.country FROM db.sales AS s JOIN cities AS c ON s.city = CAST(c.name AS VARCHAR(20));
+CITY
+amsterdam
+Berlin
+Rome
+CITY | AMOUNT | COUNTRY
+PLAN
+EnumerableCalc(expr#0..3=[{inputs}], proj#0..2=[{exprs}])
+  EnumerableMergeJoin(condition=[=($0, $3)], joinType=[inner])
+    JdbcToEnumerableConverter
+      JdbcSort(sort0=[$0], dir0=[ASC])
+        JdbcTableScan(table=[[DB, SALES]])
+    EnumerableSort(sort0=[$1], dir0=[ASC])
+      EnumerableCalc(expr#0..1=[{inputs}], expr#2=[CAST($t0):VARCHAR(20)], COUNTRY=[$t1], NAME0=[$t2])
+        CsvTableScan(table=[[SHOP, CITIES]], fields=[[0, 1]])

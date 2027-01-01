@@ -111,7 +111,9 @@ Filter(amount > 20)            Project(city, amount)
     <tr><td>The scan reads two columns, and Calcite filters</td><td>180</td><td>230.8</td></tr>
     <tr><td>The scan reads two columns and filters itself</td><td>180</td><td>180.8</td></tr>
   </table>
-  <p>The second plan does less work, but the planner keeps the first, because it found that one earlier.</p>
+  <p>The second plan has the smaller processor number, but the planner does not look at it. It keeps the
+    first plan, because it found
+    that one earlier.</p>
   <p>These numbers come from estimates. If the planner knows nothing about the data, it uses fixed values:</p>
   <table>
     <tr><th>What</th><th>Expected</th></tr>
@@ -147,8 +149,8 @@ Filter(amount > 20)            Project(city, amount)
       the expected rows and the cost.</li>
     <li><code>Hook.PLANNER</code> gives a program the planner before it starts. The program can then add
       or remove rules.</li>
-    <li>A stored result can replace a part of the plan. Materialized
-      views explain
+    <li>A stored result can replace a part of the plan. <a href="query-planning-views.html">Materialized
+      views</a> explain
       this.</li>
   </ul>
 </main>

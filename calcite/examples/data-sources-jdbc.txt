@@ -1,0 +1,29 @@
+# what Calcite sends to the other database
+!set model={examples}/two-systems.json
+!other CREATE TABLE sales (city VARCHAR(20), amount INTEGER)
+!other INSERT INTO sales VALUES ('Berlin', 30), ('Paris', 10), ('Berlin', 50), ('Rome', 7)
+!other CREATE TABLE stores (id INTEGER PRIMARY KEY, town VARCHAR(20))
+!other INSERT INTO stores VALUES (1, 'Berlin'), (2, 'Rome')
+!sent
+SELECT city, sum(amount) AS total FROM db.sales WHERE amount > 20 GROUP BY city ORDER BY total DESC LIMIT 10;
+SELECT t.id, sum(s.amount) AS total FROM db.sales s JOIN db.stores t ON s.city = t.town GROUP BY t.id;
+SELECT city, rank() OVER (ORDER BY amount) AS r FROM db.sales;
+SELECT s.amount, c.country FROM db.sales AS s JOIN cities AS c ON s.city = CAST(c.name AS VARCHAR(20)) WHERE s.amount > 20;
+EXPLAIN PLAN FOR SELECT s.amount, c.country FROM db.sales AS s JOIN cities AS c ON s.city = CAST(c.name AS VARCHAR(20)) WHERE s.amount > 20;
+SELECT city, initcap(city) AS i FROM db.sales;
+SELECT s.amount, c.country FROM db.sales AS s JOIN cities AS c ON s.city = c.name;
+
+# a join of two systems, where both sort text in the same way
+!set model={examples}/two-systems.json
+!other CREATE TABLE sales (city VARCHAR(20), amount INTEGER)
+!other INSERT INTO sales VALUES ('Berlin', 30), ('amsterdam', 10), ('Rome', 7)
+SELECT s.city, s.amount, c.country FROM db.sales AS s JOIN cities AS c ON s.city = CAST(c.name AS VARCHAR(20));
+
+# the same, but the other database sorts text by the rules of a language
+!set model={examples}/two-systems.json
+!other SET DATABASE COLLATION "English"
+!other CREATE TABLE sales (city VARCHAR(20), amount INTEGER)
+!other INSERT INTO sales VALUES ('Berlin', 30), ('amsterdam', 10), ('Rome', 7)
+!other SELECT city FROM sales ORDER BY city
+SELECT s.city, s.amount, c.country FROM db.sales AS s JOIN cities AS c ON s.city = CAST(c.name AS VARCHAR(20));
+EXPLAIN PLAN FOR SELECT s.city, s.amount, c.country FROM db.sales AS s JOIN cities AS c ON s.city = CAST(c.name AS VARCHAR(20));

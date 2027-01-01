@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en" data-db="calcite">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Where do the rows come from? - Apache Calcite internals</title>
+<meta name="description" content="How Apache Calcite reads files and other systems through adapters, what each adapter can do itself, how much data moves, and the limits of CSV and JSON files.">
+<link rel="icon" href="../assets/icon.svg">
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/theme.js"></script>
+</head>
+<body>
+<noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All databases</a></p></noscript>
+<nav aria-label="Topics"><div id="tabs"></div></nav>
+<header>
+  <h1>Where do the rows come from?</h1>
+</header>
+<main>
+  <p>Calcite has no storage, so the rows come from an <b>adapter</b>. This is Java code that shows an
+    outside system, such as a folder
+    of files or a database, as tables. A simple adapter gives all rows, and Calcite does the rest. A
+      better one does a part of the query
+    in its own system, so that fewer rows move to your process.</p>
+
+  <section class="figure" id="figure" aria-label="Interactive figure: how many values move to Calcite with three kinds of adapter">
+    <ol class="steps">
+      <li><b>The query.</b> It wants the cities of the orders above 20. The system that has the table
+        stores eight orders with three
+        columns. Nothing has moved yet.</li>
+      <li><b>A simple adapter gives everything.</b> Calcite gets all columns of all rows. It then drops
+        the small orders and the
+        columns that the query does not need.</li>
+      <li><b>An adapter that can select columns.</b> The CSV adapter gives only <code>CITY</code> and
+        <code>AMOUNT</code>. Calcite still
+        gets every row.</li>
+      <li><b>An adapter that can also filter.</b> The JDBC adapter sends a query to the other database.
+        Only the five cities of
+        the answer move.</li>
+    </ol>
+  </section>
+
+  <h2>Why it works this way</h2>
+  <p>Each system is good at different things. So Calcite does not demand more than a list of rows, and
+    an adapter can offer more with
+    <a href="query-planning.html#rules">rules for the planner</a>. To move a step of a query into the
+      system that has the data is called
+    <b>push down</b>.</p>
+
+  <h2 id="kinds">The kinds of tables</h2>
+  <p>The author of an adapter selects one of these Java interfaces for a table:</p>
+  <table>
+    <tr><th>Interface</th><th>What the table can do</th></tr>
+    <tr><td><code>ScannableTable</code></td><td>give all rows</td></tr>
+    <tr><td><code>FilterableTable</code></td><td>get a list of conditions. It removes those that it
+      applies from the list, and Calcite
+      applies the others</td></tr>
+    <tr><td><code>ProjectableFilterableTable</code></td><td>the same, and give only some columns</td></tr>
+    <tr><td><code>TranslatableTable</code></td><td>put its own step into the plan. With rules, this step
+      can also do filters, sums, sorts
+      and joins</td></tr>
+  </table>
+  <p>The first three are quick to write: one method each. Extensions shows
+    one.</p>
+  <p class="mute">Source:
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/schema/ProjectableFilterableTable.java">ProjectableFilterableTable.java</a>,
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/schema/TranslatableTable.java">TranslatableTable.java</a>.</p>
+
+  <h2 id="adapters">What each adapter pushes down</h2>
+  <table>
+    <tr><th>Adapter</th><th>Steps that its system can do</th></tr>
+    <tr><td><a href="data-sources-jdbc.html">JDBC</a></td><td>almost all: filter, columns, joins, sums,
+      sort, limit, changes</td></tr>
+    <tr><td>MongoDB, Elasticsearch, Druid, Geode</td><td>filter, columns, sums, sort with limit</td></tr>
+    <tr><td>Cassandra</td><td>filter, columns, limit, and a sort in the order that the table already
+      has</td></tr>
+    <tr><td>InnoDB files of MySQL</td><td>filter, columns, and a sort in the order of an index</td></tr>
+    <tr><td>Pig</td><td>filter, columns, sums, joins</td></tr>
+    <tr><td>Splunk, Arrow files</td><td>filter and columns</td></tr>
+    <tr><td>CSV files</td><td>columns. Calcite's own code applies the filter</td></tr>
+    <tr><td>JSON files, Redis, Kafka, commands of the operating system, Java objects</td><td>none: they
+      give all rows</td></tr>
+  </table>
+  <p>Each rule also has conditions. For example, a filter on Cassandra must use the key of the table. If
+    a condition does not fit, the
+    step stays in Calcite, and the query still works. Use <code>EXPLAIN PLAN FOR</code> to see where
+      each step runs.</p>
+  <p class="mute">Source: the files with <code>Rules</code> in their name, for example
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/mongodb/src/main/java/org/apache/calcite/adapter/mongodb/MongoRules.java">MongoRules.java</a> and
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/cassandra/src/main/java/org/apache/calcite/adapter/cassandra/CassandraRules.java">CassandraRules.java</a>.</p>
+
+  <h2 id="files">CSV and JSON files</h2>
+  <p>The file adapter makes a table from each <code>.csv</code> and <code>.json</code> file of a folder,
+    also if the file is compressed
+    with gzip.</p>
+  <ul>
+    <li><b>CSV.</b> The first line has the names of the columns. It can also have types, such as
+      <code>AMOUNT:int</code>. A column without a
+      type is a text. An empty place is <code>NULL</code> for a number, but an empty text for a text
+        column.</li>
+    <li><b>JSON.</b> The file is a list of objects, and each object is a row. The first object decides
+      the columns. If a later object has
+      fewer fields, the query fails with an <code>ArrayIndexOutOfBoundsException</code>.</li>
+    <li><b>HTML.</b> A table in a web page can also be a table. You list its address in the model. An
+      address on another computer is
+      refused, unless it fits the Java property <code>calcite.file.urls.allowed</code>.</li>
+  </ul>
+  <p>Each query reads the file from its start and looks at every line, because such files have no index.
+    One thread reads it: Calcite does not
+    divide a scan.</p>
+  <p class="mute">Source:
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/file/src/main/java/org/apache/calcite/adapter/file/FileSchema.java">FileSchema.java</a>,
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/file/src/main/java/org/apache/calcite/adapter/file/CsvEnumerator.java">CsvEnumerator.java</a>,
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/file/src/main/java/org/apache/calcite/adapter/file/JsonEnumerator.java">JsonEnumerator.java</a>.</p>
+
+  <h2 id="join">Join two systems</h2>
+  <p>One query can use tables of different adapters. Calcite then pushes down what belongs to one
+    system, gets both answers, and joins
+    them in <a href="query-execution-joins.html">its own engine</a>. Filter both sides well, because
+      their rows must move to your process.</p>
+  <p>A change goes the other way only inside one system. <a href="writes.html#jdbc">Changes of data</a>
+    explains this.</p>
+</main>
+<script src="../assets/databases.js"></script>
+<script src="../assets/site.js"></script>
+<script src="../assets/lesson.js"></script>
+<script src="data.js"></script>
+<script>
+/* the values that move to Calcite with three kinds of adapter */
+const label = (text, box) => el('p', {className: 'label', innerHTML: `<b>${text}</b>`}, box);
+/* for each step: the columns and the rows that move, the work of the adapter, the work of Calcite */
+const kinds = [
+  [() => false, '', ''],
+  [() => true, 'nothing', 'the filter and the columns'],
+  [(o, c) => c > 0, 'the columns', 'the filter'],
+  [(o, c) => c === 1 && o[2] > 20, 'the filter and the columns', 'nothing']
+];
+const fig = steps($('figure'), {
+  names: ['Next: a simple adapter', 'Next: columns', 'Next: a filter too'],
+  draw: i => {
+    left.innerHTML = right.innerHTML = '';
+    const [moves, adapter, calcite] = kinds[i];
+    label(i ? 'ORDERS: the marked values move' : 'ORDERS, in the other system', left);
+    grid(el('div', {}, left), columns, orders, {hi: (r, c) => moves(orders[r], c)});
+    label('The query', right);
+    el('pre', {textContent: 'SELECT city FROM orders\nWHERE amount > 20'}, right);
+    if (i) {
+      const count = orders.reduce((n, o) => n + o.filter((v, c) => moves(o, c)).length, 0);
+      label('Who does what', right);
+      grid(el('div', {}, right), ['Question', 'Answer'], [['Values that move', count], ['Work of the adapter', adapter], ['Work of Calcite', calcite]], {hi: r => !r});
+    }
+  }
+});
+const panes = el('div', {className: 'panes'}, fig.picture);
+const left = el('div', {}, panes), right = el('div', {}, panes);
+fig.show(0);
+</script>
+</body>
+</html>

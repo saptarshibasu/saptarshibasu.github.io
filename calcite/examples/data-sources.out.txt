@@ -1,0 +1,30 @@
+# tables from a JSON and a CSV file
+> !set model=inline:{version: '1.0', defaultSchema: 'F', schemas: [{name: 'F', type: 'custom', factory: 'org.apache.calcite.adapter.file.FileSchemaFactory', operand: {directory: '{examples}/files'}}]}
+> EXPLAIN PLAN WITH TYPE FOR SELECT * FROM doc;
+> SELECT * FROM doc;
+> SELECT a, a IS NULL AS a_null, b, b IS NULL AS b_null FROM texts;
+PLAN
+ID JavaType(class java.lang.Integer),
+TAGS JavaType(class java.util.ArrayList),
+P JavaType(class java.util.LinkedHashMap)
+ID | TAGS | P
+1 | [a, b] | {X=5}
+error SQLException: java.lang.ArrayIndexOutOfBoundsException: Index 2 out of bounds for length 2
+A | A_NULL | B | B_NULL
+1 | false | x, y | false
+null | true | | false
+
+# the same query on a file and on another database
+> !set model={examples}/two-systems.json
+> !other CREATE TABLE orders (order_id INTEGER, city VARCHAR(20), amount INTEGER)
+> !sent
+> EXPLAIN PLAN FOR SELECT city FROM shop.orders WHERE amount > 20;
+> EXPLAIN PLAN FOR SELECT city FROM db.orders WHERE amount > 20;
+PLAN
+EnumerableCalc(expr#0..1=[{inputs}], expr#2=[20], expr#3=[>($t1, $t2)], CITY=[$t0], $condition=[$t3])
+  CsvTableScan(table=[[SHOP, ORDERS]], fields=[[1, 2]])
+PLAN
+JdbcToEnumerableConverter
+  JdbcProject(CITY=[$1])
+    JdbcFilter(condition=[>($2, 20)])
+      JdbcTableScan(table=[[DB, ORDERS]])

@@ -175,11 +175,30 @@ No source file recorded.
 - `core/src/main/java/org/apache/calcite/schema/impl/ScalarFunctionImpl.java`
 - `core/src/main/java/org/apache/calcite/schema/impl/AggregateFunctionImpl.java`
 
+## data-sources.html
+
+- `core/src/main/java/org/apache/calcite/schema/ProjectableFilterableTable.java`
+- `core/src/main/java/org/apache/calcite/schema/TranslatableTable.java`
+- `mongodb/src/main/java/org/apache/calcite/adapter/mongodb/MongoRules.java`
+- `cassandra/src/main/java/org/apache/calcite/adapter/cassandra/CassandraRules.java`
+- `file/src/main/java/org/apache/calcite/adapter/file/FileSchema.java`
+- `file/src/main/java/org/apache/calcite/adapter/file/CsvEnumerator.java`
+- `file/src/main/java/org/apache/calcite/adapter/file/JsonEnumerator.java`
+
+## data-sources-jdbc.html
+
+- `core/src/main/java/org/apache/calcite/adapter/jdbc/JdbcSchema.java`
+- `core/src/main/java/org/apache/calcite/adapter/jdbc/JdbcConvention.java`
+- `core/src/main/java/org/apache/calcite/adapter/jdbc/JdbcRules.java`
+- `core/src/main/java/org/apache/calcite/adapter/jdbc/JdbcToEnumerableConverter.java`
+- `core/src/main/java/org/apache/calcite/rel/rel2sql/RelToSqlConverter.java`
+- `core/src/main/java/org/apache/calcite/sql/SqlDialect.java`
+- `core/src/main/java/org/apache/calcite/runtime/ResultSetEnumerable.java`
+
 ## Not written yet: where to start
 
 Found by name with the scout script in tools/, so check them. "Nothing found" may mean the topic does not apply.
 
 - `core-ideas.html`: nothing found by name
-- `data-sources.html`: `file/src/main/java/org/apache/calcite/adapter/file/CsvEnumerator.java`, `file/src/main/java/org/apache/calcite/adapter/file/CsvStreamReader.java`, `file/src/main/java/org/apache/calcite/adapter/file/CsvTableScan.java`, `core/src/main/java/org/apache/calcite/prepare/CalciteCatalogReader.java`, `core/src/main/java/org/apache/calcite/rel/externalize/RelJsonReader.java`, `core/src/main/java/org/apache/calcite/adapter/enumerable/EnumerableTableScan.java`, `core/src/main/java/org/apache/calcite/sql/ddl/SqlCreateForeignSchema.java`, `core/src/main/java/org/apache/calcite/interpreter/TableScanNode.java`
 - `extensions.html`: `core/src/main/java/org/apache/calcite/runtime/Hook.java`, `linq4j/src/main/java/org/apache/calcite/linq4j/Extensions.java`, `testkit/src/main/kotlin/org/apache/calcite/testlib/WithLocaleExtension.kt`, `buildSrc/subprojects/fmpp/src/main/kotlin/org/apache/calcite/buildtools/fmpp/FmppPlugin.kt`, `buildSrc/subprojects/javacc/src/main/kotlin/org/apache/calcite/buildtools/javacc/JavaCCPlugin.kt`, `buildSrc/subprojects/asmchecker/src/main/kotlin/org/apache/calcite/buildtools/asmchecker/AsmCheckerPlugin.kt`, `buildSrc/subprojects/buildext/src/main/kotlin/org/apache/calcite/buildtools/buildext/BuildExtPlugin.kt`
 - `contribute.html`: `.github/workflows/main.yml`

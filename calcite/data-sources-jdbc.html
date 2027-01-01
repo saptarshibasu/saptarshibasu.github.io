@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en" data-db="calcite">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How does Calcite use another database? - Apache Calcite internals</title>
+<meta name="description" content="How the JDBC adapter of Apache Calcite turns a part of a plan into SQL for another database, how it joins two databases, and why text that is sorted differently can lose rows.">
+<link rel="icon" href="../assets/icon.svg">
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/theme.js"></script>
+</head>
+<body>
+<noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All databases</a></p></noscript>
+<nav aria-label="Topics"><div id="tabs"></div></nav>
+<header>
+  <h1>How does Calcite use another database?</h1>
+</header>
+<main>
+  <p>JDBC is the standard Java interface to databases. With the JDBC
+    <a href="data-sources.html">adapter</a>, the tables of another database
+    are tables of Calcite. The adapter takes as many steps of the plan as it can and writes them as one
+      SQL statement for that
+    database. Calcite itself runs only the steps above it.</p>
+
+  <section class="figure" id="figure" aria-label="Interactive figure: the steps of a plan move into the SQL for the other database">
+    <ol class="steps">
+      <li><b>Without rules,</b> the other database gives its whole table. Calcite does the filter, the
+        sum and the sort.</li>
+      <li><b>The filter moves.</b> A rule replaces the filter with a <code>JdbcFilter</code>. The other
+        database now applies the
+        condition, perhaps with an index, and sends fewer rows.</li>
+      <li><b>The sum moves.</b> Now the answer has only one row for each city. For a large table, this
+        is the largest gain.</li>
+      <li><b>The sort moves too.</b> The plan has one step of Calcite left,
+        <code>JdbcToEnumerableConverter</code>. It sends the SQL and
+        reads the answer.</li>
+    </ol>
+  </section>
+
+  <h2>Why it works this way</h2>
+  <p>The other database has indexes, statistics and its own fast engine, and it is near its data. Plans
+    with the prefix <code>Jdbc</code>
+    also have a lower cost, so the planner prefers them. The adapter needs to know only the SQL of the
+      other database, not how it
+    works inside.</p>
+
+  <h2 id="connect">Connect a database</h2>
+  <p>In the <a href="catalog.html#fill">model</a>, the schema has the type <code>jdbc</code>:</p>
+  <pre>{ "name": "DB", "type": "jdbc",
+  "jdbcUrl": "jdbc:hsqldb:mem:shop",
+  "jdbcUser": "SA", "jdbcPassword": "",
+  "jdbcSchema": "PUBLIC" }</pre>
+  <p>The adapter asks the driver for the tables and columns when a query needs them. It keeps a pool of
+    connections to the other database
+    and uses one for each query. It has no transaction over several statements.</p>
+  <p class="mute">Source:
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/adapter/jdbc/JdbcSchema.java">JdbcSchema.java</a>.</p>
+
+  <h2 id="dialect">SQL for each database</h2>
+  <p>Databases write the same thing in different ways. One uses <code>"city"</code> and another
+    <code>`city`</code>, one
+    <code>LIMIT 10</code> and another <code>FETCH NEXT 10 ROWS ONLY</code>. A <b>dialect</b> is a class
+      with these differences. Calcite has
+    dialects for many databases, and it selects one from the product name that the driver gives.</p>
+  <p>The dialect also says what the database cannot do. Window functions are an example: if the dialect
+    does not permit them, the step
+    stays in Calcite. In the examples with HSQLDB, the adapter then read the whole table for
+    <code>rank() OVER (ORDER BY amount)</code>.</p>
+  <p class="mute">Source:
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/sql/SqlDialect.java">SqlDialect.java</a>,
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/rel/rel2sql/RelToSqlConverter.java">RelToSqlConverter.java</a>.</p>
+
+  <h2 id="two">Join two databases</h2>
+  <p>A join inside one database becomes a <code>JOIN</code> in its SQL. For two databases, each one has
+    its own
+    <a href="query-planning.html#traits">convention</a>, and no rule can join them. So each database
+      gets its own statement, and Calcite
+    joins the answers in the memory of your process.</p>
+  <p>Calcite does not use the rows of one side to ask the other for less. If you join ten orders with a
+    large table of another
+    database, the whole large table comes to your process. Add a condition on the large table, if you
+      know one.</p>
+  <p class="mute">Source:
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/adapter/jdbc/JdbcConvention.java">JdbcConvention.java</a>,
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/adapter/jdbc/JdbcToEnumerableConverter.java">JdbcToEnumerableConverter.java</a>.</p>
+
+  <h2 id="order">Danger: text in a different order</h2>
+  <p>A <a href="query-execution-joins.html#which">merge join</a> needs both inputs in the same order.
+    The adapter can ask the other
+    database to sort its side. But Java puts all capital letters before the small ones, and many
+      databases sort by the rules of a
+    language:</p>
+  <table>
+    <tr><th>Order in Java</th><th>Order in the other database</th></tr>
+    <tr><td>Berlin, Rome, amsterdam</td><td>amsterdam, Berlin, Rome</td></tr>
+  </table>
+  <p>The join then misses rows and gives no error. In a test, HSQLDB had the sort rules of English. A
+    join of its cities with the
+    cities of a CSV file returned no row. With the default sort rules, the same query returned Berlin
+      and Rome.</p>
+  <p>To prevent this, join on numbers, or make sure that the other database sorts text by the codes of
+    its letters. Look at the plan: the
+    dangerous form is an <code>EnumerableMergeJoin</code> above a <code>JdbcSort</code> on a text column.</p>
+
+  <h2 id="errors">When the other database refuses the SQL</h2>
+  <p>The dialects do not know every function of every version. Calcite then sends a statement that the
+    other database does not
+    understand, and the query fails. Two examples with HSQLDB:</p>
+  <table>
+    <tr><th>In your query</th><th>Message of the other database</th></tr>
+    <tr><td><code>initcap(city)</code></td><td><code>object not found: INITCAP</code></td></tr>
+    <tr><td>a join of <code>VARCHAR(20)</code> with a <code>VARCHAR</code> column of a CSV file</td>
+      <td><code>length must be specified in type definition: VARCHAR</code></td></tr>
+  </table>
+  <p>The error contains the SQL that Calcite sent. For the second one, a <code>CAST</code> of the CSV
+    column to <code>VARCHAR(20)</code>
+    helps.</p>
+</main>
+<script src="../assets/databases.js"></script>
+<script src="../assets/site.js"></script>
+<script src="../assets/lesson.js"></script>
+<script>
+/* a plan whose steps move, one after another, into the SQL for the other database */
+const label = (text, box) => el('p', {className: 'label', innerHTML: `<b>${text}</b>`}, box);
+const names = ['Sort(TOTAL)', 'Aggregate(CITY, SUM(AMOUNT))', 'Filter(AMOUNT > 20)', 'TableScan(ORDERS)'];
+const sql = [
+  'SELECT *\nFROM "ORDERS"',
+  'SELECT *\nFROM "ORDERS"\nWHERE "AMOUNT" > 20',
+  'SELECT "CITY", SUM("AMOUNT")\n  AS "TOTAL"\nFROM "ORDERS"\nWHERE "AMOUNT" > 20\nGROUP BY "CITY"',
+  'SELECT "CITY", SUM("AMOUNT")\n  AS "TOTAL"\nFROM "ORDERS"\nWHERE "AMOUNT" > 20\nGROUP BY "CITY"\nORDER BY 2 DESC'
+];
+const moved = [8, 5, 3, 3];
+const fig = steps($('figure'), {
+  names: ['Next: the filter', 'Next: the sum', 'Next: the sort'],
+  draw: i => {
+    left.innerHTML = right.innerHTML = '';
+    const first = 3 - i;
+    label('Steps of Calcite', left);
+    names.slice(0, first).concat(['JdbcToEnumerableConverter']).forEach(n => el('div', {className: 'cell', textContent: n.startsWith('Jdbc') ? n : 'Enumerable' + n}, left));
+    label('Steps of the other database', left);
+    names.slice(first).forEach((n, k) => el('div', {className: 'cell' + (k ? '' : ' on'), textContent: 'Jdbc' + n}, left));
+    label('The SQL that Calcite sends', right);
+    el('pre', {textContent: sql[i]}, right);
+    label('Rows that come to your process', right);
+    el('p', {textContent: `${moved[i]}`}, right);
+  }
+});
+const panes = el('div', {className: 'panes'}, fig.picture);
+const left = el('div', {}, panes), right = el('div', {}, panes);
+fig.show(0);
+</script>
+</body>
+</html>

@@ -160,7 +160,7 @@ const DATABASES = [
     pages: pagesFor({
       planned: [
         'core-ideas.html',
-        'data-sources.html', 'extensions.html',
+        'extensions.html',
         'contribute.html'
       ],
       omit: ['storage.html', 'indexes.html', 'transactions.html', 'recovery.html',
@@ -170,6 +170,10 @@ const DATABASES = [
       'query-planning.html': [
         ['query-planning.html', 'Rules and costs'],
         ['query-planning-views.html', 'Materialized views']
+      ],
+      'data-sources.html': [
+        ['data-sources.html', 'Files and adapters'],
+        ['data-sources-jdbc.html', 'Other databases (JDBC)']
       ],
       'query-execution.html': [
         ['query-execution.html', 'Steps and rows'],

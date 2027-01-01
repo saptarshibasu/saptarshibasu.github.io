@@ -134,7 +134,7 @@ FROM orders a LEFT ASOF JOIN orders b
 <script>
 /* a hash join: the map of the right input, and one left row after another */
 const label = (text, box) => el('p', {className: 'label', innerHTML: `<b>${text}</b>`}, box);
-const cities = [['Berlin', 'Germany'], ['Paris', 'France'], ['Rome', 'Italy']];
+const cities = [['Berlin', 'DE'], ['Paris', 'FR'], ['Rome', 'IT']];
 const few = orders.slice(0, 4);
 const fig = steps($('figure'), {
   names: ['Next: the map', 'Next: one order', 'Next: all orders'],
