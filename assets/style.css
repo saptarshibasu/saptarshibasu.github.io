@@ -9,6 +9,8 @@
    Each group of topics has one color of the theme for its headings: --tone. --main is the green of the
    theme, on every page: the strip of a figure, the main button and the current item of the menu.
    --acc is the same green for text, such as a link.
+   In a plan before and after a rule, green is new, amber changed, violet moved, red removed. A number and a word say
+   the same, for a reader who does not see the colors.
    --fwd and --bwd: the two directions of a relationship. Paper always has the first theme. */
 @font-face{font-family:"IBM Plex Sans";src:url(fonts/ibm-plex-sans.woff2) format("woff2");font-weight:100 700;font-display:swap}
 @font-face{font-family:"IBM Plex Mono";src:url(fonts/ibm-plex-mono.woff2) format("woff2");font-display:swap}
@@ -242,6 +244,27 @@ footer p{max-width:none;margin:8px 0 0}
 .panes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px 24px}
 .panes>div{min-width:0}
 .panes pre{background:var(--card);border:1px solid var(--line);box-shadow:none;font-size:14px;margin:4px 0 0;white-space:pre-wrap}
+/* a plan before and after a rule: rulePlans in lesson.js */
+:is(.plan,.why) :is(.new,.changed,.moved,.removed,.problem,.earlier){--kind:var(--edge);--soft:color-mix(in srgb,var(--kind) 15%,var(--card))}
+:is(.plan,.why) .new{--kind:var(--ok)}
+:is(.plan,.why) .changed{--kind:var(--hiEdge);--soft:color-mix(in srgb,var(--hi) 55%,var(--card))}
+:is(.plan,.why) .moved{--kind:var(--fwd)}
+:is(.plan,.why) .removed{--kind:var(--bad)}
+.plan{margin:4px 0 8px;padding:8px 6px;font:13px/1.5 var(--code);font-variant-ligatures:none;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px}
+/* a line that is too long continues below its own text, not below the next level */
+.plan>div{display:flex;flex-wrap:wrap;gap:0 6px;align-items:baseline;margin:2px 0;padding:2px 6px 2px calc(6px + var(--depth)*14px);border-left:4px solid transparent}
+.plan>div[class]{border-left-color:var(--kind)}
+.plan>div:has(i){background:var(--soft)}
+.plan>.problem{border-left-style:dashed}
+.plan span{flex:0 1 auto;min-width:0;max-width:calc(100% - var(--marks)*24px);overflow-wrap:anywhere}
+.plan .removed :is(mark,span:not(:has(mark))){text-decoration:line-through}
+.plan i{flex:none;width:18px;text-align:center;font:600 13px/18px var(--sans);border:1px solid var(--kind);background:var(--card)}
+.plan mark{color:inherit;background:color-mix(in srgb,var(--kind) 30%,var(--card));box-shadow:0 0 0 1px var(--kind)}
+.plan small{font:13px/1.5 var(--sans);color:var(--text);white-space:nowrap}
+.why{list-style:none;margin:12px 0 0;padding:0;font-size:15px;line-height:1.5}
+.why li{display:grid;grid-template-columns:96px 1fr;gap:0 12px;align-items:baseline;margin:0 0 8px}
+.why li>b{padding:1px 8px;font-size:14px;background:var(--soft);border:1px solid var(--kind)}
+.why span{min-width:0}
 .jump{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
 .jump button{font-size:14px;padding:4px 12px}
 .tree{border-left:2px solid var(--line);padding:2px 0 2px 12px;margin:6px 0;font-size:16px}
