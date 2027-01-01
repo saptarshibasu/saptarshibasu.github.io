@@ -34,8 +34,8 @@
         use the same interfaces. You can change the engine and leave its source code as it is.</p>
       <a href="extensions.html">Extensions</a></div>
     <div class="card"><h3>Data skipping without indexes</h3>
-      <p>DataFusion reads files that other programs wrote, so it cannot expect an index. A Parquet file holds
-        the smallest and largest value of each of its parts. The engine uses them to skip data. This helps
+      <p>DataFusion reads files that other programs wrote, so it cannot expect an index. A Parquet file can
+        hold the smallest and largest value of each of its parts. The engine uses them to skip data. This helps
         little if the data is in random order.</p>
       <a href="data-sources-parquet.html">Parquet</a></div>
     <div class="card"><h3>Dynamic filters</h3>

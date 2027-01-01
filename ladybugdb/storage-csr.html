@@ -40,9 +40,8 @@ region 1: Carol [Alice, Dan]  Dan [Alice]  (free)</pre></noscript>
     comes when a list must grow. Free slots keep this cost low.</p>
   <p>The engine first tries to use the space in the region. It then tries a wider part of the row. It writes the whole
     row again only if that part would be too full.</p>
-  <p>These changes occur at a <button class="term" data-means="A checkpoint moves committed changes from
-    memory and the log into the data file.">checkpoint</button>. Until then, new relationships are in
-    memory.</p>
+  <p>These changes occur at a
+    <button class="term" data-means="A checkpoint writes committed changes from memory into the data file.">checkpoint</button>. Until then, new relationships are in memory.</p>
 
   <h2>How does the engine know where a list is?</h2>
   <p>It keeps two numbers for each person. <code>end</code> is where the space of this person stops, with

@@ -118,9 +118,10 @@
     never adds such a conversion. Write <code>CAST(x AS INT64)</code> if you want it.</p>
 
   <h2>How an aggregate such as avg works on several threads</h2>
-  <p>An <b>aggregate</b> such as <code>avg</code> makes one value from many rows. For each group it
-    keeps a small <b>state</b> of fixed size. It does not keep the rows. This example shows
-    <code>avg</code> on several threads.</p>
+  <p>An <b>aggregate</b> such as <code>avg</code> makes one value from many rows. For each group,
+    <code>avg</code> keeps a small <b>state</b>, the sum and the count, and not the values. An aggregate such
+    as <code>collect</code>, which returns a list, must keep all values. This example shows <code>avg</code> on
+    several threads.</p>
   <div class="card">
     <div class="row" id="agg"></div>
     <table><tr><th>State</th><th>sum</th><th>count</th></tr>

@@ -114,7 +114,8 @@
   <h2>How threads share data safely</h2>
   <table>
     <tr><th>Shared</th><th>Protection</th></tr>
-    <tr><td>Session state</td><td>a lock for many readers or one writer, held only for a copy or a change</td></tr>
+    <tr><td>Session state</td><td>a lock for many readers or one writer, held only while a query takes its copy
+      or a program changes the session</td></tr>
     <tr><td><a href="memory.html#pool-rules">Greedy memory pool</a></td><td>one counter that threads change
       safely without a lock</td></tr>
     <tr><td><a href="memory.html#pool-rules">Fair memory pool</a></td><td>a mutex: a lock that one thread can

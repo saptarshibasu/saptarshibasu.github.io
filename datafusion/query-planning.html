@@ -31,8 +31,8 @@ WHERE amount &gt; 10 + 10
       <li><b>A rule computes the constant.</b> 10 + 10 becomes 20, once for the whole query.</li>
       <li><b>A rule changes the subquery into a join.</b> The name of this join is <b>semi join</b>. It keeps an
         order if its city has a match in the other table.</li>
-      <li><b>A rule moves the filter below the join</b>, next to the table. The join gets fewer orders. The scan
-        gets a copy of the filter.</li>
+      <li><b>A rule moves the filter below the join</b>, next to the table. The join gets fewer orders. The
+        scan gets a copy of the filter, to skip parts of the file. The filter itself still tests each row.</li>
       <li><b>A later rule removes columns that no operator needs.</b> The table has the columns
         <code>order_id</code>, <code>city</code> and <code>amount</code>. The result and the join need
           <code>city</code>, and the filter needs <code>amount</code>.</li>
@@ -83,7 +83,7 @@ WHERE amount &gt; 10 + 10
     <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/core/src/physical_planner.rs">physical_planner.rs</a>,
     <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/physical-optimizer/src/optimizer.rs">physical-optimizer/optimizer.rs</a>.</p>
 
-  <h2 id="join-order">Join order, and which table the join holds in memory</h2>
+  <h2 id="join-order">Join order, and which input the join holds in memory</h2>
   <p>DataFusion joins tables in the order that you write. It does not search for a better order. The planner
     only decides which input of a <a href="query-execution-joins.html">hash join</a> the engine holds in
     memory. This is the smaller input, by bytes, or by rows if the bytes are not known.</p>

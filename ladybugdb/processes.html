@@ -30,8 +30,8 @@
         <b>tasks</b>. A task is a part of the work.</li>
       <li><b>Your thread puts a task in the queue.</b> The task reads a large table, and many threads can share
         it.</li>
-      <li><b>Your thread sleeps until the task ends.</b> The four workers take the same task and share its
-        work. <code>query</code> returns only when the result is complete.</li>
+      <li><b>Your thread sleeps until the task ends.</b> The four workers take the same task. Each one reads a
+        different part of the table. <code>query</code> returns only when the result is complete.</li>
       <li><b>The task is complete.</b> Your thread wakes and returns the result. The workers sleep until the
         next task.</li>
     </ol>

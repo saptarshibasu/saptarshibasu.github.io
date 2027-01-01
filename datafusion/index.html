@@ -34,9 +34,9 @@
   <h2>What is special about it?</h2>
   <p><b>An engine without a database.</b> Other projects use DataFusion as a part of their own database or
     program. They add only what they need.</p>
-  <p><b>Columns, not rows.</b> The memory holds all cities together and all amounts together. The engine
-    works on a whole column in one call. A file can also store each column separately. The engine then reads only
-    the columns that the query uses.</p>
+  <p><b>Columns, not rows.</b> In memory, the cities of a group of rows are next to each other, and so are
+    their amounts. The engine works on a whole column in one call. A file can also store each column
+    separately. The engine then reads only the columns that the query uses.</p>
   <p>The format of these columns in memory is <button class="term" data-means="Apache Arrow is a standard format
     for columns in memory. Many programs can read it without a conversion.">Apache Arrow</button>. Your
     program gets the result in the same format.</p>

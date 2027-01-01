@@ -51,12 +51,13 @@
   <p><b>A change to the session does not affect a DataFrame that exists already.</b> When <code>ctx.sql</code>
     makes the DataFrame, it copies the values of all settings into it. If you then change a setting of the
     session, this DataFrame keeps the old value. Each DataFrame that you make from the same session after the
-    change gets the new value. You do not need a new session. A new session does not get the change: it starts
+    change gets the new value. A new session does not get the change: it starts
     with its own settings.</p>
   <p><b>The engine does not copy tables.</b> The <a href="catalog.html">catalog</a> has one object for each
     table, which knows the columns and the files. <code>ctx.sql</code> finds the tables of the query in the
-    catalog, and puts a link to each of these objects into the plan. It copies no rows, no definitions and no
-    catalog.</p>
+    catalog, and puts a link to each of these objects into the plan. It copies no rows and no definitions. So
+    if you <code>INSERT</code> rows into a table after <code>ctx.sql</code>, but before the DataFrame runs, the
+    DataFrame finds them.</p>
 
   <h2>Which programs can use the engine</h2>
   <p>An application uses a <b>SessionContext</b> where other databases use a connection.</p>
@@ -82,8 +83,7 @@ let batches = df.collect().await?;</pre>
 ctx.sql("SET datafusion.execution.batch_size = 1024").await?;   // the change
 let batches = df1.collect().await?;                             // runs with 8192</pre>
   <p>The table shows two possible changes in the second line. The settings of a session are in an object,
-    <b>SessionState</b>, and <code>df1</code> has its own copy of it. The copy uses the same catalog as the
-    session.</p>
+    <b>SessionState</b>, and <code>df1</code> has its own copy of it.</p>
   <table>
     <tr><th>Change</th><th>Queries that you make after it</th><th><code>df1</code>, made before it</th></tr>
     <tr><td><code>SET datafusion.execution.batch_size = 1024</code></td><td>use 1024</td><td>still uses 8192,
@@ -144,8 +144,7 @@ ctx.sql("SELECT city FROM orders").await?;  // ctx is still here</pre>
   <p>The settings under <code>datafusion.runtime</code>, such as the memory limit, are in the runtime and not
     in the session. <code>SET datafusion.runtime.memory_limit = '2G'</code> does not change the shared runtime.
     The engine makes a new runtime with this limit, and only the session that ran <code>SET</code> uses it. The
-    other session keeps the old runtime and the old limit. From then on, the two sessions do not share one
-    memory limit.</p>
+    other session keeps the old runtime and the old limit.</p>
   <p class="mute">Source:
     <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/execution/src/runtime_env.rs">runtime_env.rs</a>,
     and <code>set_runtime_variable</code> in the file context/mod.rs above.</p>

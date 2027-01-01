@@ -17,8 +17,9 @@
   <h1>How does the database read outside files?</h1>
 </header>
 <main>
-  <p><code>LOAD FROM</code> queries a file, and <code>COPY FROM</code> loads it into a table. For most formats,
-    the engine divides the file into pieces. Many threads then read pieces at the same time.</p>
+  <p><code>LOAD FROM</code> returns the rows of a file and stores nothing. <code>COPY FROM</code> stores them
+    in a table. For most formats, the engine divides the file into pieces. Many threads then read pieces at the
+    same time.</p>
 
   <section class="figure" id="figure" aria-label="Interactive figure: three pieces of a CSV file">
     <ol class="steps">
@@ -111,9 +112,9 @@
   </div>
 
   <h2 id="attach">How to use a second database: ATTACH</h2>
-  <p>The statement <code>ATTACH</code> opens another database next to the one that your program has open. Your queries
-    can then read its tables. This example opens the LadybugDB file <code>other.lbdb</code> and gives it the name
-    <code>other</code>:</p>
+  <p>The statement <code>ATTACH</code> opens another database next to the one that your program has open. Your
+    queries can then read its tables, which stay in that database. This example opens the LadybugDB file
+    <code>other.lbdb</code> and gives it the name <code>other</code>:</p>
   <pre>ATTACH 'other.lbdb' AS other (dbtype lbug);
 MATCH (c:other.City) RETURN c.name;</pre>
   <p>The second database is an <b>attached database</b>. <code>dbtype</code> says what type of database it is. For the

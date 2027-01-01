@@ -17,10 +17,9 @@
   <h1>How does the database know its tables and types?</h1>
 </header>
 <main>
-  <p>The <b>catalog</b> is the list of all tables, with their columns and types. While the database is open,
-    the whole catalog is in memory. If a table changes, its entry gets a new version, so each
-    <a href="transactions.html">transaction</a>
-    sees the columns that are correct for it.</p>
+  <p>The <b>catalog</b> is the list of all tables, with their columns and types. It does not hold their rows.
+    While the database is open, the whole catalog is in memory. If a table changes, its entry gets a new
+    version, so each <a href="transactions.html">transaction</a> sees the columns that are correct for it.</p>
 
   <section class="figure" id="figure" aria-label="Interactive figure: versions of one catalog entry">
     <ol class="steps">
