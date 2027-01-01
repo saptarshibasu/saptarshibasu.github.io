@@ -109,8 +109,8 @@ SELECT * FROM t;                      -- one row: 5</pre>
       value to the plan</td></tr>
     <tr><td>The length, such as <code>VARCHAR(3)</code></td><td>not checked. The table accepts
       <code>'too long'</code></td></tr>
-    <tr><td>Unique keys</td><td>do not exist. The parser does not accept <code>PRIMARY KEY</code> after
-      a column</td></tr>
+    <tr><td>Unique keys</td><td>do not exist. The parser does not accept <code>PRIMARY KEY</code> after a column, and
+      <code>PRIMARY KEY (a)</code> as a separate line fails with an <code>AssertionError</code></td></tr>
   </table>
   <p>For a table of another database, the rules of that database also apply.</p>
 

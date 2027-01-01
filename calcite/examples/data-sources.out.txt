@@ -2,6 +2,9 @@
 > !set model=inline:{version: '1.0', defaultSchema: 'F', schemas: [{name: 'F', type: 'custom', factory: 'org.apache.calcite.adapter.file.FileSchemaFactory', operand: {directory: '{examples}/files'}}]}
 > EXPLAIN PLAN WITH TYPE FOR SELECT * FROM doc;
 > SELECT * FROM doc;
+> SELECT * FROM "ORDER";
+> SELECT * FROM nulls;
+> SELECT * FROM more;
 > SELECT a, a IS NULL AS a_null, b, b IS NULL AS b_null FROM texts;
 PLAN
 ID JavaType(class java.lang.Integer),
@@ -10,6 +13,13 @@ P JavaType(class java.util.LinkedHashMap)
 ID | TAGS | P
 1 | [a, b] | {X=5}
 error SQLException: java.lang.ArrayIndexOutOfBoundsException: Index 2 out of bounds for length 2
+ID | NAME
+1 | a
+error ClassCastException: class java.lang.String cannot be cast to class java.lang.Integer (java.lang.String and java.lang.Integer are in module java.base of loader 'bootstrap')
+error SQLException: Error while executing SQL "SELECT * FROM nulls": Cannot invoke "Object.getClass()" because the return value of "java.util.LinkedHashMap.get(Object)" is null
+ID
+1
+2
 A | A_NULL | B | B_NULL
 1 | false | x, y | false
 null | true | | false

@@ -70,10 +70,9 @@ Filter(amount > 20)            Project(city, amount)
   </table>
   <p>A normal query uses both, in this order:</p>
   <ol>
-    <li><code>HepPlanner</code> changes each subquery into a special join, which runs its right side
-      again for each row of the
-      left.</li>
-    <li>A separate step tries to change this special join into a normal one.</li>
+    <li><code>HepPlanner</code> changes each subquery into a join. If the
+      subquery uses a column of the query around it, this is a special join. It runs its right side again for each row of the left.</li>
+    <li>A separate step tries to change the special join into a normal one.</li>
     <li>Another step removes columns that nobody reads.</li>
     <li><code>VolcanoPlanner</code> makes the groups of the figure, and chooses.</li>
     <li><code>HepPlanner</code> joins filters and projects into <code>Calc</code> steps.</li>

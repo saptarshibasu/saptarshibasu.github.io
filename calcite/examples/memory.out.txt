@@ -12,12 +12,15 @@ ORDER_ID | CITY | AMOUNT
 
 # distinct values, a window and a join
 > EXPLAIN PLAN FOR SELECT DISTINCT city FROM orders;
-> EXPLAIN PLAN FOR SELECT order_id, sum(amount) OVER (ORDER BY order_id) AS running FROM orders;
+> EXPLAIN PLAN FOR SELECT order_id, sum(amount) OVER (ORDER BY order_id) AS total FROM orders;
 > EXPLAIN PLAN FOR SELECT order_id, country FROM orders JOIN cities ON city = name;
 PLAN
 EnumerableAggregate(group=[{0}])
   CsvTableScan(table=[[SHOP, ORDERS]], fields=[[1]])
-error SQLException: Error while executing SQL "EXPLAIN PLAN FOR SELECT order_id, sum(amount) OVER (ORDER BY order_id) AS running FROM orders": parse failed: Encountered "running" at line 1, column 75.
+PLAN
+EnumerableCalc(expr#0..3=[{inputs}], expr#4=[0:BIGINT], expr#5=[>($t2, $t4)], expr#6=[null:INTEGER], expr#7=[CASE($t5, $t3, $t6)], ORDER_ID=[$t0], TOTAL=[$t7])
+  EnumerableWindow(window#0=[window(order by [0] aggs [COUNT($1), $SUM0($1)])])
+    CsvTableScan(table=[[SHOP, ORDERS]], fields=[[0, 2]])
 PLAN
 EnumerableCalc(expr#0..3=[{inputs}], ORDER_ID=[$t0], COUNTRY=[$t3])
   EnumerableMergeJoin(condition=[=($1, $2)], joinType=[inner])
@@ -25,3 +28,21 @@ EnumerableCalc(expr#0..3=[{inputs}], ORDER_ID=[$t0], COUNTRY=[$t3])
       CsvTableScan(table=[[SHOP, ORDERS]], fields=[[0, 1]])
     EnumerableSort(sort0=[$0], dir0=[ASC])
       CsvTableScan(table=[[SHOP, CITIES]], fields=[[0, 1]])
+
+# a copy of a table in memory: each query makes it again, also with cache
+> !set model=inline:{version: '1.0', schemas: [{name: 'C', type: 'custom', factory: 'org.apache.calcite.adapter.clone.CloneSchema$Factory', operand: {jdbcDriver: 'org.hsqldb.jdbcDriver', jdbcUrl: 'jdbc:hsqldb:mem:shop', jdbcUser: 'SA', jdbcPassword: '', jdbcSchema: 'PUBLIC'}}, {name: 'K', type: 'custom', cache: true, factory: 'org.apache.calcite.adapter.clone.CloneSchema$Factory', operand: {jdbcDriver: 'org.hsqldb.jdbcDriver', jdbcUrl: 'jdbc:hsqldb:mem:shop', jdbcUser: 'SA', jdbcPassword: '', jdbcSchema: 'PUBLIC'}}]}
+> !other CREATE TABLE big (id INTEGER PRIMARY KEY, v INTEGER)
+> !other INSERT INTO big VALUES (1, 1), (2, 2)
+> SELECT count(*) AS n FROM c.big;
+> SELECT count(*) AS n FROM k.big;
+> !other INSERT INTO big VALUES (3, 3)
+> SELECT count(*) AS n FROM c.big;
+> SELECT count(*) AS n FROM k.big;
+N
+2
+N
+2
+N
+3
+N
+3

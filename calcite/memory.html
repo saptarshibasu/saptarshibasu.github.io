@@ -102,19 +102,19 @@
     <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/adapter/enumerable/JavaRowFormat.java">JavaRowFormat.java</a>.</p>
 
   <h2 id="clone">Tables that live in memory</h2>
-  <p>A schema can also read its tables into memory one time and keep them. <code>CloneSchema</code> does
+  <p>A schema can also copy its tables into memory. <code>CloneSchema</code> does
     this for the tables of
-    another schema, for example of a slow database. When a query first uses a table, Calcite reads all
-      its rows and stores each
-    column separately. A column with few different values stores each value once, and a small number for
-      each row. The
-    queries that follow read this copy, so they do not see later changes of the original.</p>
+    another schema, for example of another database. When a query uses a table, Calcite reads
+    all its rows and stores each column separately. A column with few different values stores each value once, and a small number for
+      each row. </p>
+  <p>The copy does not stay for the next query. In a test,
+    each query copied the table again and saw the new rows, also with the setting <code>cache</code> of the schema. So a copy does not save work for a slow database.</p>
   <p class="mute">Source:
     <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/adapter/clone/CloneSchema.java">CloneSchema.java</a>,
     <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/adapter/clone/ArrayTable.java">ArrayTable.java</a>.</p>
 
   <h2 id="caches">The caches</h2>
-  <p>Calcite keeps no rows between queries. Its caches hold generated code and small results, to save
+  <p>Calcite keeps no rows between queries, except those of tables and <a href="query-planning-views.html">materialized views</a> in its memory. Its caches hold generated code and small results, to save
     time.</p>
   <table>
     <tr><th>Cache</th><th>Size</th><th>Why it exists</th></tr>

@@ -184,6 +184,10 @@ No source file recorded.
 - `file/src/main/java/org/apache/calcite/adapter/file/FileSchema.java`
 - `file/src/main/java/org/apache/calcite/adapter/file/CsvEnumerator.java`
 - `file/src/main/java/org/apache/calcite/adapter/file/JsonEnumerator.java`
+- `mongodb/src/main/java/org/apache/calcite/adapter/mongodb/MongoFilter.java`
+- `pig/src/main/java/org/apache/calcite/adapter/pig/PigFilter.java`
+- `pig/src/main/java/org/apache/calcite/adapter/pig/PigJoin.java`
+- `kafka/src/main/java/org/apache/calcite/adapter/kafka/KafkaMessageEnumerator.java`
 
 ## data-sources-jdbc.html
 
@@ -194,6 +198,7 @@ No source file recorded.
 - `core/src/main/java/org/apache/calcite/rel/rel2sql/RelToSqlConverter.java`
 - `core/src/main/java/org/apache/calcite/sql/SqlDialect.java`
 - `core/src/main/java/org/apache/calcite/runtime/ResultSetEnumerable.java`
+- `core/src/main/java/org/apache/calcite/adapter/enumerable/EnumerableBatchNestedLoopJoinRule.java`
 
 ## extensions.html
 

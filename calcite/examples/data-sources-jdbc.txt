@@ -27,3 +27,17 @@ SELECT s.city, s.amount, c.country FROM db.sales AS s JOIN cities AS c ON s.city
 !other SELECT city FROM sales ORDER BY city
 SELECT s.city, s.amount, c.country FROM db.sales AS s JOIN cities AS c ON s.city = CAST(c.name AS VARCHAR(20));
 EXPLAIN PLAN FOR SELECT s.city, s.amount, c.country FROM db.sales AS s JOIN cities AS c ON s.city = CAST(c.name AS VARCHAR(20));
+
+# two schemas of the same database are two systems for Calcite
+!set model=inline:{version: '1.0', schemas: [{name: 'A', type: 'jdbc', jdbcUrl: 'jdbc:hsqldb:mem:shop', jdbcUser: 'SA', jdbcPassword: '', jdbcSchema: 'PUBLIC'}, {name: 'B', type: 'jdbc', jdbcUrl: 'jdbc:hsqldb:mem:shop', jdbcUser: 'SA', jdbcPassword: '', jdbcSchema: 'PUBLIC'}]}
+!other CREATE TABLE big (id INTEGER PRIMARY KEY, v INTEGER)
+!other CREATE TABLE small (id INTEGER PRIMARY KEY, v INTEGER)
+EXPLAIN PLAN FOR SELECT x.v FROM a.big x JOIN b.small y ON x.id = y.id;
+EXPLAIN PLAN FOR SELECT x.v FROM a.big x JOIN a.small y ON x.id = y.id;
+
+# a rule that is not in the standard list: ask the other database only for the keys of the left rows
+!set model={examples}/two-systems.json
+!other CREATE TABLE sales (city VARCHAR(20), amount INTEGER)
+!other INSERT INTO sales VALUES ('Berlin', 30), ('Oslo', 10), ('Rome', 7)
+!sent
+!demo batch

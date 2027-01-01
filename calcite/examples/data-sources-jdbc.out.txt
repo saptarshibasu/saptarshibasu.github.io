@@ -85,3 +85,41 @@ EnumerableCalc(expr#0..3=[{inputs}], proj#0..2=[{exprs}])
     EnumerableSort(sort0=[$1], dir0=[ASC])
       EnumerableCalc(expr#0..1=[{inputs}], expr#2=[CAST($t0):VARCHAR(20)], COUNTRY=[$t1], NAME0=[$t2])
         CsvTableScan(table=[[SHOP, CITIES]], fields=[[0, 1]])
+
+# two schemas of the same database are two systems for Calcite
+> !set model=inline:{version: '1.0', schemas: [{name: 'A', type: 'jdbc', jdbcUrl: 'jdbc:hsqldb:mem:shop', jdbcUser: 'SA', jdbcPassword: '', jdbcSchema: 'PUBLIC'}, {name: 'B', type: 'jdbc', jdbcUrl: 'jdbc:hsqldb:mem:shop', jdbcUser: 'SA', jdbcPassword: '', jdbcSchema: 'PUBLIC'}]}
+> !other CREATE TABLE big (id INTEGER PRIMARY KEY, v INTEGER)
+> !other CREATE TABLE small (id INTEGER PRIMARY KEY, v INTEGER)
+> EXPLAIN PLAN FOR SELECT x.v FROM a.big x JOIN b.small y ON x.id = y.id;
+> EXPLAIN PLAN FOR SELECT x.v FROM a.big x JOIN a.small y ON x.id = y.id;
+PLAN
+EnumerableCalc(expr#0..2=[{inputs}], V=[$t1])
+  EnumerableMergeJoin(condition=[=($0, $2)], joinType=[inner])
+    JdbcToEnumerableConverter
+      JdbcSort(sort0=[$0], dir0=[ASC])
+        JdbcTableScan(table=[[A, BIG]])
+    JdbcToEnumerableConverter
+      JdbcSort(sort0=[$0], dir0=[ASC])
+        JdbcProject(ID=[$0])
+          JdbcTableScan(table=[[B, SMALL]])
+PLAN
+JdbcToEnumerableConverter
+  JdbcProject(V=[$1])
+    JdbcJoin(condition=[=($0, $2)], joinType=[inner])
+      JdbcTableScan(table=[[A, BIG]])
+      JdbcProject(ID=[$0])
+        JdbcTableScan(table=[[A, SMALL]])
+
+# a rule that is not in the standard list: ask the other database only for the keys of the left rows
+> !set model={examples}/two-systems.json
+> !other CREATE TABLE sales (city VARCHAR(20), amount INTEGER)
+> !other INSERT INTO sales VALUES ('Berlin', 30), ('Oslo', 10), ('Rome', 7)
+> !sent
+> !demo batch
+-- sent
+SELECT *
+FROM "PUBLIC"."SALES"
+WHERE "CITY" = ? OR ("CITY" = ? OR "CITY" = ?) OR ("CITY" = ? OR ("CITY" = ? OR "CITY" = ?)) OR ("CITY" = ? OR ("CITY" = ? OR "CITY" = ?) OR ("CITY" = ? OR ("CITY" = ? OR "CITY" = ?))) OR ("CITY" = ? OR ("CITY" = ? OR "CITY" = ?) OR ("CITY" = ? OR ("CITY" = ? OR "CITY" = ?)) OR ("CITY" = ? OR ("CITY" = ? OR "CITY" = ?) OR ("CITY" = ? OR "CITY" = ? OR ("CITY" = ? OR "CITY" = ?)))) OR ("CITY" = ? OR
+COUNTRY | AMOUNT
+DE | 30
+error RuntimeException: java.io.IOException: Stream closed

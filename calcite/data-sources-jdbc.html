@@ -38,9 +38,8 @@
   </section>
 
   <h2>Why it works this way</h2>
-  <p>The other database has indexes, statistics and its own fast engine, and it is near its data. Plans
-    with the prefix <code>Jdbc</code>
-    also have a lower cost, so the planner prefers them. The adapter needs to know only the SQL of the
+  <p>The other database has indexes, statistics and its own fast engine, and it is near its data. The adapter also lowers the cost of some
+    of its steps, for example of a sort, so the planner often prefers them. The adapter needs to know only the SQL of the
       other database, not how it
     works inside.</p>
 
@@ -52,7 +51,7 @@
   "jdbcSchema": "PUBLIC" }</pre>
   <p>The adapter asks the driver for the tables and columns when a query needs them. It keeps a pool of
     connections to the other database
-    and uses one for each query. It has no transaction over several statements.</p>
+    and uses one for each SQL statement that it sends. It has no transaction over several statements.</p>
   <p class="mute">Source:
     <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/adapter/jdbc/JdbcSchema.java">JdbcSchema.java</a>.</p>
 
@@ -71,15 +70,18 @@
     <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/rel/rel2sql/RelToSqlConverter.java">RelToSqlConverter.java</a>.</p>
 
   <h2 id="two">Join two databases</h2>
-  <p>A join inside one database becomes a <code>JOIN</code> in its SQL. For two databases, each one has
-    its own
-    <a href="query-planning.html#traits">convention</a>, and no rule can join them. So each database
-      gets its own statement, and Calcite
+  <p>A join inside one database becomes a <code>JOIN</code> in its SQL. But each schema of the type
+    <code>jdbc</code> has its own <a href="query-planning.html#traits">convention</a>, and no rule joins two of them in one statement. So each
+    one gets its own statement, and Calcite
     joins the answers in the memory of your process.</p>
-  <p>Calcite does not use the rows of one side to ask the other for less. If you join ten orders with a
+  <p>This is also true for two schemas of the model that connect to the same database. Put tables
+    that you join into one schema.</p>
+  <p>The normal plan for a join does not use the rows of one side to ask the other for less. If you join ten orders with a
     large table of another
-    database, the whole large table comes to your process. Add a condition on the large table, if you
-      know one.</p>
+    database, the whole large table comes to your process. Add a condition on the large table, if you know one. A program that builds its own
+    planner can also add <code>ENUMERABLE_BATCH_NESTED_LOOP_JOIN_RULE</code>. With this rule, a plan can send the keys of some left rows with
+    each query for the right side. Test this well: with a CSV file on the left side, the query failed after the first row with
+    <code>Stream closed</code>.</p>
   <p class="mute">Source:
     <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/adapter/jdbc/JdbcConvention.java">JdbcConvention.java</a>,
     <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/adapter/jdbc/JdbcToEnumerableConverter.java">JdbcToEnumerableConverter.java</a>.</p>

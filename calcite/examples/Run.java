@@ -557,4 +557,15 @@ public class Run {
       out.print(explain(sql));
     }
   }
+
+  // A join that sends the keys of the left rows to the other database, without the other kinds of join
+  static void batch() throws Exception {
+    try (Hook.Closeable h = Hook.PLANNER.addThread((Consumer<RelOptPlanner>) p -> {
+      p.removeRule(EnumerableRules.ENUMERABLE_JOIN_RULE);
+      p.removeRule(EnumerableRules.ENUMERABLE_MERGE_JOIN_RULE);
+      p.addRule(EnumerableRules.ENUMERABLE_BATCH_NESTED_LOOP_JOIN_RULE);
+    })) {
+      statement("SELECT c.country, s.amount FROM cities AS c JOIN db.sales AS s ON s.city = CAST(c.name AS VARCHAR(20))");
+    }
+  }
 }

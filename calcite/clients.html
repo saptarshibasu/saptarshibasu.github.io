@@ -101,7 +101,7 @@
   <h2 id="results">How the rows reach the program</h2>
   <p>The program calls <code>next()</code> for each row. Each call asks the compiled class for one row,
     and the class asks the
-    table for as many as it needs. A query that only filters a large file therefore uses little memory.</p>
+    table for as many as it needs. A query that only filters a large CSV file therefore uses little memory.</p>
   <p>Some steps must see every row first, for example a sort or a sum. They do this work inside the call of
     <code>executeQuery</code>, before the program gets the first row.</p>
 

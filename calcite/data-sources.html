@@ -77,12 +77,13 @@
     <tr><td>Pig</td><td>filter, columns, sums, joins</td></tr>
     <tr><td>Splunk, Arrow files</td><td>filter and columns</td></tr>
     <tr><td>CSV files</td><td>columns. Calcite's own code applies the filter</td></tr>
-    <tr><td>JSON files, Redis, Kafka, commands of the operating system, Java objects</td><td>none: they
-      give all rows</td></tr>
+    <tr><td>JSON files, Redis, commands of the operating system, Java objects</td><td>none: they give all rows</td></tr>
+    <tr><td>Kafka</td><td>none. The table has no end: the query waits for new messages until you cancel it</td></tr>
   </table>
-  <p>Each rule also has conditions. For example, a filter on Cassandra must use the key of the table. If
-    a condition does not fit, the
-    step stays in Calcite, and the query still works. Use <code>EXPLAIN PLAN FOR</code> to see where
+  <p>Each rule also has conditions. For example, a filter on Cassandra must use the key of the table. Calcite then applies the other
+    filters itself. </p>
+  <p>But not every adapter tests the condition first. The MongoDB and Pig adapters accept each filter, and the query fails
+    if they cannot translate it. The Pig adapter also fails for a join without <code>=</code>. Use <code>EXPLAIN PLAN FOR</code> to see where
       each step runs.</p>
   <p class="mute">Source: the files with <code>Rules</code> in their name, for example
     <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/mongodb/src/main/java/org/apache/calcite/adapter/mongodb/MongoRules.java">MongoRules.java</a> and
@@ -97,14 +98,15 @@
       <code>AMOUNT:int</code>. A column without a
       type is a text. An empty place is <code>NULL</code> for a number, but an empty text for a text
         column.</li>
-    <li><b>JSON.</b> The file is a list of objects, and each object is a row. The first object decides
-      the columns. If a later object has
-      fewer fields, the query fails with an <code>ArrayIndexOutOfBoundsException</code>.</li>
+    <li><b>JSON.</b> The file is a list of objects. Each one is a row, and the first one decides the columns. Calcite
+      then reads the values by their place and not by their name, so each object needs the same fields in the same order. Otherwise a
+      value goes to the wrong column, or the query fails. A <code>null</code> in the first object is also an error.</li>
     <li><b>HTML.</b> A table in a web page can also be a table. You list its address in the model. An
       address on another computer is
       refused, unless it fits the Java property <code>calcite.file.urls.allowed</code>.</li>
   </ul>
-  <p>Each query reads the file from its start and looks at every line, because such files have no index.
+  <p>Each query reads the file from its start and
+    looks at every line, because such files have no index. It reads a CSV file line by line, but a JSON file must fit in memory.
     One thread reads it: Calcite does not
     divide a scan.</p>
   <p class="mute">Source:

@@ -4,5 +4,15 @@ SELECT * FROM orders ORDER BY amount DESC LIMIT 3;
 
 # distinct values, a window and a join
 EXPLAIN PLAN FOR SELECT DISTINCT city FROM orders;
-EXPLAIN PLAN FOR SELECT order_id, sum(amount) OVER (ORDER BY order_id) AS running FROM orders;
+EXPLAIN PLAN FOR SELECT order_id, sum(amount) OVER (ORDER BY order_id) AS total FROM orders;
 EXPLAIN PLAN FOR SELECT order_id, country FROM orders JOIN cities ON city = name;
+
+# a copy of a table in memory: each query makes it again, also with cache
+!set model=inline:{version: '1.0', schemas: [{name: 'C', type: 'custom', factory: 'org.apache.calcite.adapter.clone.CloneSchema$Factory', operand: {jdbcDriver: 'org.hsqldb.jdbcDriver', jdbcUrl: 'jdbc:hsqldb:mem:shop', jdbcUser: 'SA', jdbcPassword: '', jdbcSchema: 'PUBLIC'}}, {name: 'K', type: 'custom', cache: true, factory: 'org.apache.calcite.adapter.clone.CloneSchema$Factory', operand: {jdbcDriver: 'org.hsqldb.jdbcDriver', jdbcUrl: 'jdbc:hsqldb:mem:shop', jdbcUser: 'SA', jdbcPassword: '', jdbcSchema: 'PUBLIC'}}]}
+!other CREATE TABLE big (id INTEGER PRIMARY KEY, v INTEGER)
+!other INSERT INTO big VALUES (1, 1), (2, 2)
+SELECT count(*) AS n FROM c.big;
+SELECT count(*) AS n FROM k.big;
+!other INSERT INTO big VALUES (3, 3)
+SELECT count(*) AS n FROM c.big;
+SELECT count(*) AS n FROM k.big;
