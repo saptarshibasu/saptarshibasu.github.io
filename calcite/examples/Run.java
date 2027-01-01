@@ -7,6 +7,7 @@
 //   !java               print the Java code that Calcite generates
 //   !sent               print each query that an adapter sends to another system
 //   !tree statement     print the tree that the parser makes, and the statement after validation
+//   !other statement    send a statement to the other database, HSQLDB, without Calcite
 //   !demo name          call the method of that name below
 import java.io.PrintStream;
 import java.nio.file.Files;
@@ -74,6 +75,14 @@ public class Run {
       case "java" -> Hook.JAVA_PLAN.addThread((Consumer<String>) s -> out.println("-- java\n" + s));
       case "sent" -> Hook.QUERY_PLAN.addThread((Consumer<Object>) s -> out.println("-- sent\n" + s));
       case "tree" -> tree(rest);
+      case "other" -> {
+        try (Connection direct = DriverManager.getConnection("jdbc:hsqldb:mem:shop", "SA", "");
+            Statement s = direct.createStatement()) {
+          if (s.execute(rest)) {
+            print(s.getResultSet());
+          }
+        }
+      }
       case "demo" -> {
         if (connection == null) {
           connection = connect(true);
@@ -264,5 +273,34 @@ public class Run {
     });
     other.start();
     other.join();
+  }
+
+  // Changes the files of an open connection, in a folder of its own
+  static void files() throws Exception {
+    Path dir = Files.createTempDirectory("calcite");
+    Files.writeString(dir.resolve("T.csv"), "A:int\n1\n");
+    Connection first = connection;
+    Properties p = new Properties();
+    p.setProperty("schemaFactory", "org.apache.calcite.adapter.file.FileSchemaFactory");
+    p.setProperty("schema.directory", dir.toString());
+    connection = DriverManager.getConnection("jdbc:calcite:schema=S", p);
+    statement("SELECT * FROM t");
+    out.println("-- a new line in T.csv, and a new file U.csv");
+    Files.writeString(dir.resolve("T.csv"), "A:int\n1\n2\n");
+    Files.writeString(dir.resolve("U.csv"), "A:int\n9\n");
+    statement("SELECT * FROM t");
+    statement("SELECT * FROM u");
+    out.println("-- a new column in T.csv");
+    Files.writeString(dir.resolve("T.csv"), "A:int,B:int\n1,5\n");
+    statement("SELECT * FROM t");
+    out.println("-- a new connection");
+    connection = DriverManager.getConnection("jdbc:calcite:schema=S", p);
+    statement("SELECT * FROM t");
+    statement("SELECT * FROM u");
+    connection = first;
+    for (String f : new String[] {"T.csv", "U.csv"}) {
+      Files.delete(dir.resolve(f));
+    }
+    Files.delete(dir);
   }
 }

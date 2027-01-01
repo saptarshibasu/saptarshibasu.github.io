@@ -88,13 +88,31 @@ No source file recorded.
 - `core/src/main/java/org/apache/calcite/adapter/clone/ArrayTable.java`
 - `core/src/main/java/org/apache/calcite/config/CalciteSystemProperty.java`
 
+## catalog.html
+
+- `core/src/main/java/org/apache/calcite/schema/Table.java`
+- `core/src/main/java/org/apache/calcite/schema/Statistic.java`
+- `core/src/main/java/org/apache/calcite/prepare/RelOptTableImpl.java`
+- `core/src/main/java/org/apache/calcite/model/ModelHandler.java`
+- `file/src/main/java/org/apache/calcite/adapter/file/FileSchema.java`
+- `server/src/main/java/org/apache/calcite/server/ServerDdlExecutor.java`
+- `core/src/main/java/org/apache/calcite/schema/impl/ViewTable.java`
+- `core/src/main/java/org/apache/calcite/jdbc/JavaTypeFactoryImpl.java`
+- `core/src/main/java/org/apache/calcite/rel/type/RelDataTypeSystemImpl.java`
+
+## writes.html
+
+- `core/src/main/java/org/apache/calcite/adapter/jdbc/JdbcRules.java`
+- `core/src/main/java/org/apache/calcite/adapter/jdbc/JdbcTable.java`
+- `core/src/main/java/org/apache/calcite/adapter/enumerable/EnumerableTableModify.java`
+- `server/src/main/java/org/apache/calcite/server/MutableArrayTable.java`
+- `core/src/main/java/org/apache/calcite/schema/ModifiableTable.java`
+
 ## Not written yet: where to start
 
 Found by name with the scout script in tools/, so check them. "Nothing found" may mean the topic does not apply.
 
 - `core-ideas.html`: nothing found by name
-- `catalog.html`: `core/src/main/java/org/apache/calcite/prepare/CalciteCatalogReader.java`, `core/src/main/java/org/apache/calcite/adapter/jdbc/JdbcCatalogSchema.java`, `core/src/main/java/org/apache/calcite/schema/Schemas.java`, `server/src/main/java/org/apache/calcite/server/ServerDdlExecutor.java`, `linq4j/src/main/java/org/apache/calcite/linq4j/tree/Types.java`, `core/src/main/java/org/apache/calcite/sql/type/OperandTypes.java`, `core/src/main/java/org/apache/calcite/sql/type/ReturnTypes.java`, `core/src/main/java/org/apache/calcite/schema/Schema.java`
-- `writes.html`: `core/src/main/java/org/apache/calcite/adapter/enumerable/EnumerableTableModify.java`, `core/src/main/java/org/apache/calcite/rel/core/TableModify.java`, `core/src/main/java/org/apache/calcite/adapter/jdbc/JdbcRules.java`, `server/src/main/java/org/apache/calcite/server/MutableArrayTable.java`
 - `parsing.html`: `piglet/src/main/java/org/apache/calcite/piglet/Ast.java`, `elasticsearch/src/main/java/org/apache/calcite/adapter/elasticsearch/PredicateAnalyzer.java`, `core/src/main/java/org/apache/calcite/sql/parser/SqlParserUtil.java`, `core/src/main/java/org/apache/calcite/sql/parser/SqlParser.java`, `core/src/main/java/org/apache/calcite/sql/advise/SqlSimpleParser.java`, `core/src/main/java/org/apache/calcite/rex/RexAnalyzer.java`, `core/src/main/java/org/apache/calcite/sql/parser/SqlAbstractParserImpl.java`, `core/src/main/java/org/apache/calcite/util/PrecedenceClimbingParser.java`
 - `query-planning.html`: `core/src/main/java/org/apache/calcite/plan/volcano/VolcanoPlanner.java`, `core/src/main/java/org/apache/calcite/plan/hep/HepPlanner.java`, `core/src/main/java/org/apache/calcite/rel/rules/LoptSemiJoinOptimizer.java`, `core/src/main/java/org/apache/calcite/prepare/PlannerImpl.java`, `linq4j/src/main/java/org/apache/calcite/linq4j/tree/DeterministicCodeOptimizer.java`, `core/src/main/java/org/apache/calcite/plan/AbstractRelOptPlanner.java`, `core/src/main/java/org/apache/calcite/plan/RelOptPlanner.java`, `core/src/main/java/org/apache/calcite/plan/volcano/VolcanoCost.java`
 - `query-execution.html`: `server/src/main/java/org/apache/calcite/server/ServerDdlExecutor.java`, `core/src/main/java/org/apache/calcite/rel/core/Exchange.java`, `core/src/main/java/org/apache/calcite/sql/fun/SqlLibraryOperators.java`, `core/src/main/java/org/apache/calcite/sql/SqlOperator.java`, `core/src/main/java/org/apache/calcite/sql/SqlExplain.java`, `core/src/main/java/org/apache/calcite/sql/fun/SqlStdOperatorTable.java`, `core/src/main/java/org/apache/calcite/rex/RexExecutorImpl.java`, `core/src/main/java/org/apache/calcite/rel/core/SortExchange.java`
