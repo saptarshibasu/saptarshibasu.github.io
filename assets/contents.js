@@ -56,6 +56,7 @@ const CONTENTS = {
   "calcite": {
     "clients.html": ["How does a program connect to Calcite?", "Why it works this way", ["What a connection holds", "session"], ["Settings that change the meaning of a query", "settings"], ["How the rows reach the program", "results"], ["Why a cancel can come late", "cancel"], ["What Calcite does not check", "checks"], ["How a program on another computer connects", "remote"]],
     "index.html": ["What is Apache Calcite?", ["What Calcite does, and what you must supply", "split"], ["Three ways to use it", "uses"], "What happens to a request?", "Key facts in one table"],
+    "processes.html": ["Which threads run a query?", "Why it works this way", ["What threads share, and what protects it", "shared"], ["The planner knows a materialized view only in the thread that created it", "thread"], ["What runs in the background", "background"]],
     "query-journey.html": ["How does a query become rows?", "Why so many stages?", ["How to read the first plan", "read"], ["Which stage finds which mistake", "wrong"], ["Where each stage is in the source", "source"], ["How to see each stage on your computer", "see"], ["When the stages run", "when"]],
     "source-map.html": ["Where is the code of each part?", ["Three trees with similar names", "trees"], ["Which modules use which", "layers"]]
   }

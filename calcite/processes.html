@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en" data-db="calcite">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Which threads run a query? - Apache Calcite internals</title>
+<meta name="description" content="Apache Calcite runs each query in the thread of your program that asks for it. What is shared between threads, and what is not protected.">
+<link rel="icon" href="../assets/icon.svg">
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/theme.js"></script>
+</head>
+<body>
+<noscript><p style="padding:0 24px">The menus and diagrams need JavaScript. <a href="../index.html">All databases</a></p></noscript>
+<nav aria-label="Topics"><div id="tabs"></div></nav>
+<header>
+  <h1>Which threads run a query?</h1>
+</header>
+<main>
+  <p>Calcite is a library, so it has no process of its own. It also starts no threads for queries: the
+    thread of your program that
+    calls Calcite does all the work. Two queries can work at the same moment only if your program uses
+      two threads.</p>
+
+  <section class="figure" id="figure" aria-label="Interactive figure: two threads of one program, and the work that Calcite does in them">
+    <ol class="steps">
+      <li><b>Your program has two threads.</b> Each has a <a href="clients.html">connection</a> to
+        Calcite. Nothing of
+        Calcite runs now, and nothing runs in the background.</li>
+      <li><b>Thread 1 calls <code>executeQuery</code>.</b> The same thread parses the text, chooses the
+        plan, and compiles the
+        Java code. The call returns only after that.</li>
+      <li><b>Thread 1 asks for rows.</b> Each call of <code>next()</code> runs the compiled code in
+        thread 1 until it has one
+        row. Between two calls, the query does not advance.</li>
+      <li><b>Thread 2 starts a query of its own.</b> The two queries do not wait for each other. A
+        single query does not become
+        faster, because it stays in one thread.</li>
+    </ol>
+  </section>
+
+  <h2>Why it works this way</h2>
+  <p>Many projects use only the planner of Calcite. They have threads of their own and decide how many
+    to use. A library
+    that starts threads would compete with them. The cost is that Calcite's own engine uses one
+      processor core for each
+    query.</p>
+  <p>If the work is large, give it to a system behind an adapter. Such a
+    system can use all its
+    threads for its part of the plan, while the thread of your program waits for the rows.</p>
+
+  <h2 id="shared">What threads share, and what protects it</h2>
+  <table>
+    <tr><th>Data</th><th>Who has one</th><th>Protection</th></tr>
+    <tr><td>The tree of schemas and tables</td><td>each connection</td><td>No lock. The maps in it are
+      ordinary sorted
+      maps. Do not add a table in one thread while another uses the same connection</td></tr>
+    <tr><td>The planner, with all plans that it compares</td><td>each preparation of a
+      statement</td><td>Not shared. One
+      thread makes it, uses it and drops it</td></tr>
+    <tr><td>The compiled class of a query</td><td>each statement</td><td>Not shared, except when you
+      enable its
+      cache</td></tr>
+    <tr><td>Caches of types, and of generated code that estimates row counts</td><td>the
+      process</td><td>Safe for many
+      threads</td></tr>
+    <tr><td>The list of materialized views</td><td>each thread</td><td>Not shared, see below</td></tr>
+  </table>
+  <p>The simplest safe design is one connection for each thread. A connection is not costly by itself,
+    but it reads the
+    model again, and some adapters then ask their system for its tables.</p>
+  <p class="mute">Source:
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/util/NameMap.java">NameMap.java</a>,
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/rel/type/RelDataTypeFactoryImpl.java">RelDataTypeFactoryImpl.java</a>,
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/rel/metadata/JaninoRelMetadataProvider.java">JaninoRelMetadataProvider.java</a>.</p>
+
+  <h2 id="thread">The planner knows a materialized view only in the thread that created it</h2>
+  <p>A <b>materialized view</b> is a query with its stored result. The planner can use the stored rows,
+    so that Calcite does
+    not compute them again. For this it must know the list of these views, and Calcite keeps one list for each
+    thread.</p>
+  <p>This test uses one connection in two threads. The view <code>M</code> stores the result of the query.</p>
+  <table>
+    <tr><th>Thread</th><th>Plan for the same query</th></tr>
+    <tr><td>the one that ran <code>CREATE MATERIALIZED VIEW</code></td>
+      <td><code>EnumerableTableScan(table=[[M]])</code>: reads the stored rows</td></tr>
+    <tr><td>another one</td><td><code>EnumerableAggregate</code> over a scan of the table
+      <code>T1</code>: computes
+      the result again</td></tr>
+  </table>
+  <p>Both plans give the same rows if the table did not change. The comment in the code says something
+    else: one list for the
+    process, and a list for a thread only in tests. The code makes a new list the first time that a
+      thread asks. If
+    your program uses a pool of threads, the faster plan therefore depends on the thread that gets the
+      query.</p>
+  <p class="mute">Source: <code>instance()</code> in
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/materialize/MaterializationService.java">MaterializationService.java</a>.</p>
+
+  <h2 id="background">What runs in the background</h2>
+  <p>Nothing in the module <code>core</code>. No thread refreshes a materialized view, collects
+    statistics or removes old data.
+    If you want such work, your program must start it.</p>
+  <p>An adapter can be different, because it uses the library of its system. For example, the Spark
+    adapter starts a small
+    HTTP server inside the process when you enable Spark. The Spark workers get the compiled classes
+      from it.</p>
+  <p class="mute">Source:
+    <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/spark/src/main/java/org/apache/calcite/adapter/spark/SparkHandlerImpl.java">SparkHandlerImpl.java</a>.</p>
+</main>
+<script src="../assets/databases.js"></script>
+<script src="../assets/site.js"></script>
+<script src="../assets/lesson.js"></script>
+<script src="data.js"></script>
+<script>
+/* two threads, and what each does in the time of each step: [name, busy] */
+const waiting = ['your code', false], work = name => [name, true];
+const lanes = [
+  [[waiting], [waiting]],
+  [[waiting, work('parse'), work('plan'), work('compile')], [waiting, waiting, waiting, waiting]],
+  [[waiting, work('parse'), work('plan'), work('compile'), work('row 1'), waiting, work('row 2')], Array(7).fill(waiting)],
+  [[waiting, work('parse'), work('plan'), work('compile'), work('row 1'), waiting, work('row 2')],
+    [waiting, waiting, waiting, work('parse'), work('plan'), work('compile'), work('row 1')]]
+];
+const fig = steps($('figure'), {
+  names: ['Next: a query', 'Next: ask for rows', 'Next: the second thread'],
+  draw: i => {
+    box.innerHTML = '';
+    lanes[i].forEach((lane, t) => {
+      el('p', {className: 'label', innerHTML: `<b>Thread ${t + 1}</b>`}, box);
+      const row = el('div', {className: 'cells'}, box);
+      lane.forEach(([name, busy]) => el('div', {className: 'cell' + (busy ? ' on' : ' free'), textContent: name}, row));
+    });
+    el('p', {className: 'mute', textContent: 'Time goes from left to right. Marked: work of Calcite.'}, box);
+  }
+});
+const box = el('div', {}, fig.picture);
+fig.show(0);
+</script>
+</body>
+</html>

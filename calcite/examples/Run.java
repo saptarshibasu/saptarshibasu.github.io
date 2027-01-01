@@ -243,4 +243,26 @@ public class Run {
     }
     connection = first;
   }
+
+  static String explain(String sql) throws SQLException {
+    try (Statement s = connection.createStatement(); ResultSet r = s.executeQuery("EXPLAIN PLAN FOR " + sql)) {
+      r.next();
+      return r.getString(1).strip();
+    }
+  }
+
+  // Needs a materialized view that can answer the query. Asks for the plan in this thread, and then in another one
+  static void threads() throws Exception {
+    String sql = "SELECT b, count(*) AS c FROM t1 GROUP BY b";
+    out.println("this thread:\n" + explain(sql));
+    Thread other = new Thread(() -> {
+      try {
+        out.println("another thread:\n" + explain(sql));
+      } catch (SQLException e) {
+        error(e);
+      }
+    });
+    other.start();
+    other.join();
+  }
 }

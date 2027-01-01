@@ -69,12 +69,19 @@ No source file recorded.
 - `core/src/main/java/org/apache/calcite/prepare/RelOptTableImpl.java`
 - `plus/src/main/java/org/apache/calcite/chinook/ChinookAvaticaServer.java`
 
+## processes.html
+
+- `core/src/main/java/org/apache/calcite/util/NameMap.java`
+- `core/src/main/java/org/apache/calcite/rel/type/RelDataTypeFactoryImpl.java`
+- `core/src/main/java/org/apache/calcite/rel/metadata/JaninoRelMetadataProvider.java`
+- `core/src/main/java/org/apache/calcite/materialize/MaterializationService.java`
+- `spark/src/main/java/org/apache/calcite/adapter/spark/SparkHandlerImpl.java`
+
 ## Not written yet: where to start
 
 Found by name with the scout script in tools/, so check them. "Nothing found" may mean the topic does not apply.
 
 - `core-ideas.html`: nothing found by name
-- `processes.html`: `core/src/main/java/org/apache/calcite/jdbc/CalciteConnectionImpl.java`, `core/src/main/java/org/apache/calcite/adapter/enumerable/EnumerableInterpretable.java`, `core/src/main/java/org/apache/calcite/materialize/MaterializationService.java`
 - `memory.html`: `linq4j/src/main/java/org/apache/calcite/linq4j/EnumerableDefaults.java`, `core/src/main/java/org/apache/calcite/config/CalciteSystemProperty.java`
 - `catalog.html`: `core/src/main/java/org/apache/calcite/prepare/CalciteCatalogReader.java`, `core/src/main/java/org/apache/calcite/adapter/jdbc/JdbcCatalogSchema.java`, `core/src/main/java/org/apache/calcite/schema/Schemas.java`, `server/src/main/java/org/apache/calcite/server/ServerDdlExecutor.java`, `linq4j/src/main/java/org/apache/calcite/linq4j/tree/Types.java`, `core/src/main/java/org/apache/calcite/sql/type/OperandTypes.java`, `core/src/main/java/org/apache/calcite/sql/type/ReturnTypes.java`, `core/src/main/java/org/apache/calcite/schema/Schema.java`
 - `writes.html`: `core/src/main/java/org/apache/calcite/adapter/enumerable/EnumerableTableModify.java`, `core/src/main/java/org/apache/calcite/rel/core/TableModify.java`, `core/src/main/java/org/apache/calcite/adapter/jdbc/JdbcRules.java`, `server/src/main/java/org/apache/calcite/server/MutableArrayTable.java`

@@ -61,9 +61,8 @@
       closes the
       statement</td></tr>
   </table>
-  <p>The results of materialized views are an exception. All
-    connections of the Java process
-    share one list of them.</p>
+  <p>The list of materialized views is an exception. It belongs to a
+    <a href="processes.html#thread">thread</a>, not to a connection.</p>
   <p class="mute">Source:
     <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/jdbc/Driver.java">Driver.java</a>,
     <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/core/src/main/java/org/apache/calcite/jdbc/CalciteConnectionImpl.java">CalciteConnectionImpl.java</a>,
@@ -143,12 +142,11 @@
   <h2 id="remote">How a program on another computer connects</h2>
   <p>Calcite's JDBC classes extend those of <b>Avatica</b>, a separate project. Avatica also has an HTTP
     server and
-    a JDBC driver for its clients. You start the server in a Java process that has Calcite, and it
+    a JDBC driver. You start the server in a Java process that has Calcite, and it
       passes each request to a
     Calcite connection there. The repository uses this in a
     <a href="https://github.com/apache/calcite/blob/a7e5e3cdc36be7ee4eb73e7f94e565a73870209b/plus/src/main/java/org/apache/calcite/chinook/ChinookAvaticaServer.java">test server</a>.</p>
-  <p>A program can also work without JDBC. It can call the parser and the planner
-    directly.</p>
+  <p>A program can also work without JDBC. It can call the parser and the planner directly.</p>
 </main>
 <script src="../assets/databases.js"></script>
 <script src="../assets/site.js"></script>

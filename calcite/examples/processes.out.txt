@@ -1,0 +1,15 @@
+# the connection finds the materialized view in the thread that created it, and not in another thread
+> !set parserFactory=org.apache.calcite.server.ServerDdlExecutor#PARSER_FACTORY
+> !connect empty
+> CREATE TABLE t1 (a INTEGER, b VARCHAR(3));
+> INSERT INTO t1 VALUES (1, 'x'), (2, 'x'), (3, 'y');
+> CREATE MATERIALIZED VIEW m AS SELECT b, count(*) AS c FROM t1 GROUP BY b;
+> !demo threads
+changed: 0
+changed: 3
+changed: 0
+this thread:
+EnumerableTableScan(table=[[M]])
+another thread:
+EnumerableAggregate(group=[{1}], C=[COUNT()])
+  EnumerableTableScan(table=[[T1]])
