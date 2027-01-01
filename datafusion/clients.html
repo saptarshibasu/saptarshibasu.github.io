@@ -57,9 +57,6 @@
     table, which knows the columns and the files. <code>ctx.sql</code> finds the tables of the query in the
     catalog, and puts a link to each of these objects into the plan. It copies no rows, no definitions and no
     catalog.</p>
-  <p><b>The copy of the settings is cheap.</b> The engine does not copy the values at first: the session and
-    the DataFrame use the same object in memory. The first change of a setting makes a new object for the
-    session, and the DataFrame keeps the old one.</p>
 
   <h2>Which programs can use the engine</h2>
   <p>An application uses a <b>SessionContext</b> where other databases use a connection.</p>
@@ -95,8 +92,20 @@ let batches = df1.collect().await?;                             // runs with 819
       <td>still runs. <code>DROP</code> removes the table from the catalog, but the plan still has its link to
         the table object</td></tr>
   </table>
-  <p>To use one session in several parts of your program, call <code>ctx.clone()</code>. This does not copy the
-    session: both variables are the same session, so a change through one is also visible through the other.</p>
+  <h2 id="clone">One session in several tasks: why ctx.clone() exists</h2>
+  <p>In most code you use the same variable <code>ctx</code> again and need no clone. You need one if a second
+    <a href="processes.html">task</a> of your program must also use the session. In Rust, a value has one
+    owner. If you move <code>ctx</code> into a task, the code after it cannot use <code>ctx</code>. So you give
+    the task a second variable:</p>
+  <pre>let ctx2 = ctx.clone();
+tokio::spawn(async move {             // starts a task, which now owns ctx2
+    ctx2.sql("SET datafusion.execution.batch_size = 1024").await
+});
+ctx.sql("SELECT city FROM orders").await?;  // ctx is still here</pre>
+  <p>The variable <code>ctx</code> is a small object with a pointer to the session state, which holds the
+    settings and the catalog. <code>clone</code> copies the pointer and not the state. So <code>ctx</code> and
+    <code>ctx2</code> are two variables for one session. After the task changes <code>batch_size</code>, new
+    queries through <code>ctx</code> also use 1024.</p>
   <p class="mute">Source:
     <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/core/src/execution/context/mod.rs">context/mod.rs</a>,
     <a href="https://github.com/apache/datafusion/blob/24532746cd97822ddef12b4a693f96fb6b4015b9/datafusion/core/src/execution/session_state.rs">session_state.rs</a>.</p>
