@@ -162,12 +162,24 @@ No source file recorded.
 - `core/src/main/java/org/apache/calcite/adapter/enumerable/EnumerableWindow.java`
 - `core/src/main/java/org/apache/calcite/sql2rel/RelDecorrelator.java`
 
+## functions.html
+
+- `core/src/main/java/org/apache/calcite/sql/fun/SqlLibrary.java`
+- `core/src/main/java/org/apache/calcite/sql/fun/SqlStdOperatorTable.java`
+- `core/src/main/java/org/apache/calcite/sql/fun/SqlLibraryOperators.java`
+- `core/src/main/java/org/apache/calcite/adapter/enumerable/RexImpTable.java`
+- `core/src/main/java/org/apache/calcite/runtime/SqlFunctions.java`
+- `core/src/main/java/org/apache/calcite/adapter/enumerable/NullPolicy.java`
+- `core/src/main/java/org/apache/calcite/rex/RexSimplify.java`
+- `core/src/main/java/org/apache/calcite/rel/rules/AggregateReduceFunctionsRule.java`
+- `core/src/main/java/org/apache/calcite/schema/impl/ScalarFunctionImpl.java`
+- `core/src/main/java/org/apache/calcite/schema/impl/AggregateFunctionImpl.java`
+
 ## Not written yet: where to start
 
 Found by name with the scout script in tools/, so check them. "Nothing found" may mean the topic does not apply.
 
 - `core-ideas.html`: nothing found by name
-- `functions.html`: `linq4j/src/main/java/org/apache/calcite/linq4j/tree/Expressions.java`, `core/src/main/java/org/apache/calcite/sql/fun/SqlCastFunction.java`, `core/src/main/java/org/apache/calcite/rel/core/Aggregate.java`, `core/src/main/java/org/apache/calcite/rel/rules/AggregateReduceFunctionsRule.java`, `linq4j/src/main/java/org/apache/calcite/linq4j/tree/FunctionExpression.java`, `core/src/main/java/org/apache/calcite/runtime/SqlFunctions.java`, `core/src/main/java/org/apache/calcite/rel/rules/ReduceExpressionsRule.java`, `linq4j/src/main/java/org/apache/calcite/linq4j/function/Functions.java`
 - `data-sources.html`: `file/src/main/java/org/apache/calcite/adapter/file/CsvEnumerator.java`, `file/src/main/java/org/apache/calcite/adapter/file/CsvStreamReader.java`, `file/src/main/java/org/apache/calcite/adapter/file/CsvTableScan.java`, `core/src/main/java/org/apache/calcite/prepare/CalciteCatalogReader.java`, `core/src/main/java/org/apache/calcite/rel/externalize/RelJsonReader.java`, `core/src/main/java/org/apache/calcite/adapter/enumerable/EnumerableTableScan.java`, `core/src/main/java/org/apache/calcite/sql/ddl/SqlCreateForeignSchema.java`, `core/src/main/java/org/apache/calcite/interpreter/TableScanNode.java`
 - `extensions.html`: `core/src/main/java/org/apache/calcite/runtime/Hook.java`, `linq4j/src/main/java/org/apache/calcite/linq4j/Extensions.java`, `testkit/src/main/kotlin/org/apache/calcite/testlib/WithLocaleExtension.kt`, `buildSrc/subprojects/fmpp/src/main/kotlin/org/apache/calcite/buildtools/fmpp/FmppPlugin.kt`, `buildSrc/subprojects/javacc/src/main/kotlin/org/apache/calcite/buildtools/javacc/JavaCCPlugin.kt`, `buildSrc/subprojects/asmchecker/src/main/kotlin/org/apache/calcite/buildtools/asmchecker/AsmCheckerPlugin.kt`, `buildSrc/subprojects/buildext/src/main/kotlin/org/apache/calcite/buildtools/buildext/BuildExtPlugin.kt`
 - `contribute.html`: `.github/workflows/main.yml`

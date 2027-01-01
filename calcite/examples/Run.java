@@ -39,6 +39,7 @@ import org.apache.calcite.schema.SchemaPlus;
 import org.apache.calcite.schema.Statistic;
 import org.apache.calcite.schema.Statistics;
 import org.apache.calcite.schema.impl.AbstractTable;
+import org.apache.calcite.schema.impl.ScalarFunctionImpl;
 import org.apache.calcite.schema.impl.ViewTable;
 import org.apache.calcite.sql.*;
 import org.apache.calcite.sql.fun.SqlStdOperatorTable;
@@ -476,5 +477,15 @@ public class Run {
         }
       }
     }
+  }
+
+  // Java methods that become SQL functions: one with a new name, and one with the name of a function that exists
+  static void functions() throws Exception {
+    SchemaPlus shop = connection.unwrap(CalciteConnection.class).getRootSchema().subSchemas().get("SHOP");
+    shop.add("BITS", ScalarFunctionImpl.create(Integer.class, "bitCount"));
+    shop.add("UPPER", ScalarFunctionImpl.create(java.util.regex.Pattern.class, "quote"));
+    statement("SELECT amount, bits(amount) AS b FROM orders WHERE order_id < 3");
+    statement("SELECT name, upper(name) AS u FROM cities");
+    statement("SELECT bits(CAST(NULL AS INTEGER)) AS b");
   }
 }
